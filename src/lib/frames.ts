@@ -33,11 +33,27 @@ export const SHOP_FRAME_IDS = [
 ] as const;
 /** Frames unlocked exclusively by earning milestone achievements. */
 export const ACHIEVEMENT_FRAME_IDS = ["obsidian-relic", "celestial-prism"] as const;
-export const UNLOCKABLE_FRAME_IDS = [...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS] as const;
-export const ARTWORK_FRAME_IDS = [...FREE_FRAME_IDS, ...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS] as const;
+/** Ornamented frames won only from the Star and Rose cases. */
+export const CASE_FRAME_IDS = [
+  "comet-filigree",
+  "sextant-voyage",
+  "zodiac-dial",
+  "eclipse-crown",
+  "brass-orrery",
+  "grand-observatory",
+  "thorn-vine",
+  "candle-vigil",
+  "iron-gate",
+  "reliquary-gold",
+  "cathedral-arch",
+  "thornrose-crown",
+] as const;
+export const UNLOCKABLE_FRAME_IDS = [...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
+export const ARTWORK_FRAME_IDS = [...FREE_FRAME_IDS, ...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
 export type ArtworkFrameId = (typeof ARTWORK_FRAME_IDS)[number];
 export type ShopFrameId = (typeof SHOP_FRAME_IDS)[number];
 export type AchievementFrameId = (typeof ACHIEVEMENT_FRAME_IDS)[number];
+export type CaseFrameId = (typeof CASE_FRAME_IDS)[number];
 export type UnlockableFrameId = (typeof UNLOCKABLE_FRAME_IDS)[number];
 export const DEFAULT_ARTWORK_FRAME: ArtworkFrameId = "none";
 /** Frames still in design: the frame renderers draw them, but nobody can select or save them yet. */
@@ -49,7 +65,8 @@ export type FrameLookId = ArtworkFrameId | DraftFrameId;
 export const isArtworkFrameId = (value: unknown): value is ArtworkFrameId => ARTWORK_FRAME_IDS.includes(value as ArtworkFrameId);
 export const isShopFrameId = (value: unknown): value is ShopFrameId => SHOP_FRAME_IDS.includes(value as ShopFrameId);
 export const isAchievementFrameId = (value: unknown): value is AchievementFrameId => ACHIEVEMENT_FRAME_IDS.includes(value as AchievementFrameId);
-export const isUnlockableFrameId = (value: unknown): value is UnlockableFrameId => UNLOCKABLE_FRAME_IDS.includes(value as UnlockableFrameId);
+export const isCaseFrameId = (value: unknown): value is CaseFrameId => CASE_FRAME_IDS.includes(value as CaseFrameId);
+export const isUnlockableFrameId =(value: unknown): value is UnlockableFrameId => UNLOCKABLE_FRAME_IDS.includes(value as UnlockableFrameId);
 
 /** Frames this account can choose: every free frame plus the shop and achievement frames it owns, in catalogue order. */
 export function availableFrames(owned: readonly string[]): ArtworkFrameId[] {
@@ -97,4 +114,16 @@ export const ARTWORK_FRAMES: Record<ArtworkFrameId, ArtworkFrameInfo> = {
   "lavender-north": { name: "Lavender north", description: "Lavender bundles tied with pink bows, a fox beside a snow globe, pink heart charms and a lavender field in the snow." },
   "obsidian-relic": { name: "Obsidian relic", description: "Faceted black obsidian with gold-leaf seams and a crown-cut amethyst seal." },
   "celestial-prism": { name: "Celestial prism", description: "Crystal prism bevels with a slow starlight refraction and silver astrolabe corners.", animated: true },
+  "comet-filigree": { name: "Comet filigree", description: "Midnight enamel with gold scrollwork corners, comets streaking along the rails and a star crest on top." },
+  "sextant-voyage": { name: "Sextant voyage", description: "Sea-blue lacquer and brass rope, a navigator's sextant in one corner, a compass rose below and star-studded rails." },
+  "zodiac-dial": { name: "Zodiac dial", description: "Engraved brass with a twelve-mark zodiac dial crowning the top, crescent clasps at the corners and a ticked rail." },
+  "eclipse-crown": { name: "Eclipse crown", description: "Black gold with a total eclipse blazing on top, crescent moons at every corner and a beaded corona rail." },
+  "brass-orrery": { name: "Brass orrery", description: "Polished brass arms carrying ringed planets out of the corners, a sun dial on top and orbit rings round the band." },
+  "grand-observatory": { name: "Grand observatory", description: "The case's crown: a domed observatory with its telescope on top, armillary spheres at the corners, gold filigree and a starfield band." },
+  "thorn-vine": { name: "Thorn vine", description: "Wine lacquer with thorned briars climbing from the corners, red roses in bloom and a rosebud on top." },
+  "candle-vigil": { name: "Candle vigil", description: "Black iron with dripping candles on gilded holders at each corner, a candelabra on top and a wax-drip rail." },
+  "iron-gate": { name: "Iron gate", description: "Wrought-iron scrolls and fleur-de-lis spikes at the corners, a gate crest on top and studded black rails." },
+  "reliquary-gold": { name: "Reliquary", description: "Gold-leaf reliquary corners set with ruby cabochons, pearl strands along the rails and a jewelled cross-quatrefoil on top." },
+  "cathedral-arch": { name: "Cathedral arch", description: "Pale stone with a pointed gothic arch and tracery rising from the top, pinnacles at the corners and a rose-glass band." },
+  "thornrose-crown": { name: "Thornrose crown", description: "The case's crown: a gold crown wound with thorns and roses on top, rose-window corners, falling petals and a velvet band." },
 };

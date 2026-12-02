@@ -11,6 +11,8 @@ import { ROUND_SCORING, ROUND_SIZE, roundVerdict, type RoundModeId, type RoundPr
 import { cn } from "@/lib/utils";
 import { GameShell, useArcade, useGameAchievementTracking } from "../game-shell";
 import { Confetti, CountUp, toneOf } from "./fx";
+import { CelebrationFx, GuessFx, RevealFx } from "./look";
+import { useGuessTheLook } from "./use-look";
 
 /**
  * The shared player for round-based Guess The ... modes: deals a round from /api/arcade/guess-the/<mode>, shows one
@@ -65,7 +67,7 @@ export function ScoreRing({ score, animate, size = "lg" }: { score: number; anim
   const length = 2 * Math.PI * r;
   return (
     <div className={cn("relative grid shrink-0 place-items-center", size === "xl" ? "size-36 sm:size-40" : "size-24")}>
-      <svg viewBox="0 0 84 84" className="absolute inset-0 size-full -rotate-90 drop-shadow-[0_0_18px_rgb(var(--gt-a-rgb)/0.45)]" aria-hidden>
+      <svg viewBox="0 0 84 84" className="gt-ring absolute inset-0 size-full -rotate-90 drop-shadow-[0_0_18px_rgb(var(--gt-a-rgb)/0.45)]" aria-hidden>
         <circle cx="42" cy="42" r={r} fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth="7" className="text-foreground" />
         <circle
           cx="42"
@@ -121,6 +123,9 @@ export function RoundGame<M extends RoundModeId>({
   const [phase, setPhase] = useState<Phase<M>>({ kind: "loading" });
   const [best, setBest] = useState<number | null>(initialBest);
   const [rounds, setRounds] = useState(0);
+  // Each locked-in guess and each revealed answer bumps a counter that replays the equipped effect.
+  const [pulses, setPulses] = useState({ guess: 0, reveal: 0 });
+  const { look, attributes } = useGuessTheLook();
   const loading = useRef(false);
   const size = ROUND_SIZE[mode];
   const animate = effects !== "off";
@@ -157,12 +162,14 @@ export function RoundGame<M extends RoundModeId>({
     const current = phase;
     const prompt = current.prompts[current.index];
     setPhase({ ...current, busy: true });
+    setPulses((count) => ({ ...count, guess: count.guess + 1 }));
     play("tap");
     try {
       const { result } = await apiFetch<{ result: RoundResult[M] }>(`/api/arcade/guess-the/${mode}`, { method: "POST", json: { action: "reveal", id: prompt.id, guess: value } });
       const results = current.results.map((entry, i) => (i === current.index ? result : entry));
       const guesses = current.guesses.map((entry, i) => (i === current.index ? value : entry));
       setPhase({ ...current, results, guesses, busy: false });
+      setPulses((count) => ({ ...count, reveal: count.reveal + 1 }));
       const share = shareOf(mode, result.score);
       play(share >= 90 ? "perfect" : share >= 50 ? "coin" : "miss");
     } catch (error) {
@@ -217,7 +224,7 @@ export function RoundGame<M extends RoundModeId>({
         </Button>
       }
     >
-      <div data-motion={effects} data-gt-mode={mode} className="relative flex flex-col gap-4">
+      <div data-motion={effects} data-gt-mode={mode} {...attributes} className="relative isolate flex flex-col gap-4">
         <div className="gt-hud">
           <span className="gt-mode-badge">
             <span aria-hidden>
@@ -261,18 +268,22 @@ export function RoundGame<M extends RoundModeId>({
           </div>
         ) : phase.kind === "playing" ? (
           <>
-            <div key={phase.prompts[phase.index].id} className="gt-enter">
-              <p className="gt-kicker mb-2 px-1">
-                {noun} {phase.index + 1} / {phase.prompts.length}
-              </p>
-              <Play
-                prompt={phase.prompts[phase.index]}
-                result={phase.results[phase.index]}
-                guess={phase.guesses[phase.index]}
-                busy={phase.busy}
-                onGuess={(value) => void guess(value)}
-                animate={animate}
-              />
+            <div className="relative">
+              <div key={phase.prompts[phase.index].id} className="gt-enter">
+                <p className="gt-kicker mb-2 px-1">
+                  {noun} {phase.index + 1} / {phase.prompts.length}
+                </p>
+                <Play
+                  prompt={phase.prompts[phase.index]}
+                  result={phase.results[phase.index]}
+                  guess={phase.guesses[phase.index]}
+                  busy={phase.busy}
+                  onGuess={(value) => void guess(value)}
+                  animate={animate}
+                />
+              </div>
+              <GuessFx kind={look.guess} pulse={pulses.guess} />
+              <RevealFx kind={look.reveal} pulse={pulses.reveal} />
             </div>
             {phase.results[phase.index] ? (
               <div className="gt-enter-2 flex justify-end">
@@ -303,7 +314,7 @@ export function RoundGame<M extends RoundModeId>({
         ) : (
           <>
             <section aria-live="polite" className="gt-card gt-card-hero gt-enter relative flex flex-col items-center gap-5 overflow-hidden p-6 text-center sm:flex-row sm:p-8 sm:text-left">
-              {newBest || phase.score === 100 ? <Confetti /> : null}
+              {look.celebration ? <CelebrationFx kind={look.celebration} /> : newBest || phase.score === 100 ? <Confetti /> : null}
               <ScoreRing score={phase.score} animate={animate} size="xl" />
               <div className="flex min-w-0 flex-1 flex-col items-center gap-2 sm:items-start">
                 <p className="gt-kicker">Round complete</p>

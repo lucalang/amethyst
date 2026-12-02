@@ -169,3 +169,34 @@ export function deleteColumn(model: TableModel, column: number): TableModel {
 
 /** The text of a cell as it should display: `\|` shows as `|`. */
 export const unescapeCell = (text: string) => text.replace(/\\\|/g, "|");
+
+/** A cell's Markdown as the text typed into its grid cell: `\|` is `|`, `<br>` is a line break. */
+export const cellToEditable = (markdown: string) => markdown.replace(/\\\|/g, "|").replace(/<br\s*\/?>/gi, "\n");
+
+/** Text typed into a grid cell as the cell's Markdown (the inverse of cellToEditable). */
+export const cellFromEditable = (text: string) => text.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
+
+/**
+ * Column widths live in a hidden comment on the line just above a table (`<!-- table-widths: 120,200 -->`, pixels;
+ * Markdown has no place for them, and a comment never shows when the note is rendered elsewhere).
+ */
+const WIDTHS = /^<!--\s*table-widths:\s*([\d,\s]*)-->\s*$/;
+export const MIN_COLUMN_WIDTH = 48;
+export const MAX_COLUMN_WIDTH = 960;
+
+export function readWidths(line: string): number[] | null {
+  const match = WIDTHS.exec(line);
+  if (!match) return null;
+  return match[1].split(",").map((value) => {
+    const width = Number.parseInt(value.trim(), 10);
+    return Number.isFinite(width) && width > 0 ? Math.min(Math.max(width, MIN_COLUMN_WIDTH), MAX_COLUMN_WIDTH) : 0;
+  });
+}
+
+export const widthsLine = (widths: readonly number[]) => `<!-- table-widths: ${widths.map((width) => Math.round(width)).join(",")} -->`;
+
+/** Widths for `columns` columns (a missing or unset one gets a default), or null when the table has none. */
+export function columnWidths(widths: readonly number[] | null, columns: number): number[] | null {
+  if (!widths || widths.every((width) => width <= 0)) return null;
+  return Array.from({ length: columns }, (_, column) => (widths[column] > 0 ? widths[column] : 160));
+}

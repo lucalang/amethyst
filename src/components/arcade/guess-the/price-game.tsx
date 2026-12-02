@@ -105,7 +105,7 @@ function PricePlay({ prompt, result, busy, onGuess, animate }: PlayProps<"price"
             </span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            <div className="gt-tile gt-tile-accent gt-pop">
+            <div className="gt-tile gt-tile-accent gt-pop gt-reveal-target">
               <p>Real price</p>
               <p className="gt-till text-4xl!">
                 <CountUp value={result.actual} animate={animate} duration={1100} format={(n) => formatPrice(prompt.currency, n >= result.actual * 0.999 ? result.actual : n)} />

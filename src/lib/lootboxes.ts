@@ -15,6 +15,18 @@ export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: st
     hue: "#8b5cf6",
     glow: "#f0abfc",
   },
+  observatory: {
+    name: "Star Case",
+    tagline: "Brass, starlight and orbit rings: ornamented frames, decorations, banners, profile frames, badges, titles and two app themes.",
+    hue: "#c8922a",
+    glow: "#9ecbff",
+  },
+  thornrose: {
+    name: "Rose Case",
+    tagline: "Roses, thorns and stained glass: ornamented frames, decorations, banners, profile frames, badges, titles and two app themes.",
+    hue: "#9f1239",
+    glow: "#fda4af",
+  },
 };
 export const lootCaseInfo = (id: string) => LOOT_CASES[id] ?? { name: "Case", tagline: "", hue: "#8b5cf6", glow: "#f0abfc" };
 

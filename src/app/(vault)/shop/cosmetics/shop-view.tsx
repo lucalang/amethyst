@@ -34,7 +34,8 @@ import { SampleArt, type FrameSample } from "../../settings/frame-settings";
 
 type Profile = { name: string | null; avatarUrl: string | null };
 type Samples = { portrait: FrameSample | null; square: FrameSample | null };
-type Filter = "all" | CosmeticKind | "achievement";
+// App themes are won from cases and picked in Settings, so the shop never lists them.
+type Filter = "all" | Exclude<CosmeticKind, "theme"> | "achievement";
 type Busy = { action: "buy" | "equip"; id: CosmeticId | null } | null;
 type Purchase = { item: ShopItem; stage: "confirm" | "done"; already?: boolean; balanceAfter?: number; error?: string | null };
 
@@ -169,6 +170,7 @@ export function ShopView({
     avatar_decoration: equippedDecoration,
     profile_banner: equippedBanner,
     profile_frame: equippedProfileFrame,
+    theme: null,
   };
   const items = shop.items.map((item) => {
     const owned = item.owned || local.owned.includes(item.id);

@@ -33,6 +33,7 @@ import { descentLook } from "./blank-atlas/look";
 import { RareBurst } from "./blank-atlas/rare-burst";
 import "./blank-atlas/cosmetics.css";
 import { GameShell, useArcade, useGameAchievementTracking, useRecord } from "./game-shell";
+import { QuestionIndexLink, discoverQuestion } from "./question-index";
 import type { SoundName } from "./sound";
 
 // Storage keys keep the game's original id, so saved rounds survive the retheme.
@@ -125,6 +126,7 @@ export default function DescentGame({ records }: { records: Record<string, numbe
 
   function land(stop: Stop) {
     const next: Round = { ...round, stops: [...round.stops, stop] };
+    discoverQuestion(BLANK_ATLAS_GAME, stop.question);
     const dive = diveOf(stop.question, stop.answer, stop.tier);
     const from = score * METRES_PER_POINT;
     const ms = moving ? PLUNGE_MS[dive ?? "miss"] : 0;
@@ -229,12 +231,15 @@ export default function DescentGame({ records }: { records: Record<string, numbe
       title="The Descent"
       active={phase.kind === "preview" || phase.kind === "answering" || phase.kind === "result"}
       actions={
-        index > 0 && phase.kind !== "complete" ? (
-          <Button variant="outline" size="sm" className="h-8 px-2.5" onClick={restart}>
-            <RotateCcw aria-hidden />
-            Surface
-          </Button>
-        ) : null
+        <>
+          {index > 0 && phase.kind !== "complete" ? (
+            <Button variant="outline" size="sm" className="h-8 px-2.5" onClick={restart}>
+              <RotateCcw aria-hidden />
+              Surface
+            </Button>
+          ) : null}
+          <QuestionIndexLink game={BLANK_ATLAS_GAME} />
+        </>
       }
     >
       <div className="dv" data-style={look.style}>

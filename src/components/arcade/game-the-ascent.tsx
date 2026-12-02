@@ -34,6 +34,7 @@ import { AscentBurst } from "./the-ascent/ascent-burst";
 import { ascentLook } from "./the-ascent/look";
 import { AscentWorld, CLIMB_MS, GROWTH_COLOR, type Climb } from "./the-ascent/ascent-world";
 import { GameShell, useArcade, useGameAchievementTracking, useRecord } from "./game-shell";
+import { QuestionIndexLink, discoverQuestion } from "./question-index";
 import type { SoundName } from "./sound";
 
 const SAVE_KEY = "amethyst:the-ascent:round:v1";
@@ -129,6 +130,7 @@ export default function AscentGame({ records }: { records: Record<string, number
 
   function land(stop: Stop) {
     const next: Round = { ...round, stops: [...round.stops, stop] };
+    discoverQuestion(ASCENT_GAME, stop.question);
     const growth = growthOf(stop.question, stop.answer, stop.tier);
     const from = score * METRES_PER_POINT;
     const ms = moving ? CLIMB_MS[growth ?? "miss"] : 0;
@@ -233,12 +235,15 @@ export default function AscentGame({ records }: { records: Record<string, number
       title="The Ascent"
       active={phase.kind === "preview" || phase.kind === "answering" || phase.kind === "result"}
       actions={
-        index > 0 && phase.kind !== "complete" ? (
-          <Button variant="outline" size="sm" className="h-8 px-2.5" onClick={restart}>
-            <RotateCcw aria-hidden />
-            Climb down
-          </Button>
-        ) : null
+        <>
+          {index > 0 && phase.kind !== "complete" ? (
+            <Button variant="outline" size="sm" className="h-8 px-2.5" onClick={restart}>
+              <RotateCcw aria-hidden />
+              Climb down
+            </Button>
+          ) : null}
+          <QuestionIndexLink game={ASCENT_GAME} />
+        </>
       }
     >
       <div className="as" data-style={look.style}>

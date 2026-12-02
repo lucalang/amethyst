@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addColumn, addRow, deleteColumn, deleteRow, emptyTable, isDelimiterRow, layoutTable, parseTable, splitRow } from "@/components/editor/markdown-tables";
+import { addColumn, addRow, cellFromEditable, cellToEditable, columnWidths, deleteColumn, deleteRow, emptyTable, isDelimiterRow, layoutTable, parseTable, readWidths, splitRow, widthsLine } from "@/components/editor/markdown-tables";
 
 describe("markdown tables", () => {
   it("splits rows with or without outer pipes and keeps escaped pipes", () => {
@@ -52,5 +52,20 @@ describe("markdown tables", () => {
     expect(deleteColumn(emptyTable(2, 1), 0).align).toHaveLength(1);
     // The laid out table reads back as the same table.
     expect(parseTable(layoutTable(wider).lines)).toEqual(wider);
+  });
+});
+
+describe("grid cell text", () => {
+  it("round-trips pipes and line breaks between Markdown and typed text", () => {
+    expect(cellToEditable("a \\| b<br>c<br/>d")).toBe("a | b\nc\nd");
+    expect(cellFromEditable("a | b\nc")).toBe("a \\| b<br>c");
+  });
+
+  it("reads and writes the widths comment", () => {
+    expect(readWidths("<!-- table-widths: 120, 0,5000 -->")).toEqual([120, 0, 960]);
+    expect(readWidths("<!-- something else -->")).toBeNull();
+    expect(widthsLine([120.4, 200])).toBe("<!-- table-widths: 120,200 -->");
+    expect(columnWidths([120, 0], 3)).toEqual([120, 160, 160]);
+    expect(columnWidths([0, 0], 2)).toBeNull();
   });
 });

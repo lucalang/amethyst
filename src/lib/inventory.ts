@@ -17,12 +17,13 @@ import type { UnlockableFrameId } from "@/lib/frames";
 import { GAME_COSMETIC_IDS, GAME_SHOPS, gameCosmetic, type ShopGame } from "@/lib/game-cosmetics";
 import type { ProfileBannerItemId, ProfileFrameId } from "@/lib/profile-cosmetics";
 import type { RarityId } from "@/lib/rarities";
+import type { CaseThemeId } from "@/lib/themes";
 
 /**
  * Everything an account owns, as one flat list. Ownership is `user_cosmetics`; names and art come
  * from the existing registries. Item ids are the stable `cosmetic_items` ids and types mirror its `kind`.
  */
-export const INVENTORY_TYPES = ["frame", "avatar_decoration", "profile_banner", "profile_frame", "badge", "title", "game"] as const;
+export const INVENTORY_TYPES = ["frame", "avatar_decoration", "profile_banner", "profile_frame", "badge", "title", "theme", "game"] as const;
 export type InventoryType = (typeof INVENTORY_TYPES)[number];
 
 export const INVENTORY_TYPE_LABELS: Record<InventoryType, { one: string; many: string }> = {
@@ -32,6 +33,7 @@ export const INVENTORY_TYPE_LABELS: Record<InventoryType, { one: string; many: s
   profile_frame: { one: "Profile frame", many: "Profile frames" },
   badge: { one: "Badge", many: "Badges" },
   title: { one: "Title", many: "Titles" },
+  theme: { one: "App theme", many: "App themes" },
   game: { one: "Game cosmetic", many: "Game cosmetics" },
 };
 
@@ -45,6 +47,7 @@ export type CollectibleItem =
   | Described<"profile_frame", ProfileFrameId>
   | Described<"badge", ProfileBadgeId>
   | Described<"title", ProfileTitleId>
+  | Described<"theme", CaseThemeId>
   | (Described<"game", string> & { game: ShopGame; category: string; slug: string });
 
 export type InventoryItem = CollectibleItem & { acquiredAt: string; rarity: RarityId };

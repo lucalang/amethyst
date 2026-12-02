@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { apiFetch } from "@/lib/api-client";
 import { catalogMatcher } from "@/lib/catalog-search";
 import type { Tables } from "@/lib/supabase/database.types";
-import { THEME_IDS, THEMES, type ThemeId } from "@/lib/themes";
+import { useCosmetics } from "@/components/layout/cosmetics-context";
+import { THEMES, availableThemes, type ThemeId } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "./client-utils";
 import { WorkspaceThemePreview } from "./workspace-theme-preview";
@@ -26,7 +27,8 @@ export function WorkspaceThemeDialog({ open, onOpenChange, entry, onEntryChange 
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const match = catalogMatcher(query);
-  const shown = THEME_IDS.filter((id) => !match || match(THEMES[id].name, THEMES[id].description, THEMES[id].mode));
+  const { owned } = useCosmetics();
+  const shown = availableThemes(owned).filter((id) => !match || match(THEMES[id].name, THEMES[id].description, THEMES[id].mode));
 
   async function selectTheme(theme: ThemeId | null) {
     if (pending || theme === entry.workspace_theme) return;

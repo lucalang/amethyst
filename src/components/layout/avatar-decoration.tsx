@@ -196,6 +196,245 @@ function ChampionHalo({ id }: { id: string }) {
   );
 }
 
+/* ---- Gilded Observatory and Thornrose Cathedral case decorations ---- */
+
+/** A point on a circle around the avatar's centre; degrees, SVG orientation (y down). */
+const at = (r: number, deg: number) => {
+  const rad = (deg * Math.PI) / 180;
+  return [+(CENTER + r * Math.cos(rad)).toFixed(2), +(CENTER + r * Math.sin(rad)).toFixed(2)] as const;
+};
+const sparkle = (x: number, y: number, s: number) => `M${x},${y - s} L${x + s * 0.3},${y - s * 0.3} L${x + s},${y} L${x + s * 0.3},${y + s * 0.3} L${x},${y + s} L${x - s * 0.3},${y + s * 0.3} L${x - s},${y} L${x - s * 0.3},${y - s * 0.3} Z`;
+const ROSE_PETALS = [0, 72, 144, 216, 288];
+
+/** A rose head of radius r: five petals, a darker heart and a spiral. */
+function Rose({ x, y, r, id }: { x: number; y: number; r: number; id: string }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      {ROSE_PETALS.map((deg) => (
+        <ellipse key={deg} cx="0" cy={-r * 0.5} rx={r * 0.55} ry={r * 0.6} transform={`rotate(${deg})`} fill={`url(#${id}-rose)`} stroke="#4a0414" strokeWidth="0.5" />
+      ))}
+      <circle r={r * 0.5} fill="#8a0a2a" />
+      <path d={`M${-r * 0.1},0 a${r * 0.15},${r * 0.15} 0 1 1 ${r * 0.25},0 a${r * 0.3},${r * 0.3} 0 1 1 ${-r * 0.5},${r * 0.05}`} fill="none" stroke="#ffb3c4" strokeWidth="0.6" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function RoseGradient({ id }: { id: string }) {
+  return (
+    <radialGradient id={`${id}-rose`} cx="0.5" cy="0.35" r="0.7">
+      <stop offset="0" stopColor="#ff8aa4" />
+      <stop offset="1" stopColor="#9f1239" />
+    </radialGradient>
+  );
+}
+
+function GoldGradient({ id, name = "gold" }: { id: string; name?: string }) {
+  return (
+    <linearGradient id={`${id}-${name}`} x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stopColor="#fff1b8" />
+      <stop offset="0.5" stopColor="#e8b84a" />
+      <stop offset="1" stopColor="#8a5a14" />
+    </linearGradient>
+  );
+}
+
+const DIAL_TICKS = Array.from({ length: 36 }, (_, index) => index * 10);
+
+function ArmillarySphere({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <GoldGradient id={id} />
+        <radialGradient id={`${id}-sun`} cx="0.4" cy="0.4" r="0.6">
+          <stop offset="0" stopColor="#fffbe0" />
+          <stop offset="1" stopColor="#f0a020" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="58.5" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="2.6" />
+      <circle cx="50" cy="50" r="64" fill="none" stroke="#e8b84a" strokeOpacity="0.55" strokeWidth="0.9" />
+      <g stroke="#e8b84a" strokeOpacity="0.7" strokeWidth="0.8">
+        {DIAL_TICKS.map((deg) => {
+          const [x1, y1] = at(61, deg);
+          const [x2, y2] = at(deg % 30 === 0 ? 64 : 62.6, deg);
+          return <line key={deg} x1={x1} y1={y1} x2={x2} y2={y2} />;
+        })}
+      </g>
+      <g transform="translate(96 8)" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="1.3">
+        <circle r="13" fill="#0e1636" fillOpacity="0.55" />
+        <ellipse rx="13" ry="4.2" transform="rotate(-28)" />
+        <ellipse rx="13" ry="4.2" transform="rotate(32)" />
+        <ellipse rx="4.4" ry="13" />
+        <line x1="-16" y1="11" x2="16" y2="-11" stroke="#fff1b8" strokeWidth="0.9" />
+        <circle r="3.4" fill={`url(#${id}-sun)`} stroke="#8a5a14" strokeWidth="0.6" />
+      </g>
+      <path d={sparkle(4, 88, 4)} fill="#fff1b8" />
+      <circle cx="-4" cy="30" r="1.3" fill="#dbeafe" />
+    </>
+  );
+}
+
+function CrescentVeil({ id }: { id: string }) {
+  const chains: [number, number, number][] = [
+    [205, 12, 2.6],
+    [170, 16, 3.2],
+    [135, 10, 2.4],
+  ];
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-moon`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.55" stopColor="#d6dceb" />
+          <stop offset="1" stopColor="#8a96b0" />
+        </linearGradient>
+      </defs>
+      <path d="M50,-16 A66,66 0 0,0 50,116 A67.9,67.9 0 0,1 50,-16 Z" fill={`url(#${id}-moon)`} stroke="#4a5570" strokeWidth="1" />
+      <path d="M44,-10 A60,60 0 0,0 18,100" fill="none" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.9" strokeLinecap="round" />
+      {chains.map(([deg, length, size]) => {
+        const [x, y] = at(59, deg);
+        const [hx, hy] = [x - length * 0.35, y + length];
+        return (
+          <g key={deg}>
+            <line x1={x} y1={y} x2={hx} y2={hy - size} stroke="#c8d0e0" strokeWidth="0.6" strokeDasharray="1 1" />
+            <path d={sparkle(hx, hy, size)} fill="#fff6d0" stroke="#b8862e" strokeWidth="0.4" />
+          </g>
+        );
+      })}
+      <path d={sparkle(100, -6, 3.6)} fill="#fff" opacity="0.85" />
+      <circle cx="112" cy="40" r="1.2" fill="#fff" opacity="0.7" />
+      <circle cx="86" cy="112" r="1" fill="#fff" opacity="0.6" />
+    </>
+  );
+}
+
+const CORONA_RAYS = Array.from({ length: 24 }, (_, index) => ({ deg: index * 15 - 90, long: index % 2 === 0 }));
+const ZODIAC_MARKS = Array.from({ length: 12 }, (_, index) => index * 30 - 75);
+
+function SunCorona({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <GoldGradient id={id} />
+        <radialGradient id={`${id}-flare`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0.72" stopColor="#ffd36b" stopOpacity="0" />
+          <stop offset="0.82" stopColor="#ffd36b" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#ffd36b" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="76" fill={`url(#${id}-flare)`} />
+      {CORONA_RAYS.map(({ deg, long }) => {
+        const [x1, y1] = at(55, deg - 4.5);
+        const [x2, y2] = at(long ? 74 : 65, deg);
+        const [x3, y3] = at(55, deg + 4.5);
+        return <path key={deg} d={`M${x1},${y1} L${x2},${y2} L${x3},${y3} Z`} fill={`url(#${id}-gold)`} stroke="#8a5a14" strokeWidth="0.6" strokeLinejoin="round" />;
+      })}
+      <circle cx="50" cy="50" r="56" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="3.2" />
+      <circle cx="50" cy="50" r="56" fill="none" stroke="#6a440c" strokeWidth="0.5" strokeDasharray="0.6 2.4" />
+      {ZODIAC_MARKS.map((deg) => {
+        const [x, y] = at(56, deg);
+        return <circle key={deg} cx={x} cy={y} r="1.1" fill="#fffbe0" stroke="#8a5a14" strokeWidth="0.4" />;
+      })}
+    </>
+  );
+}
+
+/** Points along a briar winding round the avatar, wobbling in and out of radius r. */
+const BRIAR = Array.from({ length: 73 }, (_, index) => at(58 + Math.sin(index * 0.9) * 2.4, index * 5));
+const BRIAR_PATH = `M${BRIAR.map(([x, y]) => `${x},${y}`).join(" L")}`;
+const THORN_SPOTS = Array.from({ length: 22 }, (_, index) => ({ deg: index * (360 / 22) + 4, out: index % 2 === 0 }));
+
+function ThornCirclet({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <RoseGradient id={id} />
+      </defs>
+      <path d={BRIAR_PATH} fill="none" stroke="#1f3a1c" strokeWidth="2.8" strokeLinejoin="round" />
+      <path d={BRIAR_PATH} fill="none" stroke="#6f9a5e" strokeWidth="1" strokeLinejoin="round" transform="rotate(7 50 50)" />
+      {THORN_SPOTS.map(({ deg, out }) => {
+        const [bx1, by1] = at(58, deg - 2.4);
+        const [bx2, by2] = at(58, deg + 2.4);
+        const [tx, ty] = at(out ? 65 : 53.5, deg + 1.5);
+        return <path key={deg} d={`M${bx1},${by1} L${tx},${ty} L${bx2},${by2} Z`} fill="#2a4a24" stroke="#0e1a0c" strokeWidth="0.4" />;
+      })}
+      {([
+        [-130, 7.5],
+        [-102, 5.2],
+        [40, 6.5],
+      ] as const).map(([deg, size]) => {
+        const [x, y] = at(59, deg);
+        return <Rose key={deg} x={x} y={y} r={size} id={id} />;
+      })}
+    </>
+  );
+}
+
+const GARLAND = [-165, -142, -118, -90, -62, -38, -15];
+
+function RoseHalo({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <GoldGradient id={id} />
+        <RoseGradient id={id} />
+      </defs>
+      <circle cx="50" cy="50" r="60" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="3" />
+      <circle cx="50" cy="50" r="64.5" fill="none" stroke="#e8b84a" strokeOpacity="0.45" strokeWidth="0.8" />
+      {GARLAND.slice(0, -1).map((deg, index) => {
+        const [x, y] = at(61, (deg + GARLAND[index + 1]) / 2);
+        const turn = (deg + GARLAND[index + 1]) / 2 + 90;
+        return (
+          <g key={deg} transform={`translate(${x} ${y}) rotate(${turn})`}>
+            <path d="M-5,0 Q-2.5,-3.4 0,0 Q-2.5,3.4 -5,0 Z M5,0 Q2.5,-3.4 0,0 Q2.5,3.4 5,0 Z" fill="#4f7a3e" stroke="#1f3a1c" strokeWidth="0.4" />
+          </g>
+        );
+      })}
+      {GARLAND.map((deg, index) => {
+        const [x, y] = at(61, deg);
+        return <Rose key={deg} x={x} y={y} r={index === 3 ? 7.4 : 5.6} id={id} />;
+      })}
+      <path d={sparkle(50, 118, 3)} fill="#fff1b8" />
+    </>
+  );
+}
+
+const WINDOW_PANES = Array.from({ length: 16 }, (_, index) => ({ from: index * 22.5 + 1.5, to: index * 22.5 + 21, tone: index % 3 }));
+const PANE_TONES = ["#e11d48", "#3b6fd8", "#f5b83a"];
+
+function CathedralHalo({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <GoldGradient id={id} />
+      </defs>
+      <circle cx="50" cy="50" r="61" fill="none" stroke="#2a1a10" strokeWidth="12.5" />
+      {WINDOW_PANES.map(({ from, to, tone }) => {
+        const [a1, b1] = at(56, from);
+        const [a2, b2] = at(66, from);
+        const [a3, b3] = at(66, to);
+        const [a4, b4] = at(56, to);
+        return (
+          <path
+            key={from}
+            d={`M${a1},${b1} L${a2},${b2} A66,66 0 0,1 ${a3},${b3} L${a4},${b4} A56,56 0 0,0 ${a1},${b1} Z`}
+            fill={PANE_TONES[tone]}
+            fillOpacity="0.88"
+          />
+        );
+      })}
+      <circle cx="50" cy="50" r="55.5" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="1.6" />
+      <circle cx="50" cy="50" r="66.5" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="1.8" />
+      <circle cx="50" cy="50" r="61" fill="none" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="0.5" />
+      <g transform="translate(50 -16)">
+        {[0, 90, 180, 270].map((deg) => (
+          <circle key={deg} cx={Math.cos((deg * Math.PI) / 180) * 3.6} cy={Math.sin((deg * Math.PI) / 180) * 3.6} r="3.8" fill={`url(#${id}-gold)`} stroke="#6a440c" strokeWidth="0.6" />
+        ))}
+        <circle r="3" fill="#e11d48" stroke="#fff1b8" strokeWidth="0.6" />
+      </g>
+    </>
+  );
+}
+
 /**
  * A decoration drawn around (never over the middle of) a round avatar. The box extends 30% past
  * the avatar on every side; the avatar image itself is untouched.
@@ -219,6 +458,18 @@ export function AvatarDecoration({ decoration, className }: { decoration: Avatar
         <ArchivistQuill id={id} />
       ) : decoration === "champion-halo" ? (
         <ChampionHalo id={id} />
+      ) : decoration === "armillary-sphere" ? (
+        <ArmillarySphere id={id} />
+      ) : decoration === "crescent-veil" ? (
+        <CrescentVeil id={id} />
+      ) : decoration === "sun-corona" ? (
+        <SunCorona id={id} />
+      ) : decoration === "thorn-circlet" ? (
+        <ThornCirclet id={id} />
+      ) : decoration === "rose-halo" ? (
+        <RoseHalo id={id} />
+      ) : decoration === "cathedral-halo" ? (
+        <CathedralHalo id={id} />
       ) : (
         <Crown id={id} />
       )}

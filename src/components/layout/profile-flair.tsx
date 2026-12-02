@@ -4,7 +4,75 @@ import { PROFILE_BADGES, PROFILE_TITLES, type ProfileBadgeId, type ProfileTitleI
 import { cn } from "@/lib/utils";
 import { useCosmetics } from "./cosmetics-context";
 
+const ASTROLABE_TICKS = Array.from({ length: 12 }, (_, index) => (index * Math.PI) / 6);
+const ROSE_WINDOW = Array.from({ length: 8 }, (_, index) => (index * Math.PI) / 4);
+
+function CaseBadgeArt({ badge }: { badge: ProfileBadgeId }) {
+  if (badge === "badge-astrolabe") {
+    return (
+      <>
+        <circle cx="16" cy="16.5" r="8.6" fill="#e8b84a" stroke="#6a440c" strokeWidth="0.8" />
+        <circle cx="16" cy="16.5" r="6.4" fill="#16204a" stroke="#fff1b8" strokeWidth="0.5" />
+        {ASTROLABE_TICKS.map((a) => (
+          <line key={a} x1={16 + Math.cos(a) * 6.9} y1={16.5 + Math.sin(a) * 6.9} x2={16 + Math.cos(a) * 8.2} y2={16.5 + Math.sin(a) * 8.2} stroke="#6a440c" strokeWidth="0.5" />
+        ))}
+        <path d="M13.4,6.2 a2.6,2.6 0 1 1 5.2,0" fill="none" stroke="#e8b84a" strokeWidth="1.2" />
+        <path d="M16,16.5 L20.6,11.9" stroke="#fff1b8" strokeWidth="0.9" strokeLinecap="round" />
+        <path d="M20.6,9.6 l.7,1.6 1.6,.7 -1.6,.7 -.7,1.6 -.7,-1.6 -1.6,-.7 1.6,-.7 Z" fill="#fff" />
+        <circle cx="16" cy="16.5" r="1.1" fill="#e8b84a" />
+      </>
+    );
+  }
+  if (badge === "badge-eclipse") {
+    return (
+      <>
+        <path
+          d={Array.from({ length: 16 }, (_, i) => {
+            const a = (i * Math.PI) / 8;
+            const r = i % 2 ? 7.4 : 11;
+            return `${i ? "L" : "M"}${(16 + Math.cos(a) * r).toFixed(2)},${(16 + Math.sin(a) * r).toFixed(2)}`;
+          }).join("") + "Z"}
+          fill="#ffb020"
+          opacity="0.9"
+        />
+        <circle cx="16" cy="16" r="7.4" fill="#fff1b8" />
+        <circle cx="16" cy="16" r="6.6" fill="#0a0804" />
+        <circle cx="20.6" cy="11.4" r="1.1" fill="#fff" />
+      </>
+    );
+  }
+  if (badge === "badge-thornrose") {
+    return (
+      <>
+        <path d="M16,26 C15.6,22 16.6,18.6 16,15" fill="none" stroke="#3d6a32" strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M15.6,22 l-2,.6 1.9,.9 Z M16.3,19.2 l2,.2 -1.7,1.1 Z" fill="#2a4a24" />
+        <path d="M16.2,21 C19,18.6 21.6,19.4 22,21.4 C19.8,22.4 17.6,22.2 16.2,21 Z" fill="#5f8a4a" />
+        {[0, 72, 144, 216, 288].map((deg) => (
+          <ellipse key={deg} cx="16" cy="9.4" rx="3.1" ry="3.4" transform={`rotate(${deg} 16 12.2)`} fill="#e11d48" stroke="#5a0418" strokeWidth="0.4" />
+        ))}
+        <circle cx="16" cy="12.2" r="2.6" fill="#9f1239" />
+        <path d="M15.4,12.2 a.9,.9 0 1 1 1.6,0 a1.8,1.8 0 1 1 -2.9,.3" fill="none" stroke="#ffb3c4" strokeWidth="0.5" strokeLinecap="round" />
+      </>
+    );
+  }
+  return (
+    <>
+      <circle cx="16" cy="16" r="10.4" fill="#3a2410" stroke="#e8b84a" strokeWidth="1" />
+      {ROSE_WINDOW.map((a, index) => {
+        const [a0, a1] = [a + 0.08, a + Math.PI / 4 - 0.08];
+        const p = (r: number, t: number) => `${(16 + Math.cos(t) * r).toFixed(2)},${(16 + Math.sin(t) * r).toFixed(2)}`;
+        return <path key={a} d={`M${p(2.6, a0)} L${p(9.4, a0)} A9.4,9.4 0 0,1 ${p(9.4, a1)} L${p(2.6, a1)} A2.6,2.6 0 0,0 ${p(2.6, a0)} Z`} fill={index % 2 ? "#3b6fd8" : "#e11d48"} />;
+      })}
+      <circle cx="16" cy="16" r="2.4" fill="#f5b83a" stroke="#6a440c" strokeWidth="0.5" />
+      <circle cx="16" cy="16" r="6" fill="none" stroke="#e8b84a" strokeWidth="0.6" />
+    </>
+  );
+}
+
 function BadgeArt({ badge }: { badge: ProfileBadgeId }) {
+  if (badge === "badge-astrolabe" || badge === "badge-eclipse" || badge === "badge-thornrose" || badge === "badge-rose-window") {
+    return <CaseBadgeArt badge={badge} />;
+  }
   if (badge === "badge-keyhole") {
     return (
       <>

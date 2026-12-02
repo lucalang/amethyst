@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Crown, Flag, Frame, Gamepad2, Image as ImageIcon, Medal, ScrollText, type LucideIcon } from "lucide-react";
+import { Crown, Flag, Frame, Gamepad2, Image as ImageIcon, Medal, Palette, ScrollText, type LucideIcon } from "lucide-react";
 import { ARCADE_CABINETS } from "@/components/arcade/previews";
 import { CATEGORY_ICONS } from "@/components/arcade/shop/category-icons";
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
@@ -7,6 +7,7 @@ import { BadgeEmblem, ProfileFlair } from "@/components/layout/profile-flair";
 import { ArtworkFrame } from "@/components/media/artwork-frame";
 import { BannerSwatch, FrameSwatch } from "@/components/profile/profile-cosmetic-art";
 import { SampleArt, type FrameSample } from "@/app/(vault)/settings/frame-settings";
+import { ThemePreview } from "@/app/(vault)/settings/theme-settings";
 import { GAME_SHOPS } from "@/lib/game-cosmetics";
 import type { CollectibleItem, InventoryType } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export const TYPE_LOOK: Record<InventoryType, { icon: LucideIcon; tone: string }
   profile_frame: { icon: Frame, tone: "#f472b6" },
   badge: { icon: Medal, tone: "#34d399" },
   title: { icon: ScrollText, tone: "#a78bfa" },
+  theme: { icon: Palette, tone: "#fb7185" },
   game: { icon: Gamepad2, tone: "#ff7348" },
 };
 
@@ -60,6 +62,12 @@ export function ItemArt({ item, profile, samples, large = false }: { item: Colle
       return (
         <span className={cn("block max-w-full", large ? "w-72" : "w-40")}>
           <FrameSwatch id={item.id} className={large ? "[&_.pf-frame]:[--pf-corner:1.75rem]" : undefined} />
+        </span>
+      );
+    case "theme":
+      return (
+        <span className={cn("block max-w-full text-left", large ? "w-72" : "w-40")}>
+          <ThemePreview id={item.id} />
         </span>
       );
     case "badge":

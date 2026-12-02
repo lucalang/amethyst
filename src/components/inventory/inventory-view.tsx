@@ -38,6 +38,8 @@ export function placeFor(item: CollectibleItem): { href: string; label: string }
       return { href: "/customization/frames", label: "Set your default frame" };
     case "avatar_decoration":
       return { href: "/customization/profile", label: "Change your avatar decoration" };
+    case "theme":
+      return { href: "/settings/themes", label: "Switch to it in Themes" };
     case "game":
       return { href: shopHref(item.game), label: `Equip in the ${GAME_SHOPS[item.game].title} shop` };
     default:

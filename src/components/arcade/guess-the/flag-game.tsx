@@ -27,7 +27,7 @@ function FlagPlay({ prompt, result, guess, busy, onGuess }: PlayProps<"flag">) {
       </div>
 
       {revealed ? (
-        <div aria-live="polite" data-tone={result.correct ? "good" : "bad"} className={cn("gt-answer flex w-full max-w-md flex-col items-center gap-2", result.correct ? "gt-pop" : "gt-shake")}>
+        <div aria-live="polite" data-tone={result.correct ? "good" : "bad"} className={cn("gt-answer gt-reveal-target flex w-full max-w-md flex-col items-center gap-2", result.correct ? "gt-pop" : "gt-shake")}>
           <span className="gt-verdict">
             {result.correct ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4" />}
             {result.correct ? `+${result.score} Correct!` : typedGuess ? "Not this time" : "Skipped"}

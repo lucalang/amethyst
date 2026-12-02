@@ -7,7 +7,7 @@ import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, drawSelection, keymap, placeholder as placeholderExtension } from "@codemirror/view";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from "react";
 import { livePreview } from "./live-preview";
-import { inTable, liveTables, tableEnter, tableTab } from "./live-tables";
+import { activeCell, inTable, liveTables, tableArrow } from "./live-tables";
 import { headingLevelAt, insertLink, setHeading, toggleInline } from "./markdown-commands";
 import { imageUploads, insertImageFiles } from "./note-images";
 
@@ -91,10 +91,9 @@ export function LiveMarkdownEditor({
           { key: "Mod-i", run: (view) => toggleInline(view, "*") },
           { key: "Mod-k", run: insertLink },
           { key: "Mod-s", preventDefault: true, run: () => (emitSave(), true) },
-          // Inside a table these move between cells; elsewhere they do what they always did.
-          { key: "Tab", run: (view) => tableTab(view, false) },
-          { key: "Shift-Tab", run: (view) => tableTab(view, true) },
-          { key: "Enter", run: tableEnter },
+          // Tables are edited in their grid (see live-tables.ts); these step from the text into a table's cells.
+          { key: "ArrowDown", run: (view) => tableArrow(view, true) },
+          { key: "ArrowUp", run: (view) => tableArrow(view, false) },
           ...headingKeys,
           ...closeBracketsKeymap,
           ...defaultKeymap,
@@ -104,7 +103,7 @@ export function LiveMarkdownEditor({
         EditorView.contentAttributes.of({ "aria-label": ariaLabel, spellcheck: "true", autocapitalize: "sentences" }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) emitChange(update.state.doc.toString());
-          if (update.docChanged || update.selectionSet) report(update.state);
+          if (update.docChanged || update.selectionSet || update.startState.field(activeCell) !== update.state.field(activeCell)) report(update.state);
         }),
         EditorView.domEventHandlers({
           blur: () => {

@@ -89,7 +89,7 @@ function CasePanel({
   const hintId = `${fieldId}-hint`;
 
   return (
-    <section aria-labelledby={`case-${lootCase.id}`} className="enter grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]" style={{ ...caseStyle(lootCase.id), "--enter-index": 2 } as CSSProperties}>
+    <section aria-labelledby={`case-${lootCase.id}`} className="enter grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]" style={{ ...caseStyle(lootCase.id), "--enter-index": 3 } as CSSProperties}>
       <div className="lb-stage p-5 sm:p-6">
         <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
           <CaseArt id={lootCase.id} size="10rem" float />
@@ -208,7 +208,36 @@ function CasePanel({
 }
 
 /** The Lootboxes shop: balance, every case on sale with its drop table, and buying by quantity. */
-export function LootboxShop({ state }: { state: LootState | null }) {
+/** One pickable case in the row above the panel: art, name, price and how many you own. */
+function CaseTile({ lootCase, owned, selected, onSelect }: { lootCase: LootCase; owned: number; selected: boolean; onSelect: () => void }) {
+  const info = lootCaseInfo(lootCase.id);
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      style={caseStyle(lootCase.id)}
+      className={cn(
+        "group flex min-w-0 flex-col items-center gap-2 rounded-2xl border bg-card/60 px-3 pt-4 pb-3 text-center transition-[border-color,box-shadow,background-color] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected
+          ? "border-[var(--case)] bg-[color-mix(in_oklab,var(--case)_12%,transparent)] shadow-[0_0_0_1px_var(--case),0_10px_30px_-12px_var(--case-glow)]"
+          : "border-border hover:border-[color-mix(in_oklab,var(--case)_55%,var(--border))] hover:bg-foreground/[0.03]",
+      )}
+    >
+      <CaseArt id={lootCase.id} size="4.5rem" className={cn("transition-transform", selected ? "scale-105" : "group-hover:scale-105")} />
+      <span className="w-full truncate text-sm font-semibold">{info.name}</span>
+      <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums">
+        <Coins aria-hidden className="coin-ink size-3.5" />
+        <span className="coin-ink">{lootCase.price.toLocaleString("en")}</span>
+      </span>
+      <span className="text-[0.7rem] text-muted-foreground">{lootCase.available ? (owned ? `${owned} owned` : "None owned") : "Off sale"}</span>
+    </button>
+  );
+}
+
+export function LootboxShop({ state, initialCase = null }: { state: LootState | null; initialCase?: string | null }) {
+  // Show one case at a time: the one named in ?case=, otherwise the newest (last listed).
+  const [picked, setPicked] = useState(initialCase);
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
   const [purchase, setPurchase] = useState<Purchase | null>(null);
@@ -241,6 +270,14 @@ export function LootboxShop({ state }: { state: LootState | null }) {
   const balance = local.balance ?? state.balance;
   const ownedOf = (lootCase: LootCase) => local.owned[lootCase.id] ?? lootCase.quantity;
   const pendingCases = state.pending.reduce((sum, opening) => sum + opening.quantity, 0);
+  const shown = state.cases.find((lootCase) => lootCase.id === picked) ?? state.cases.at(-1);
+
+  function pick(id: string) {
+    setPicked(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("case", id);
+    window.history.replaceState(window.history.state, "", url);
+  }
 
   async function buy() {
     if (!purchase || purchase.stage !== "confirm" || inFlight.current) return;
@@ -304,19 +341,26 @@ export function LootboxShop({ state }: { state: LootState | null }) {
         </div>
       ) : null}
 
-      {state.cases.length ? (
-        state.cases.map((lootCase) => (
+      {shown ? (
+        <>
+          {state.cases.length > 1 ? (
+            <div role="group" aria-label="Choose a case" className="enter grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3" style={{ "--enter-index": 2 } as CSSProperties}>
+              {state.cases.map((lootCase) => (
+                <CaseTile key={lootCase.id} lootCase={lootCase} owned={ownedOf(lootCase)} selected={lootCase.id === shown.id} onSelect={() => pick(lootCase.id)} />
+              ))}
+            </div>
+          ) : null}
           <CasePanel
-            key={lootCase.id}
-            lootCase={lootCase}
+            key={shown.id}
+            lootCase={shown}
             balance={balance}
-            owned={ownedOf(lootCase)}
+            owned={ownedOf(shown)}
             refundRates={state.refundRates}
             boost={state.boost}
             busy={busy}
-            onBuy={(quantity) => setPurchase({ caseId: lootCase.id, quantity, price: lootCase.price, request: crypto.randomUUID(), stage: "confirm" })}
+            onBuy={(quantity) => setPurchase({ caseId: shown.id, quantity, price: shown.price, request: crypto.randomUUID(), stage: "confirm" })}
           />
-        ))
+        </>
       ) : (
         <div className="enter rounded-2xl border border-dashed border-border px-6 py-12 text-center">
           <Package aria-hidden className="mx-auto size-8 text-muted-foreground" />

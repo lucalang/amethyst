@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Check, Moon, Sun } from "lucide-react";
 import { CatalogEmpty, CatalogSearch, FilterChip } from "@/components/catalog/catalog-search";
 import { catalogMatcher } from "@/lib/catalog-search";
-import { THEME_IDS, THEMES, type ThemeId } from "@/lib/themes";
+import { useCosmetics } from "@/components/layout/cosmetics-context";
+import { THEMES, availableThemes, type ThemeId } from "@/lib/themes";
 import { useSetting } from "./setting-controls";
 
 /** Applies a theme to the open page right away; the saved value re-renders it from the server. */
@@ -68,7 +69,10 @@ export function ThemeSettings({ value, labelId }: { value: ThemeId; labelId: str
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"all" | "dark" | "light">("all");
   const match = catalogMatcher(query);
-  const shown = THEME_IDS.filter((id) => {
+  // Case themes show once owned (or while they're still the saved choice).
+  const { owned } = useCosmetics();
+  const choices = availableThemes(owned);
+  const shown = (choices.includes(theme) ? choices : [...choices, theme]).filter((id) => {
     const info = THEMES[id];
     return (mode === "all" || info.mode === mode) && (!match || match(info.name, info.description, info.mode));
   });

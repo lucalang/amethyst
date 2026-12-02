@@ -10,6 +10,8 @@ import { ApiError, apiFetch } from "@/lib/api-client";
 import { SCORING_RULE, chartVerdict, formatChartValue, type ChartPuzzle, type ChartResult } from "@/lib/minigames/guess-the";
 import { cn } from "@/lib/utils";
 import { GameShell, Stat, useArcade, useGameAchievementTracking } from "../game-shell";
+import { CelebrationFx, GuessFx, RevealFx } from "./look";
+import { useGuessTheLook } from "./use-look";
 
 /**
  * Guess the Chart: the server deals a real chart cut off part-way (only the years before the cutoff ever reach the
@@ -439,7 +441,7 @@ function ScoreRing({ score, animate }: { score: number; animate: boolean }) {
   const length = 2 * Math.PI * r;
   return (
     <div className="relative grid size-24 shrink-0 place-items-center">
-      <svg viewBox="0 0 84 84" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+      <svg viewBox="0 0 84 84" className="gt-ring absolute inset-0 size-full -rotate-90" aria-hidden>
         <circle cx="42" cy="42" r={r} fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="7" className="text-foreground" />
         <circle
           cx="42"
@@ -490,6 +492,9 @@ export default function GuessTheChart({ best: initialBest }: { best: number | nu
   const [session, setSession] = useState({ rounds: 0, total: 0 });
   const helpId = useId();
   const loading = useRef(false);
+  // Submitting bumps `guess` and the server's answer bumps `reveal`, replaying the equipped effects.
+  const [pulses, setPulses] = useState({ guess: 0, reveal: 0 });
+  const { look, attributes } = useGuessTheLook();
 
   useGameAchievementTracking("guess-the", phase.kind === "drawing" ? "playing" : phase.kind);
 
@@ -526,10 +531,12 @@ export default function GuessTheChart({ best: initialBest }: { best: number | nu
     if (phase.kind !== "drawing" || guess.some((value) => value === null)) return;
     const chart = phase.chart;
     setPhase({ kind: "submitting", chart });
+    setPulses((count) => ({ ...count, guess: count.guess + 1 }));
     play("tap");
     try {
       const body = await apiFetch<{ result: ChartResult; best: number }>("/api/arcade/guess-the/chart", { method: "POST", json: { id: chart.id, guesses: guess } });
       setPhase({ kind: "revealed", chart, result: body.result, best: body.best, previousBest: best });
+      setPulses((count) => ({ ...count, reveal: count.reveal + 1 }));
       setBest(body.best);
       setSession((current) => ({ rounds: current.rounds + 1, total: current.total + body.result.score }));
       play(body.result.score >= 75 ? "win" : "reveal");
@@ -567,7 +574,7 @@ export default function GuessTheChart({ best: initialBest }: { best: number | nu
         </>
       }
     >
-      <div data-motion={effects} data-gt-mode="chart" className="flex flex-col gap-3">
+      <div data-motion={effects} data-gt-mode="chart" {...attributes} className="relative isolate flex flex-col gap-3">
         {phase.kind === "loading" ? (
           <div role="status" className="gtc-panel grid min-h-[24rem] place-items-center text-sm text-muted-foreground">
             <span className="flex flex-col items-center gap-3">
@@ -607,6 +614,8 @@ export default function GuessTheChart({ best: initialBest }: { best: number | nu
                 animate={animate}
                 describedBy={helpId}
               />
+              <GuessFx kind={look.guess} pulse={pulses.guess} />
+              <RevealFx kind={look.reveal} pulse={pulses.reveal} />
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
@@ -621,7 +630,8 @@ export default function GuessTheChart({ best: initialBest }: { best: number | nu
             </section>
 
             {result && phase.kind === "revealed" ? (
-              <section aria-live="polite" className="gtc-panel gtc-score flex flex-col items-center gap-4 p-4 text-center sm:flex-row sm:text-left">
+              <section aria-live="polite" className="gtc-panel gtc-score flex flex-col items-center gap-4 overflow-hidden p-4 text-center sm:flex-row sm:text-left">
+                {look.celebration ? <CelebrationFx kind={look.celebration} /> : null}
                 <ScoreRing score={result.score} animate={animate} />
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-extrabold tracking-tight sm:justify-start">

@@ -65,6 +65,48 @@ export const PROFILE_BANNERS = {
     pattern: "lattice",
     source: "case",
   },
+  "banner-starfall": {
+    name: "Starfall",
+    description: "Midnight navy with brass-gold stars falling across the wall. From the Star Case.",
+    palette: { accent: "86 120 220", soft: "150 176 240", detail: "232 184 74" },
+    pattern: "stars",
+    source: "case",
+  },
+  "banner-brass-dial": {
+    name: "Brass Dial",
+    description: "Polished brass light fanning out like the face of an astronomical clock. From the Star Case.",
+    palette: { accent: "200 146 40", soft: "240 206 128", detail: "110 140 230" },
+    pattern: "rays",
+    source: "case",
+  },
+  "banner-orrery": {
+    name: "Orrery",
+    description: "Deep sky blue with gilded planets set in an engraved dot grid. From the Star Case.",
+    palette: { accent: "64 96 200", soft: "232 184 74", detail: "255 241 196" },
+    pattern: "dots",
+    source: "case",
+  },
+  "banner-velvet-rose": {
+    name: "Velvet Rose",
+    description: "Wine-red velvet with rose light fanning across it. From the Rose Case.",
+    palette: { accent: "190 18 60", soft: "244 114 150", detail: "232 184 74" },
+    pattern: "rays",
+    source: "case",
+  },
+  "banner-cathedral": {
+    name: "Cathedral Glass",
+    description: "Rose and sapphire glass behind leaded tracery. From the Rose Case.",
+    palette: { accent: "159 18 57", soft: "120 150 230", detail: "253 186 116" },
+    pattern: "lattice",
+    source: "case",
+  },
+  "banner-thornrose": {
+    name: "Thornrose",
+    description: "Black-wine depths with gold and rose petals drifting in slow waves. From the Rose Case.",
+    palette: { accent: "225 29 72", soft: "253 164 175", detail: "232 184 74" },
+    pattern: "waves",
+    source: "case",
+  },
 } as const satisfies Record<string, { name: string; description: string; palette: BannerPalette | null; pattern: BannerPattern; source?: "case" }>;
 
 export type ProfileBannerId = keyof typeof PROFILE_BANNERS;
@@ -89,7 +131,7 @@ export function profileBannerStyle(id: ProfileBannerId): Record<string, string> 
 }
 
 export type FrameEdge = "double" | "stepped" | "dotted" | "dashed";
-export type FrameMetal = "gilt" | "silver" | "bronze" | "accent";
+export type FrameMetal = "gilt" | "silver" | "bronze" | "accent" | "iron" | "rose";
 /** Corner ornament in a 48×48 box with the outer corner at 0,0 (mirrored for the other corners). */
 type FrameCorner = { lines: string; gem: string };
 
@@ -134,6 +176,72 @@ export const PROFILE_FRAMES = {
       gem: "M17 11l6 6-6 6-6-6z",
     },
   },
+  "profile-frame-starfiligree": {
+    name: "Star filigree",
+    description: "Gold scrollwork curling round a four-point star at each corner, with a double rule. From the Star Case.",
+    metal: "gilt",
+    edge: "double",
+    corner: {
+      lines:
+        "M3 46V13C3 7.5 7.5 3 13 3h33M9 46V19c0-5.5 4.5-10 10-10h27M9 34c6 0 9.5 2.6 9.5 6.4 0 2.8-2.4 4.2-4.6 3.2M34 9c0 6 2.6 9.5 6.4 9.5 2.8 0 4.2-2.4 3.2-4.6M14 30c3.4-.4 5-2.4 4.6-5.4M30 14c-.4 3.4-2.4 5-5.4 4.6M30 26l3 3M26 30l3 3",
+      gem: "M21 12.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z",
+    },
+  },
+  "profile-frame-astrolabe": {
+    name: "Astrolabe",
+    description: "An engraved brass dial with a star pointer at each corner, framed by a stepped rule. From the Star Case.",
+    metal: "gilt",
+    edge: "stepped",
+    corner: {
+      lines:
+        "M3 46V3h43M28 8h18M8 28v18M7 18a11 11 0 1 0 22 0a11 11 0 1 0-22 0M11 18a7 7 0 1 0 14 0a7 7 0 1 0-14 0M18 5v3M31 18h-3M18 31v-3M5 18h3M27.2 8.8l-2.1 2.1M27.2 27.2l-2.1-2.1M8.8 27.2l2.1-2.1M8.8 8.8l2.1 2.1M18 18l8.5-8.5",
+      gem: "M18 15.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8zM26.5 7l1.2 2.5 2.5 1.2-2.5 1.2-1.2 2.5-1.2-2.5-2.5-1.2 2.5-1.2z",
+    },
+  },
+  "profile-frame-eclipse": {
+    name: "Eclipse",
+    description: "A black sun in a gold corona at each corner, crescent moons along a beaded rule. From the Star Case.",
+    metal: "gilt",
+    edge: "dotted",
+    corner: {
+      lines:
+        "M3 46V30M30 3h16M15 1.5v4.5M28.5 15H24M15 28.5V24M1.5 15H6M24.5 5.5l-3.2 3.2M24.5 24.5l-3.2-3.2M5.5 24.5l3.2-3.2M5.5 5.5l3.2 3.2M19.6 2.4l-.9 3M27.6 10.4l-3 .9M27.6 19.6l-3-.9M19.6 27.6l-.9-3M10.4 27.6l.9-3M2.4 19.6l3-.9M2.4 10.4l3 .9M10.4 2.4l.9 3M15 7.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15zM37 6.5a4.5 4.5 0 1 0 4.5 6.2a3.6 3.6 0 1 1-4.5-6.2zM6.5 37a4.5 4.5 0 1 0 6.2 4.5a3.6 3.6 0 1 1-6.2-4.5z",
+      gem: "M15 10a5 5 0 1 0 0 10a5 5 0 1 0 0-10z",
+    },
+  },
+  "profile-frame-thornvine": {
+    name: "Thorn vine",
+    description: "A rose-gold briar with sharp thorns and a rose at each corner, joined by a beaded edge. From the Rose Case.",
+    metal: "rose",
+    edge: "dotted",
+    corner: {
+      lines:
+        "M5 46C5 22 22 5 46 5M7.4 33.5l-4.2-1.6M9.6 25.4l-4-2.6M13.6 18.3l-3.4-3.4M18.3 13.6l-3.4-3.4M25.4 9.6l-2.6-4M33.5 7.4l-1.6-4.2M11 38c4-1.4 6.6-.2 7.4 3.2-3.6 1.2-6.2 0-7.4-3.2zM38 11c-1.4 4-.2 6.6 3.2 7.4 1.2-3.6 0-6.2-3.2-7.4z",
+      gem: "M17.5 11.5c3.4 0 6 2.6 6 6s-2.6 6-6 6-6-2.6-6-6 2.6-6 6-6zM17.5 14.2c-1.6 0-2.8 1.4-2.6 3 1.2-.6 2.6-.4 3.4.6.6-1.6-.2-3.4-.8-3.6z",
+    },
+  },
+  "profile-frame-ironwork": {
+    name: "Ironwork",
+    description: "Black wrought-iron scrolls with a fleur-de-lis at each corner and a stepped rule. From the Rose Case.",
+    metal: "iron",
+    edge: "stepped",
+    corner: {
+      lines:
+        "M3 46V3h43M9 46V9h37M9 34c7 0 10.5-3.4 10.5-8.4 0-3.8-3-5.4-5.4-4.2-1.8.9-1.6 3.4.4 3.6M34 9c0 7-3.4 10.5-8.4 10.5-3.8 0-5.4-3-4.2-5.4.9-1.8 3.4-1.6 3.6.4M23 23c-3-4.6-2.4-8.6 1.6-11.6M23 23c-4.6-3-8.6-2.4-11.6 1.6M23 23l9 9M29 32h6M32 29v6",
+      gem: "M23 15.4c2 2.4 2 5.2 0 7.6-2-2.4-2-5.2 0-7.6zM15.4 23c2.4-2 5.2-2 7.6 0-2.4 2-5.2 2-7.6 0z",
+    },
+  },
+  "profile-frame-reliquary": {
+    name: "Reliquary",
+    description: "Gold-leaf reliquary corners set with a ruby cabochon and pearls, framed by a double rule. From the Rose Case.",
+    metal: "gilt",
+    edge: "double",
+    corner: {
+      lines:
+        "M3 46V3h43M8 46V8h38M8 28h5c3 0 5-2 5-5v-1c0-2 2-4 4-4h1c3 0 5-2 5-5V8M13 8c0 2.8 2.2 5 5 5M8 13c2.8 0 5 2.2 5 5M33 8v4M38 8v2.5M42 8v1.5M8 33h4M8 38h2.5M8 42h1.5",
+      gem: "M18 13a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM33 13.4a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8zM13.4 33a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0z",
+    },
+  },
 } as const satisfies Record<string, { name: string; description: string; metal: FrameMetal; edge: FrameEdge; corner: FrameCorner }>;
 
 export type ProfileFrameId = keyof typeof PROFILE_FRAMES;
@@ -148,6 +256,17 @@ export const PROFILE_BANNER_ITEMS = Object.fromEntries(
     return [id, { name: banner.name, description: banner.description, source: "source" in banner ? banner.source : ("shop" as const) }];
   }),
 ) as Record<ProfileBannerItemId, { name: string; description: string; source: "shop" | "case" }>;
+const CASE_PROFILE_FRAMES: readonly ProfileFrameId[] = [
+  "profile-frame-starfiligree",
+  "profile-frame-astrolabe",
+  "profile-frame-eclipse",
+  "profile-frame-thornvine",
+  "profile-frame-ironwork",
+  "profile-frame-reliquary",
+];
 export const PROFILE_FRAME_ITEMS = Object.fromEntries(
-  PROFILE_FRAME_IDS.map((id) => [id, { name: PROFILE_FRAMES[id].name, description: PROFILE_FRAMES[id].description, source: "shop" as const }]),
-) as Record<ProfileFrameId, { name: string; description: string; source: "shop" }>;
+  PROFILE_FRAME_IDS.map((id) => [
+    id,
+    { name: PROFILE_FRAMES[id].name, description: PROFILE_FRAMES[id].description, source: CASE_PROFILE_FRAMES.includes(id) ? ("case" as const) : ("shop" as const) },
+  ]),
+) as Record<ProfileFrameId, { name: string; description: string; source: "shop" | "case" }>;

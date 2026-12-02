@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Flag, LineChart, Ruler, Tag, Trophy } from "lucide-react";
 import { GUESS_THE_MODES, type GuessTheModeId } from "@/lib/minigames/guess-the";
 import { GameShell, useArcade } from "./game-shell";
+import { useGuessTheLook } from "./guess-the/use-look";
 
 const MODE_ICONS = { chart: LineChart, flag: Flag, size: Ruler, price: Tag } as const;
 const MODE_TAGLINES: Record<GuessTheModeId, string> = {
@@ -83,10 +84,11 @@ function ModeArt({ mode }: { mode: GuessTheModeId }) {
 /** Guess The ...: the mode picker. Each mode is its own page; new modes only need an entry in GUESS_THE_MODES. */
 export default function GameGuessThe({ records }: { records: Record<string, number> }) {
   const { effects } = useArcade();
+  const { attributes } = useGuessTheLook();
   const played = GUESS_THE_MODES.filter((mode) => records[mode.id] !== undefined);
   return (
     <GameShell game="guess-the" title="Guess The ..." leaderboard={null}>
-      <div data-motion={effects} className="flex flex-col gap-5 py-2 sm:gap-7 sm:py-4">
+      <div data-motion={effects} {...attributes} className="relative isolate flex flex-col gap-5 py-2 sm:gap-7 sm:py-4">
         <header className="gt-enter flex flex-col gap-3 px-1">
           <p className="gt-kicker">Real-world data · four games</p>
           <h2 className="gt-display text-5xl sm:text-7xl">

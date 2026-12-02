@@ -1414,6 +1414,14 @@
   --pf-metal: rgb(var(--accent-rgb));
   --pf-gem: rgb(var(--accent-soft-rgb));
 }
+[data-pf-metal="iron"] {
+  --pf-metal: #6e6678;
+  --pf-gem: #c81e4a;
+}
+[data-pf-metal="rose"] {
+  --pf-metal: #e3a08f;
+  --pf-gem: #e11d48;
+}
 .pf-frame::before,
 .pf-frame-rule {
   --cut: calc(var(--pf-corner) * 0.85);

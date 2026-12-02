@@ -197,7 +197,7 @@ function SizePlay({ prompt, result, busy, onGuess, animate }: PlayProps<"size">)
             </span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            <div className="gt-tile gt-tile-accent gt-pop">
+            <div className="gt-tile gt-tile-accent gt-pop gt-reveal-target">
               <p>Real {prompt.dimension}</p>
               <p>{ratioText(result.actual)}</p>
             </div>

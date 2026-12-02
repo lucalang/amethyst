@@ -32,9 +32,10 @@ export type VaultLooks = { profile: VaultProfile; samples: VaultSamples };
  */
 export type RevealOrigin = { x: number; y: number; z: number; perspective: number; axisX: number; axisY: number };
 
-type RewardKind = "frame" | "avatar_decoration" | "profile_banner" | "profile_frame" | "badge" | "title" | "game" | "achievement" | "case" | "booster" | "other";
+type RewardKind = "frame" | "avatar_decoration" | "profile_banner" | "profile_frame" | "theme" | "badge" | "title" | "game" | "achievement" | "case" | "booster" | "other";
 const KIND_LABEL: Record<RewardKind, string> = {
   frame: "Artwork frame",
+  theme: "App theme",
   avatar_decoration: "Avatar decoration",
   profile_banner: "Profile banner theme",
   profile_frame: "Profile frame",

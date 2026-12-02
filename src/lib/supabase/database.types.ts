@@ -184,9 +184,9 @@ export type Database = {
               Relationships: [{ foreignKeyName: "coin_transactions_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] }]
             },
             "cosmetic_items": {
-              Row: { id: string; kind: "frame" | "avatar_decoration" | "game" | "badge" | "title"; price: number; available: boolean; secret: boolean; source: "shop" | "vault" | "achievement" | "case"; created_at: string; game: string | null; category: string | null; rarity: "common" | "uncommon" | "epic" | "legendary" | "mythic" | "secret" | "prismatic" | "exalted" | "amethyst" }
-              Insert: { id: string; kind: "frame" | "avatar_decoration" | "game" | "badge" | "title"; price: number; available?: boolean; secret?: boolean; source?: "shop" | "vault" | "achievement" | "case"; created_at?: string; game?: string | null; category?: string | null; rarity?: "common" | "uncommon" | "epic" | "legendary" | "mythic" | "secret" | "prismatic" | "exalted" | "amethyst" }
-              Update: { id?: string; kind?: "frame" | "avatar_decoration" | "game" | "badge" | "title"; price?: number; available?: boolean; secret?: boolean; source?: "shop" | "vault" | "achievement" | "case"; created_at?: string; game?: string | null; category?: string | null; rarity?: "common" | "uncommon" | "epic" | "legendary" | "mythic" | "secret" | "prismatic" | "exalted" | "amethyst" }
+              Row: { id: string; kind: "frame" | "avatar_decoration" | "game" | "badge" | "title" | "profile_banner" | "profile_frame" | "theme"; price: number; available: boolean; secret: boolean; source: "shop" | "vault" | "achievement" | "case"; created_at: string; game: string | null; category: string | null; rarity: "common" | "uncommon" | "epic" | "legendary" | "mythic" | "secret" | "prismatic" | "exalted" | "amethyst" }
+              Insert: { id: string; kind: "frame" | "avatar_decoration" | "game" | "badge" | "title" | "profile_banner" | "profile_frame" | "theme"; price: number; available?: boolean; secret?: boolean; source?: "shop" | "vault" | "achievement" | "case"; created_at?: string; game?: string | null; category?: string | null; rarity?: "common" | "uncommon" | "epic" | "legendary" | "mythic" | "secret" | "prismatic" | "exalted" | "amethyst" }
+              Update: { id?: string; kind?: "frame" | "avatar_decoration" | "game" | "badge" | "title" | "profile_banner" | "profile_frame" | "theme"; price?: number; available?: boolean; secret?: boolean; source?: "shop" | "vault" | "achievement" | "case"; created_at?: string; game?: string | null; category?: string | null; rarity?: "common" | "uncommon" | "epic" | "legendary" | "mythic" | "secret" | "prismatic" | "exalted" | "amethyst" }
               Relationships: []
             },
             "game_loadouts": {
@@ -211,6 +211,12 @@ export type Database = {
               Row: { user_id: string; position: number; achievement_id: string }
               Insert: { user_id: string; position: number; achievement_id: string }
               Update: { user_id?: string; position?: number; achievement_id?: string }
+              Relationships: []
+            },
+            "question_index": {
+              Row: { user_id: string; game: string; question: string; discovered_at: string; claimed_at: string | null }
+              Insert: { user_id: string; game: string; question: string; discovered_at?: string; claimed_at?: string | null }
+              Update: { user_id?: string; game?: string; question?: string; discovered_at?: string; claimed_at?: string | null }
               Relationships: []
             },
             "arcade_streak_celebrations": {
@@ -690,6 +696,12 @@ isOneToOne: false
                            },
 "claim_streak_celebration":
 { Args: { "p_game": string }; Returns: Json
+                           },
+"discover_index_questions":
+{ Args: { "p_game": string,"p_questions": (string)[] }; Returns: number
+                           },
+"claim_index_rewards":
+{ Args: { "p_game": string,"p_questions"?: (string)[] | null }; Returns: Json
                            },
 "season_state":
 { Args: { "p_season"?: string | null }; Returns: Json

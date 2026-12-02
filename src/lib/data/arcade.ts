@@ -1,6 +1,7 @@
 import "server-only";
 import { SCORE_GAMES, SUDOKU_DIFFICULTIES, type ArcadeRecords, type ScoreGame, type SudokuDailyResult, type SudokuDifficulty, type SudokuSave } from "@/lib/arcade";
 import { toArcadeStreaks, type ArcadeStreaks } from "@/lib/arcade-streaks";
+import type { IndexEntry, IndexGame } from "@/lib/question-index";
 import type { AuthContext } from "@/lib/supabase/auth";
 import { SUDOKU_SIZES, sudokuVariant, type SudokuSize, type SudokuSlot } from "@/lib/sudoku";
 
@@ -20,6 +21,13 @@ export async function loadStreakCelebrated(ctx: AuthContext): Promise<string[]> 
     .eq("celebrate_date", new Date().toISOString().slice(0, 10));
   if (error) throw new Error(`Could not load the streak celebrations: ${error.code}`);
   return data.map((row) => row.game);
+}
+
+/** The questions this account has discovered in one game's Question Index. */
+export async function loadQuestionIndex(ctx: AuthContext, game: IndexGame): Promise<IndexEntry[]> {
+  const { data, error } = await ctx.supabase.from("question_index").select("question, claimed_at").eq("user_id", ctx.userId).eq("game", game);
+  if (error) throw new Error(`Could not load the Question Index: ${error.code}`);
+  return data.map((row) => ({ question: row.question, claimed: row.claimed_at !== null }));
 }
 
 /** The signed-in account's personal records (missing games have none yet). */

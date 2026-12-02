@@ -375,6 +375,116 @@ const SPECS: Record<FrameLookId, FrameSpec> = {
     fx: { kind: FX.amethyst, a: 0xe8e0ff, b: 0xffffff },
     glints: () => [],
   },
+  // Gilded Observatory: brass and night enamel.
+  "comet-filigree": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 },
+    edge: { color: 0xc8922a, metalness: 0.9, roughness: 0.25 },
+    light: { a: 0xe8b84a, b: 0x7f9cff, mix: 0.55 },
+    fx: { kind: FX.gilt, a: 0xfff0b8, b: 0xa8c8ff },
+    glints: (band) => cornerGlints(band, [0.6, 2.2, 3.8, 5.2]),
+  },
+  "sextant-voyage": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.1, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.1 },
+    edge: { color: 0xc8922a, metalness: 0.85, roughness: 0.3 },
+    light: { a: 0xe8b84a, b: 0x4a8ac8, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xfff0b8, b: 0xe8b84a },
+    glints: () => [],
+  },
+  "zodiac-dial": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.85, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.2 },
+    edge: { color: 0xa8741a, metalness: 0.9, roughness: 0.25 },
+    light: { a: 0xe8b84a, b: 0xa8c8ff, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xfff0b8, b: 0xffffff },
+    glints: (band) => cornerGlints(band, [1.0, 2.8, 4.4]),
+  },
+  "eclipse-crown": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.3, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 },
+    edge: { color: 0xe8b84a, metalness: 0.9, roughness: 0.2 },
+    light: { a: 0xffb020, b: 0xfff1b8, mix: 0.6 },
+    fx: { kind: FX.gilt, a: 0xfff1b8, b: 0xffb020 },
+    glints: (band) => cornerGlints(band, [0.8, 2.4, 4.0, 5.6]),
+  },
+  "brass-orrery": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 },
+    edge: { color: 0xc8922a, metalness: 0.9, roughness: 0.25 },
+    light: { a: 0xe8b84a, b: 0xffc89a, mix: 0.55 },
+    fx: { kind: FX.gilt, a: 0xfff0b8, b: 0xffc89a },
+    glints: (band) => cornerGlints(band, [1.4, 3.2]),
+  },
+  "grand-observatory": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.2, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.3, iridescenceIOR: 1.4, iridescenceThicknessRange: [200, 500] },
+    edge: { color: 0xe8b84a, metalness: 0.95, roughness: 0.2 },
+    light: { a: 0xe8b84a, b: 0x8fb8ff, mix: 0.65 },
+    fx: { kind: FX.aurora, a: 0xfff0b8, b: 0x8fb8ff },
+    glints: (band) => cornerGlints(band, [0.4, 1.6, 2.8, 4.0, 5.2]),
+  },
+  // Thornrose Cathedral: velvet, iron, gold leaf and glass.
+  "thorn-vine": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.1, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 },
+    edge: { color: 0xa8741a, metalness: 0.85, roughness: 0.3 },
+    light: { a: 0xe11d48, b: 0x6f9a5e, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xff8aa4, b: 0xffe7a8 },
+    glints: () => [],
+  },
+  "candle-vigil": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.6, roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.3 },
+    edge: { color: 0xa8741a, metalness: 0.85, roughness: 0.3 },
+    light: { a: 0xff9a20, b: 0xfff6c0, mix: 0.6 },
+    fx: { kind: FX.gilt, a: 0xfff6c0, b: 0xff9a20 },
+    glints: () => [],
+  },
+  "iron-gate": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.75, roughness: 0.45, clearcoat: 0.2, clearcoatRoughness: 0.35 },
+    edge: { color: 0x2a2630, metalness: 0.8, roughness: 0.4 },
+    light: { a: 0x9a92a6, b: 0xe8b84a, mix: 0.45 },
+    fx: { kind: FX.gilt, a: 0xd8d0e8, b: 0xe8b84a },
+    glints: () => [],
+  },
+  "reliquary-gold": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.9, roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.15 },
+    edge: { color: 0xc8922a, metalness: 0.95, roughness: 0.2 },
+    light: { a: 0xe8b84a, b: 0xe11d48, mix: 0.55 },
+    fx: { kind: FX.gilt, a: 0xfff0b8, b: 0xff8aa0 },
+    glints: (band) => cornerGlints(band, [0.9, 2.5, 4.1, 5.7]),
+  },
+  "cathedral-arch": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.35, iridescenceIOR: 1.4, iridescenceThicknessRange: [200, 600] },
+    edge: { color: 0xbdb19c, metalness: 0.1, roughness: 0.7 },
+    light: { a: 0xff7a98, b: 0x8fb8ff, mix: 0.55 },
+    fx: { kind: FX.amethyst, a: 0xffb3c4, b: 0xa8c8ff },
+    glints: () => [],
+  },
+  "thornrose-crown": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.5, sheen: 1, sheenColor: 0xff7a98, sheenRoughness: 0.35, clearcoat: 0.4, clearcoatRoughness: 0.2 },
+    edge: { color: 0xe8b84a, metalness: 0.95, roughness: 0.2 },
+    light: { a: 0xe11d48, b: 0xe8b84a, mix: 0.65 },
+    fx: { kind: FX.aurora, a: 0xffb3c4, b: 0xfff0b8 },
+    glints: (band) => cornerGlints(band, [0.5, 1.7, 2.9, 4.1, 5.3]),
+  },
 };
 
 const PLANE_VERTEX = /* glsl */ `
@@ -697,6 +807,86 @@ const BANDS: Partial<Record<FrameLookId, { base: readonly string[]; outer: strin
     outer: "#6a4fc4",
     inner: "#ffffff",
     pattern: (ctx, W, H, M) => dots(ctx, W, H, M * 0.24, Math.max(0.8, M * 0.04), "rgba(255, 255, 255, 0.85)"),
+  },
+  "comet-filigree": {
+    base: ["#1e2a5a", "#0a1030", "#1a2450"],
+    outer: "#c8922a",
+    inner: "#e8b84a",
+    pattern: (ctx, W, H, M) => dots(ctx, W, H, M * 0.5, Math.max(0.6, M * 0.03), "rgba(255, 255, 255, 0.75)"),
+  },
+  "sextant-voyage": {
+    base: ["#1f4a6a", "#0c2438", "#24506e"],
+    outer: "#6a4a20",
+    inner: "#e8b84a",
+    pattern: (ctx, W, H, M) => stripes(ctx, W, H, M * 0.18, Math.max(0.6, M * 0.03), "rgba(255, 255, 255, 0.06)", 1),
+  },
+  "zodiac-dial": {
+    base: ["#e8b84a", "#a8741a", "#f0c860", "#8a5a14"],
+    outer: "#6a440c",
+    inner: "#fff0b8",
+    pattern: (ctx, W, H, M) => stripes(ctx, W, H, M * 0.08, Math.max(0.5, M * 0.02), "rgba(90, 58, 8, 0.25)", 1),
+  },
+  "eclipse-crown": {
+    base: ["#26221a", "#060504", "#1e1a12"],
+    outer: "#e8b84a",
+    inner: "#e8b84a",
+    pattern: (ctx, W, H) => pool(ctx, W, H, W / 2, 0, "rgba(255, 176, 32, 0.45)"),
+  },
+  "brass-orrery": {
+    base: ["#2a3a6e", "#0e1636", "#24346a"],
+    outer: "#c8922a",
+    inner: "#e8b84a",
+    pattern: (ctx, W, H, M) => dots(ctx, W, H, M * 0.4, Math.max(0.6, M * 0.03), "rgba(255, 240, 184, 0.6)"),
+  },
+  "grand-observatory": {
+    base: ["#1a2458", "#080c28", "#2a1e58", "#0c1236"],
+    outer: "#e8b84a",
+    inner: "#fff0b8",
+    pattern: (ctx, W, H, M) => {
+      dots(ctx, W, H, M * 0.32, Math.max(0.6, M * 0.035), "rgba(255, 255, 255, 0.8)");
+      pool(ctx, W, H, W / 2, 0, "rgba(232, 184, 74, 0.35)");
+    },
+  },
+  "thorn-vine": {
+    base: ["#5a1022", "#22040e", "#4a0c1c"],
+    outer: "#14030a",
+    inner: "#e8b84a",
+    pattern: (ctx, W, H) => {
+      pool(ctx, W, H, 0, 0, "rgba(225, 29, 72, 0.35)");
+      pool(ctx, W, H, W, H, "rgba(225, 29, 72, 0.35)");
+    },
+  },
+  "candle-vigil": {
+    base: ["#2a2630", "#0e0c12", "#24202a"],
+    outer: "#121016",
+    inner: "#e8b84a",
+    pattern: (ctx, W, H) => pool(ctx, W, H, W / 2, 0, "rgba(255, 154, 32, 0.4)"),
+  },
+  "iron-gate": {
+    base: ["#3a3540", "#121016", "#2e2a34"],
+    outer: "#121016",
+    inner: "#6e6678",
+    pattern: (ctx, W, H, M) => stripes(ctx, W, H, M * 0.2, Math.max(0.6, M * 0.03), "rgba(255, 255, 255, 0.05)", -1),
+  },
+  "reliquary-gold": {
+    base: ["#fff0b8", "#c8922a", "#f5d68a", "#a8741a"],
+    outer: "#6a440c",
+    inner: "#8a0a2a",
+    pattern: (ctx, W, H, M) => dots(ctx, W, H, M * 0.28, Math.max(0.6, M * 0.03), "rgba(255, 255, 255, 0.6)"),
+  },
+  "cathedral-arch": {
+    base: ["#ffb3c4", "#a8c8ff", "#fde68a", "#ffb3c4", "#a8c8ff"],
+    outer: "#bdb19c",
+    inner: "#6a440c",
+  },
+  "thornrose-crown": {
+    base: ["#6a0a24", "#1e0208", "#5a0820"],
+    outer: "#e8b84a",
+    inner: "#e8b84a",
+    pattern: (ctx, W, H, M) => {
+      dots(ctx, W, H, M * 0.36, Math.max(0.6, M * 0.035), "rgba(255, 179, 196, 0.55)");
+      pool(ctx, W, H, W / 2, 0, "rgba(232, 184, 74, 0.3)");
+    },
   },
 };
 

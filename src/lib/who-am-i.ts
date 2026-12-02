@@ -4,7 +4,7 @@
  * answers) or guess who you are. The first correct guess wins the round.
  *
  * The roster and question cards are mirrored in the database (`whoami_characters`, `whoami_cards`, see the
- * 20261218000100_who_am_i migration), which validates every answer and guess in Wager matches. Keep both in sync.
+ * 20261218000200_who_am_i migration), which validates every answer and guess in Wager matches. Keep both in sync.
  */
 
 export const WHO_AM_I_GAME = "who-am-i" as const;

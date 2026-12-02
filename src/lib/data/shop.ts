@@ -44,7 +44,8 @@ export async function loadShop(ctx: AuthContext, equipped: EquippedCosmetics | P
   return {
     balance: wallet?.balance ?? 0,
     items: (items ?? [])
-      .filter((item) => item.kind !== "game" && isCosmeticId(item.id))
+      // App themes are picked in Settings, not the shop.
+      .filter((item) => item.kind !== "game" && item.kind !== "theme" && isCosmeticId(item.id))
       .map((item) => {
         const id = item.id as ShopItem["id"];
         const kind = item.kind as CosmeticKind;
@@ -57,7 +58,8 @@ export async function loadShop(ctx: AuthContext, equipped: EquippedCosmetics | P
           available: item.available,
           source,
           owned: isOwned,
-          equipped: isOwned && { frame: look.frame, avatar_decoration: look.decoration, profile_banner: look.banner, profile_frame: look.profileFrame }[kind] === id,
+          equipped:
+            isOwned && { frame: look.frame, avatar_decoration: look.decoration, profile_banner: look.banner, profile_frame: look.profileFrame, theme: null }[kind] === id,
         };
       })
       .filter((item) => item.available || item.owned || item.source === "achievement")

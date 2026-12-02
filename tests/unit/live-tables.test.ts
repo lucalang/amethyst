@@ -3,7 +3,7 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
-import { deleteTable, findTables, inTable, insertTable, tableAddColumn, tableAddRow, tableDeleteColumn, tableDeleteRow, tableEnter, tableTab } from "@/components/editor/live-tables";
+import { activeCell, deleteTable, findTables, inTable, insertTable, liveTables, setActiveCell, tableAddColumn, tableAddRow, tableAlign, tableDeleteColumn, tableDeleteRow, tableEnter, tableTab } from "@/components/editor/live-tables";
 
 /** The smallest stand-in for an EditorView the commands need: state, dispatch and focus. */
 function editor(doc: string, head = 0) {
@@ -99,5 +99,65 @@ describe("tables in the editor", () => {
     expect(inTable(e.fake.state)).toBe(true);
     deleteTable(e.view);
     expect(text(e)).toBe("before\n\n\nafter");
+  });
+});
+
+/** An editor state with the grid's active-cell tracking, as the real editor has it. */
+function gridEditor(doc: string) {
+  const fake = {
+    state: EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage }), liveTables] }),
+    dispatch(spec: TransactionSpec) {
+      fake.state = fake.state.update(spec).state;
+      ensureSyntaxTree(fake.state, fake.state.doc.length, 1000);
+    },
+    focus() {},
+  };
+  ensureSyntaxTree(fake.state, fake.state.doc.length, 1000);
+  const view = fake as unknown as EditorView;
+  const activate = (row: number, column: number) => {
+    const table = findTables(fake.state)[0];
+    view.dispatch({ effects: setActiveCell.of({ from: table.from, row, column }) });
+  };
+  return { view, fake, activate };
+}
+
+describe("tables edited as a grid", () => {
+  it("reads the hidden widths comment above a table", () => {
+    const e = gridEditor(`intro\n\n<!-- table-widths: 120,200 -->\n${TABLE}\n`);
+    const [table] = findTables(e.fake.state);
+    expect(table.widths?.values).toEqual([120, 200]);
+    expect(e.fake.state.sliceDoc(table.from, table.to)).toBe(TABLE);
+  });
+
+  it("acts on the focused cell, not the caret", () => {
+    const e = gridEditor(`${TABLE}\n`);
+    expect(inTable(e.fake.state)).toBe(false);
+    e.activate(1, 1);
+    expect(inTable(e.fake.state)).toBe(true);
+    tableAddColumn(e.view, true);
+    expect(e.fake.state.doc.line(1).text.match(/\|/g)).toHaveLength(4);
+    expect(e.fake.state.field(activeCell)).toMatchObject({ row: 1, column: 2 });
+    // Moving the caret in the text leaves the grid.
+    e.view.dispatch({ selection: { anchor: 0 } });
+    expect(inTable(e.fake.state)).toBe(false);
+  });
+
+  it("keeps column widths in step when columns are added and removed", () => {
+    const e = gridEditor(`<!-- table-widths: 120,200 -->\n${TABLE}\n`);
+    e.activate(0, 0);
+    tableAddColumn(e.view, true);
+    expect(findTables(e.fake.state)[0].widths?.values).toEqual([120, 160, 200]);
+    tableDeleteColumn(e.view);
+    expect(findTables(e.fake.state)[0].widths?.values).toEqual([120, 200]);
+    expect(e.fake.state.field(activeCell)?.from).toBe(findTables(e.fake.state)[0].from);
+  });
+
+  it("aligns the focused column and deletes the table with its widths", () => {
+    const e = gridEditor(`before\n\n<!-- table-widths: 120,200 -->\n${TABLE}\n\nafter`);
+    e.activate(1, 1);
+    tableAlign(e.view, "right");
+    expect(e.fake.state.doc.toString()).toContain("| --- | --: |");
+    deleteTable(e.view);
+    expect(e.fake.state.doc.toString()).toBe("before\n\n\nafter");
   });
 });

@@ -182,6 +182,66 @@ const FORTUNES = [8, 15, 22, 29, 36].map((x, i) => {
 const FOX =
   "M4.2 4.2L3.6.6L6 3H7.4L9.8.6L9.2 4.2C9.6 6 8.4 7.4 6.7 7.6C5 7.4 3.8 6 4.2 4.2ZM4.6 7.4C3 9 3 11.6 4 13H10C11.4 11.6 10.8 9 8.8 7.4ZM9.6 12.6C13 13 16.4 12 16 9C15.6 7.4 14.4 7 13.6 8C14 10.4 12 11.4 9.8 11.2Z";
 
+/* ---- Gilded Observatory and Thornrose Cathedral case frames ---- */
+const BRASS = ["#fff0b8", "#a8741a"] as const;
+const DEEP_BRASS = ["#e8b84a", "#6a440c"] as const;
+const NIGHT = ["#2c3c78", "#080e2a"] as const;
+const SILVER = ["#ffffff", "#9aa6b8"] as const;
+const WINE = ["#9a1438", "#2a0410"] as const;
+const ROSE_RED = ["#ff7a98", "#9f1239"] as const;
+const IRON = ["#6e6678", "#121016"] as const;
+const STONE = ["#fbf6ea", "#bdb19c"] as const;
+const THORN_GREEN = ["#6f9a5e", "#22401f"] as const;
+const RUBY = ["#ff8aa0", "#8a0a2a"] as const;
+const SAPPHIRE = ["#a8c8ff", "#2a4aa8"] as const;
+/** A crescent moon of radius r, its back bulging left. */
+const crescent = (cx: number, cy: number, r: number) =>
+  `M${n(cx)} ${n(cy - r)}A${n(r)} ${n(r)} 0 1 0 ${n(cx)} ${n(cy + r)}A${n(r * 1.25)} ${n(r * 1.25)} 0 0 1 ${n(cx)} ${n(cy - r)}Z`;
+/** An ellipse as a path, optionally turned by `turn` degrees. */
+const ellipse = (cx: number, cy: number, rx: number, ry: number, turn = 0) => {
+  const a = (turn * Math.PI) / 180;
+  const [dx, dy] = [rx * Math.cos(a), rx * Math.sin(a)];
+  return `M${n(cx - dx)} ${n(cy - dy)}A${n(rx)} ${n(ry)} ${turn} 1 0 ${n(cx + dx)} ${n(cy + dy)}A${n(rx)} ${n(ry)} ${turn} 1 0 ${n(cx - dx)} ${n(cy - dy)}Z`;
+};
+/** An equilateral pointed (gothic) arch of span w standing on y = base, springing at y = spring. */
+const gothicArch = (left: number, w: number, spring: number, base: number) =>
+  `M${n(left)} ${n(base)}V${n(spring)}A${n(w)} ${n(w)} 0 0 1 ${n(left + w / 2)} ${n(spring - w * 0.866)}A${n(w)} ${n(w)} 0 0 1 ${n(left + w)} ${n(spring)}V${n(base)}Z`;
+/** A rounded rose petal pointing up from its base at the origin (PETAL is a notched cherry petal). */
+const ROSE_PETAL = "M0 0C-2.1-.9-2.3-3.3-1.1-4.1C-.4-4.5.4-4.5 1.1-4.1C2.3-3.3 2.1-.9 0 0Z";
+/** The spiral drawn over a rose head (its petals are PETAL `blossoms`). */
+const roseSpiral = (cx: number, cy: number, r: number) =>
+  `M${n(cx - r * 0.15)} ${n(cy)}A${n(r * 0.2)} ${n(r * 0.2)} 0 1 1 ${n(cx + r * 0.25)} ${n(cy)}A${n(r * 0.4)} ${n(r * 0.4)} 0 1 1 ${n(cx - r * 0.55)} ${n(cy + r * 0.1)}A${n(r * 0.6)} ${n(r * 0.6)} 0 0 1 ${n(cx + r * 0.2)} ${n(cy - r * 0.65)}`;
+/** Small thorns (triangles) along a straight line from a to b, alternating sides. */
+const thorns = (ax: number, ay: number, bx: number, by: number, count: number, size = 1) => {
+  const [dx, dy] = [bx - ax, by - ay];
+  const length = Math.hypot(dx, dy);
+  const [ux, uy] = [dx / length, dy / length];
+  return Array.from({ length: count }, (_, i) => {
+    const t = (i + 0.5) / count;
+    const [x, y] = [ax + dx * t, ay + dy * t];
+    const side = i % 2 ? 1 : -1;
+    const [px, py] = [-uy * side, ux * side];
+    return `M${n(x - ux * size * 0.5)} ${n(y - uy * size * 0.5)}L${n(x + px * size * 1.3 + ux * size * 0.4)} ${n(y + py * size * 1.3 + uy * size * 0.4)}L${n(x + ux * size * 0.5)} ${n(y + uy * size * 0.5)}Z`;
+  }).join("");
+};
+/** A fleur-de-lis standing on (x, y), about 8 units tall at size 1: the filled petals, then its band. */
+const fleur = (x: number, y: number, s = 1) => {
+  const p = (dx: number, dy: number) => `${n(x + dx * s)} ${n(y + dy * s)}`;
+  return {
+    petals: `M${p(0, -8)}C${p(1.8, -6)} ${p(1.8, -3.4)} ${p(0, -1.6)}C${p(-1.8, -3.4)} ${p(-1.8, -6)} ${p(0, -8)}ZM${p(0.4, -1.8)}C${p(1.4, -4.4)} ${p(4.4, -5.2)} ${p(4.8, -3)}C${p(5, -1.6)} ${p(3.8, -1)} ${p(3, -1.6)}C${p(3.6, -2.6)} ${p(2.4, -3.2)} ${p(1.4, -1.4)}ZM${p(-0.4, -1.8)}C${p(-1.4, -4.4)} ${p(-4.4, -5.2)} ${p(-4.8, -3)}C${p(-5, -1.6)} ${p(-3.8, -1)} ${p(-3, -1.6)}C${p(-3.6, -2.6)} ${p(-2.4, -3.2)} ${p(-1.4, -1.4)}ZM${p(-1, -0.6)}L${p(0, 0)}L${p(1, -0.6)}L${p(0.6, 1.6)}L${p(-0.6, 1.6)}Z`,
+    band: `M${p(-2.6, -1)}L${p(2.6, -1)}`,
+  };
+};
+/** A candle with a flame: the wax, the flame and a couple of drips. */
+const candle = (x: number, base: number, height: number, w = 2.4) => ({
+  wax: `M${n(x - w / 2)} ${n(base)}V${n(base - height)}Q${n(x)} ${n(base - height - 0.6)} ${n(x + w / 2)} ${n(base - height)}V${n(base)}Z`,
+  drips: `M${n(x - w / 2)} ${n(base - height + 0.2)}v${n(height * 0.35)}a.35 .35 0 0 0 .7 0V${n(base - height + 0.3)}M${n(x + w / 2 - 0.7)} ${n(base - height + 0.2)}v${n(height * 0.2)}a.35 .35 0 0 0 .7 0V${n(base - height + 0.2)}`,
+  flame: `M${n(x)} ${n(base - height - 4.2)}C${n(x + 1.4)} ${n(base - height - 2.2)} ${n(x + 1)} ${n(base - height - 0.6)} ${n(x)} ${n(base - height - 0.6)}C${n(x - 1)} ${n(base - height - 0.6)} ${n(x - 1.4)} ${n(base - height - 2.2)} ${n(x)} ${n(base - height - 4.2)}Z`,
+  wick: `M${n(x)} ${n(base - height - 0.2)}v-.9`,
+});
+/** Four overlapping lobes of a quatrefoil of radius r. */
+const quatrefoil = (cx: number, cy: number, r: number) => [0, 90, 180, 270].map((a) => circle(cx + r * 0.5 * Math.cos((a * Math.PI) / 180), cy + r * 0.5 * Math.sin((a * Math.PI) / 180), r * 0.52)).join("");
+
 /** Rails and repeating trim, drawn under the motif pieces by both renderers. */
 export const FRAME_MOULDINGS: Partial<Record<FrameLookId, FrameMoulding>> = {
   "tsuba-guard": {
@@ -349,6 +409,151 @@ export const FRAME_MOULDINGS: Partial<Record<FrameLookId, FrameMoulding>> = {
   "lavender-north": {
     rails: edges(["#c9b8ff", "#6a4fc4"], "satin", "#ffffff", "gloss"),
     trim: { tile: 6, skip: 9, layers: [{ d: "M3 1.3V3.7M1.96 1.9L4.04 3.1M1.96 3.1L4.04 1.9", paint: "#ffffff", line: 0.25, lift: 0.05, finish: "satin" }] },
+  },
+  // Gilded Observatory
+  "comet-filigree": {
+    rails: edges(BRASS, "metal", BRASS, "metal"),
+    // Comets streaking along the rail between gold dots.
+    trim: {
+      tile: 9,
+      skip: 11,
+      layers: [
+        { d: "M1 2.5L6.4 1.7L6.4 3.3Z", paint: ["#ffffff", "#7f9cff"], opacity: 0.85, lift: 0, depth: 0.1, finish: "glow" },
+        { d: circle(6.6, 2.5, 0.9), paint: ["#ffffff", "#ffe08a"], lift: 0.1, depth: 0.25, finish: "glow" },
+        { d: circle(8.2, 2.5, 0.3), paint: BRASS, lift: 0.1, depth: 0.15, finish: "metal" },
+      ],
+    },
+  },
+  "sextant-voyage": {
+    rails: [rail(0.5, 1, ["#c69a5a", "#6a4a20"], "satin"), rail(4.75, 0.45, BRASS, "metal")],
+    // Twisted brass rope with a star every few turns.
+    trim: {
+      tile: 3,
+      skip: 10,
+      layers: [
+        { d: "M0 3.3C.8 1.6 2.2 1.6 3 3.3", paint: BRASS, line: 0.5, lift: 0.05, finish: "metal" },
+        { d: star(1.5, 3.9, 0.55, 0.22, 4), paint: "#ffffff", lift: 0.1, depth: 0.1, finish: "glow" },
+      ],
+    },
+  },
+  "zodiac-dial": {
+    rails: edges(DEEP_BRASS, "metal", BRASS, "metal"),
+    // An engraved scale: long and short ticks with a dot between.
+    trim: {
+      tile: 4,
+      skip: 10,
+      layers: [
+        { d: "M0 1.2V3.6M2 1.2V2.4", paint: "#5a3a08", line: 0.25, lift: 0.1, finish: "metal" },
+        { d: circle(3, 3.4, 0.35), paint: "#fff6d0", lift: 0.1, depth: 0.1, finish: "gem" },
+      ],
+    },
+  },
+  "eclipse-crown": {
+    rails: edges(["#3a3428", "#060504"], "gloss", BRASS, "metal"),
+    // A beaded corona: gold beads with a small flare between.
+    trim: {
+      tile: 3,
+      skip: 9,
+      layers: [
+        { d: circle(1.5, 2.5, 0.75), paint: BRASS, lift: 0, depth: 0.35, finish: "metal" },
+        { d: "M3 1.6V3.4", paint: "#ffd36b", line: 0.25, lift: 0.1, finish: "glow" },
+      ],
+    },
+  },
+  "brass-orrery": {
+    rails: [rail(0.45, 0.9, BRASS, "metal"), rail(2.5, 0.25, DEEP_BRASS, "metal"), rail(4.75, 0.45, BRASS, "metal")],
+    // Tiny planets riding the orbit wire.
+    trim: {
+      tile: 7,
+      skip: 12,
+      layers: [
+        { d: circle(3.5, 2.5, 0.9), paint: ["#a8d4ff", "#3a5aa8"], lift: 0.15, depth: 0.3, finish: "gloss" },
+        { d: ellipse(3.5, 2.5, 1.5, 0.45, -18), paint: "#ffe7a8", line: 0.18, lift: 0.45, finish: "metal" },
+      ],
+    },
+  },
+  "grand-observatory": {
+    rails: [rail(0.45, 0.9, BRASS, "metal"), rail(1.4, 0.25, "#fff1c2", "metal"), rail(4.75, 0.45, BRASS, "metal")],
+    // Gold filigree scrolls with a starburst in each.
+    trim: {
+      tile: 6,
+      skip: 13,
+      layers: [
+        { d: "M0 3.2C1 1.2 2.6 1.6 2.4 2.8C2.2 3.8 1 3.4 1.4 2.6M6 3.2C5 1.2 3.4 1.6 3.6 2.8C3.8 3.8 5 3.4 4.6 2.6", paint: BRASS, line: 0.3, lift: 0.05, finish: "metal" },
+        { d: star(3, 4.1, 0.7, 0.25, 4), paint: "#ffffff", lift: 0.15, depth: 0.1, finish: "glow" },
+      ],
+    },
+  },
+  // Thornrose Cathedral
+  "thorn-vine": {
+    rails: edges(["#5a1022", "#14030a"], "gloss", DEEP_BRASS, "metal"),
+    // A briar stem with thorns running round the band.
+    trim: {
+      tile: 5,
+      skip: 11,
+      layers: [
+        { d: "M0 2.7C1.6 2 3.4 3.4 5 2.7", paint: THORN_GREEN, line: 0.45, lift: 0.05, finish: "satin" },
+        { d: "M1.4 2.5L1.9 1.2L2.3 2.6ZM3.6 2.9L3.2 4.2L4.1 3", paint: ["#4a6a3a", "#1a2a14"], lift: 0.1, depth: 0.15, finish: "satin" },
+      ],
+    },
+  },
+  "candle-vigil": {
+    rails: edges(IRON, "metal", DEEP_BRASS, "metal"),
+    // Wax drips running down from the outer rail.
+    trim: {
+      tile: 4,
+      skip: 10,
+      layers: [{ d: "M.4 .8H3.6V1.4C3.4 1.4 3.3 2.6 2.9 2.6C2.5 2.6 2.6 1.6 2.2 1.6C1.8 1.6 1.9 3.2 1.4 3.2C.9 3.2 1 1.4 .4 1.4Z", paint: ["#fffaf0", "#e8dcc4"], lift: 0, depth: 0.2, finish: "satin" }],
+    },
+  },
+  "iron-gate": {
+    rails: edges(IRON, "metal", IRON, "metal"),
+    // Iron studs and small scroll pairs.
+    trim: {
+      tile: 5,
+      skip: 11,
+      layers: [
+        { d: circle(2.5, 2.5, 0.65), paint: ["#9a92a6", "#2a2630"], lift: 0, depth: 0.35, finish: "metal" },
+        { d: "M.4 3.6C.4 2.4 1.2 1.8 1.8 2.3M4.6 3.6C4.6 2.4 3.8 1.8 3.2 2.3", paint: IRON, line: 0.3, lift: 0.05, finish: "metal" },
+      ],
+    },
+  },
+  "reliquary-gold": {
+    rails: edges(BRASS, "metal", BRASS, "metal"),
+    // Strung pearls with a ruby every few.
+    trim: {
+      tile: 6,
+      skip: 11,
+      layers: [
+        { d: `${circle(0.75, 2.5, 0.6)}${circle(2.25, 2.5, 0.6)}${circle(3.75, 2.5, 0.6)}`, paint: ["#ffffff", "#e0d6c6"], lift: 0, depth: 0.3, finish: "gloss" },
+        { d: circle(5.25, 2.5, 0.7), paint: RUBY, lift: 0, depth: 0.35, finish: "gem" },
+      ],
+    },
+  },
+  "cathedral-arch": {
+    rails: edges(STONE, "satin", DEEP_BRASS, "metal"),
+    // Blind arcading carved into the stone.
+    trim: {
+      tile: 4,
+      skip: 11,
+      layers: [
+        { d: gothicArch(0.6, 2.8, 2.8, 4.2), paint: ["#d8cdb8", "#a89a82"], lift: 0, depth: 0.15, finish: "satin" },
+        { d: gothicArch(1.2, 1.6, 3, 4.2), paint: ["#ffb3c4", "#c03a5e"], lift: 0.1, depth: 0.1, finish: "gem" },
+      ],
+    },
+  },
+  "thornrose-crown": {
+    rails: [rail(0.45, 0.9, BRASS, "metal"), rail(2.5, 0.3, THORN_GREEN, "satin"), rail(4.75, 0.45, BRASS, "metal")],
+    // Rosebuds and thorns on the vine between the gold rails.
+    trim: {
+      tile: 6,
+      skip: 13,
+      layers: [
+        { d: "M1.6 2.5L2.1 1.3L2.6 2.5ZM4.4 2.5L4.9 3.7L5.4 2.5Z", paint: ["#4a6a3a", "#1a2a14"], lift: 0.05, depth: 0.15, finish: "satin" },
+        { d: "M.6 2.5C.6 1.4 1.2.9 1.6.9C1.4 1.6 1.4 2 1.4 2.5Z", paint: ROSE_RED, lift: 0.1, depth: 0.25, finish: "satin" },
+        { d: circle(0.9, 2.6, 0.55), paint: ROSE_RED, lift: 0.1, depth: 0.25, finish: "satin" },
+      ],
+    },
   },
 };
 
@@ -1410,6 +1615,477 @@ export const FRAME_MOTIFS: Partial<Record<FrameLookId, readonly MotifPiece[]>> =
         { d: Array.from({ length: 18 }, (_, i) => lavender(5 + i * 3.6, 12, 270 + ((i * 7) % 11) - 5, 6 + 2.5 * Math.abs(Math.sin(i * 1.3))).stem).join(""), paint: "#5f8f4e", line: 0.35, lift: 0, finish: "satin" },
         { d: Array.from({ length: 18 }, (_, i) => lavender(5 + i * 3.6, 12, 270 + ((i * 7) % 11) - 5, 6 + 2.5 * Math.abs(Math.sin(i * 1.3))).buds).join(""), paint: ["#e2d4ff", "#7a5ad6"], outline: ["#3a2a7a", 0.12], lift: 0.2, depth: 0.3, finish: "gloss" },
         { d: "M2 12.2Q36 10.4 70 12.2V13.6H2Z", paint: ["#ffffff", "#d6e4f5"], outline: ["#8aa0c0", 0.15], lift: 0.1, depth: 0.3, finish: "satin" },
+      ],
+    },
+  ],
+  // ---- Gilded Observatory ----
+  "comet-filigree": [
+    {
+      // Gold scrollwork hugging each corner around a four-point star and a sapphire drop.
+      at: ALL,
+      box: [22, 22],
+      origin: [5, 5],
+      scale: 1.7,
+      rise: 1,
+      layers: [
+        {
+          d: "M3.5 18C3.5 9 9 3.5 18 3.5M6 14C6 9.6 9.6 6 14 6M14 6C16.6 6 17.6 8.4 16.2 9.6C15 10.6 13.4 9.6 14.2 8.4M6 14C6 16.6 8.4 17.6 9.6 16.2C10.6 15 9.6 13.4 8.4 14.2",
+          paint: BRASS,
+          line: 0.55,
+          outline: ["#4a3008", 0.15],
+          lift: 0.2,
+          finish: "metal",
+        },
+        { d: star(8.6, 8.6, 2.6, 0.9, 4), paint: ["#ffffff", "#ffd36b"], lift: 0.5, depth: 0.3, finish: "glow" },
+        { d: circle(11.8, 11.8, 0.9), paint: SAPPHIRE, lift: 0.4, depth: 0.3, finish: "gem" },
+      ],
+    },
+    {
+      // A star crest in a gold sunburst, flanked by scrolls.
+      at: ["top"],
+      box: [24, 18],
+      origin: [12, 14],
+      scale: 1.5,
+      rise: 2,
+      layers: [
+        { d: "M1 14C4 14 6 12 7 10M23 14C20 14 18 12 17 10", paint: BRASS, line: 0.5, lift: 0.1, finish: "metal" },
+        { d: star(12, 8, 7, 3.2, 8), paint: BRASS, outline: ["#4a3008", 0.2], lift: 0, depth: 0.4, finish: "metal" },
+        { d: circle(12, 8, 3.3), paint: NIGHT, lift: 0.3, depth: 0.2, finish: "gloss" },
+        { d: star(12, 8, 2.5, 0.95, 5), paint: ["#ffffff", "#ffe8a0"], lift: 0.5, depth: 0.15, finish: "glow" },
+      ],
+    },
+  ],
+  "sextant-voyage": [
+    {
+      // Riveted brass corner brackets.
+      at: ALL,
+      box: [16, 16],
+      origin: [5, 5],
+      scale: 1.5,
+      layers: [
+        { d: "M3.5 3.5H13L11 5.6H5.6V11L3.5 13Z", paint: BRASS, outline: ["#4a3008", 0.15], lift: 0, depth: 0.5, finish: "metal" },
+        { d: circle(6.4, 6.4, 0.8), paint: ["#fff6d0", "#8a5a14"], lift: 0.5, depth: 0.2, finish: "metal" },
+      ],
+    },
+    {
+      // A navigator's sextant: its arc, index arm, mirror and telescope.
+      at: ["tl"],
+      box: [30, 30],
+      origin: [10, 10],
+      scale: 1.75,
+      rise: 1.5,
+      layers: [
+        {
+          d: `M${polar(12, 12, 13.2, 0.35)}A13.2 13.2 0 0 1 ${polar(12, 12, 13.2, 1.22)}L${polar(12, 12, 15, 1.22)}A15 15 0 0 0 ${polar(12, 12, 15, 0.35)}Z`,
+          paint: DEEP_BRASS,
+          lift: 0.1,
+          depth: 0.35,
+          finish: "metal",
+        },
+        {
+          d: Array.from({ length: 9 }, (_, i) => 0.42 + i * 0.1).map((a) => `M${polar(12, 12, 13.6, a)}L${polar(12, 12, 14.6, a)}`).join(""),
+          paint: "#3a2808",
+          line: 0.15,
+          lift: 0.5,
+          finish: "metal",
+        },
+        { d: `M12 12L${polar(12, 12, 13.2, 0.35)}M12 12L${polar(12, 12, 13.2, 1.22)}`, paint: BRASS, line: 0.7, lift: 0.3, finish: "metal" },
+        { d: `M${polar(12, 12, 3.5, 0.35)}L${polar(12, 12, 10.5, 0.35)}`, paint: ["#4a5a8a", "#141c3a"], line: 1.4, lift: 0.6, finish: "gloss" },
+        { d: `M12 12L${polar(12, 12, 14.6, 0.85)}`, paint: SILVER, line: 0.45, lift: 0.9, finish: "metal" },
+        { d: "M13.8 10.2h2.4v3h-2.4Z", paint: ["#e8f4ff", "#7f9cc8"], lift: 0.8, depth: 0.15, finish: "gem" },
+        { d: circle(12, 12, 1.3), paint: BRASS, lift: 0.9, depth: 0.3, finish: "metal" },
+      ],
+    },
+    {
+      // A compass rose hanging below the bottom edge.
+      at: ["bottom"],
+      box: [22, 16],
+      origin: [11, 2],
+      scale: 1.4,
+      rise: 1.5,
+      layers: [
+        { d: circle(11, 6, 5), paint: DEEP_BRASS, line: 0.35, lift: 0, finish: "metal" },
+        { d: star(11, 6, 7, 1.6, 4), paint: BRASS, outline: ["#4a3008", 0.15], lift: 0.1, depth: 0.4, finish: "metal" },
+        { d: star(11, 6, 4.4, 1.2, 4), copies: ["rotate(45 11 6)"], paint: SILVER, lift: 0.2, depth: 0.3, finish: "metal" },
+        { d: circle(11, 6, 1), paint: SAPPHIRE, lift: 0.6, depth: 0.2, finish: "gem" },
+      ],
+    },
+  ],
+  "zodiac-dial": [
+    {
+      // Silver crescent clasps with a star.
+      at: ALL,
+      box: [16, 16],
+      origin: [5, 5],
+      scale: 2,
+      layers: [
+        { d: crescent(8.6, 8.6, 4), copies: ["rotate(45 8.6 8.6)"], paint: SILVER, outline: ["#3a4258", 0.15], lift: 0.2, depth: 0.4, finish: "metal" },
+        { d: star(11.6, 11.6, 1.5, 0.55, 4), paint: ["#ffffff", "#ffe8a0"], lift: 0.5, depth: 0.1, finish: "glow" },
+      ],
+    },
+    {
+      // A twelve-mark zodiac dial crowning the top edge.
+      at: ["top"],
+      box: [34, 28],
+      origin: [17, 22],
+      scale: 1.5,
+      rise: 2,
+      layers: [
+        { d: circle(17, 13, 11), paint: DEEP_BRASS, outline: ["#3a2808", 0.2], lift: 0, depth: 0.5, finish: "metal" },
+        { d: circle(17, 13, 9.4), paint: NIGHT, lift: 0.3, depth: 0.2, finish: "gloss" },
+        { d: spokes(17, 13, 6.6, 9.2, 12), paint: BRASS, line: 0.3, lift: 0.55, finish: "metal" },
+        { d: ring(17, 13, 10.2, 12, 0.45), paint: ["#ffffff", "#fff0b8"], lift: 0.55, depth: 0.15, finish: "gem" },
+        { d: ring(17, 13, 7.9, 12, 0.32, 15, 375), paint: "#ffffff", lift: 0.5, depth: 0.1, finish: "glow" },
+        { d: star(17, 13, 4, 1.5, 8), paint: BRASS, lift: 0.6, depth: 0.3, finish: "metal" },
+        { d: "M17 13L22.6 7.4", paint: SILVER, line: 0.45, lift: 0.9, finish: "metal" },
+        { d: circle(17, 13, 1.2), paint: SAPPHIRE, lift: 1, depth: 0.2, finish: "gem" },
+      ],
+    },
+  ],
+  "eclipse-crown": [
+    {
+      // Gold crescent moons at the corners.
+      at: ALL,
+      box: [16, 16],
+      origin: [5, 5],
+      scale: 2,
+      layers: [
+        { d: crescent(8.8, 8.8, 4.2), copies: ["rotate(45 8.8 8.8)"], paint: BRASS, outline: ["#3a2808", 0.15], lift: 0.2, depth: 0.45, finish: "metal" },
+        { d: star(13, 6.4, 1.2, 0.45, 4), paint: "#ffffff", lift: 0.4, depth: 0.1, finish: "glow" },
+      ],
+    },
+    {
+      // A total eclipse blazing on top: corona rays, a burning ring and the black moon.
+      at: ["top"],
+      box: [36, 30],
+      origin: [18, 22],
+      scale: 1.6,
+      rise: 2,
+      layers: [
+        { d: star(18, 13, 13, 6.5, 16), paint: ["#fff6d0", "#e8a020"], opacity: 0.9, lift: 0, depth: 0.2, finish: "glow" },
+        { d: star(18, 13, 10, 6.5, 16), copies: ["rotate(11.25 18 13)"], paint: BRASS, lift: 0.1, depth: 0.3, finish: "metal" },
+        { d: circle(18, 13, 6.8), paint: ["#fff1b8", "#ffb020"], lift: 0.3, depth: 0.2, finish: "glow" },
+        { d: circle(18, 13, 6), paint: ["#2a241a", "#000000"], lift: 0.4, depth: 0.3, finish: "gloss" },
+        { d: circle(22.3, 8.7, 1), paint: "#ffffff", lift: 0.8, depth: 0.1, finish: "glow" },
+      ],
+    },
+  ],
+  "brass-orrery": [
+    {
+      // Brass arms carrying a ringed planet and a moon out of each corner.
+      at: ALL,
+      box: [26, 26],
+      origin: [6, 6],
+      scale: 1.25,
+      rise: 1.5,
+      layers: [
+        { d: "M4 4L16.6 16.6M10 10L13.4 6.6", paint: BRASS, line: 0.8, lift: 0.1, finish: "metal" },
+        { d: circle(5.6, 5.6, 1.7), paint: DEEP_BRASS, lift: 0.2, depth: 0.4, finish: "metal" },
+        { d: circle(17, 17, 3.2), paint: ["#ffc89a", "#b4502a"], outline: ["#5a2410", 0.15], lift: 0.4, depth: 0.5, finish: "gloss" },
+        { d: ellipse(17, 17, 5.4, 1.5, -30), paint: BRASS, line: 0.45, lift: 0.9, finish: "metal" },
+        { d: circle(13.8, 6.2, 1.2), paint: SILVER, lift: 0.4, depth: 0.3, finish: "gloss" },
+      ],
+    },
+    {
+      // The sun at the centre of the orrery, on top.
+      at: ["top"],
+      box: [28, 22],
+      origin: [14, 16],
+      scale: 1.5,
+      rise: 2,
+      layers: [
+        { d: star(14, 10, 8, 4.6, 12), paint: BRASS, outline: ["#4a3008", 0.15], lift: 0, depth: 0.3, finish: "metal" },
+        { d: circle(14, 10, 4.4), paint: ["#fff6c0", "#f0a020"], lift: 0.2, depth: 0.3, finish: "glow" },
+        { d: ellipse(14, 10, 12, 3, 0), paint: DEEP_BRASS, line: 0.3, lift: 0.5, finish: "metal" },
+        { d: circle(25.6, 9.4, 1.2), paint: SAPPHIRE, lift: 0.6, depth: 0.3, finish: "gloss" },
+      ],
+    },
+  ],
+  "grand-observatory": [
+    {
+      // Armillary spheres on brass stands at the corners.
+      at: ALL,
+      box: [24, 24],
+      origin: [6, 6],
+      scale: 1.3,
+      rise: 1.5,
+      layers: [
+        { d: "M4 4L9.4 9.4", paint: BRASS, line: 0.8, lift: 0.1, finish: "metal" },
+        { d: `${ellipse(13, 13, 5, 5)}${ellipse(13, 13, 5, 1.8, -35)}${ellipse(13, 13, 5, 1.8, 55)}`, paint: BRASS, line: 0.45, lift: 0.4, finish: "metal" },
+        { d: ellipse(13, 13, 5, 1.4, 10), paint: SILVER, line: 0.35, lift: 0.7, finish: "metal" },
+        { d: circle(13, 13, 1.5), paint: ["#fff6c0", "#f0a020"], lift: 0.6, depth: 0.3, finish: "glow" },
+      ],
+    },
+    {
+      // A domed observatory with its telescope raised to the stars.
+      at: ["top"],
+      box: [40, 32],
+      origin: [20, 26],
+      scale: 1.6,
+      rise: 2.5,
+      layers: [
+        { d: "M8 28V18H32V28Z", paint: ["#efe4c8", "#9a8a6a"], outline: ["#4a3a20", 0.2], lift: 0, depth: 0.6, finish: "satin" },
+        { d: `${gothicArch(11, 2.4, 23, 26)}${gothicArch(26.6, 2.4, 23, 26)}`, paint: NIGHT, lift: 0.3, depth: 0.1, finish: "gloss" },
+        { d: "M8 18A12 12 0 0 1 32 18Z", paint: BRASS, outline: ["#4a3008", 0.2], lift: 0.1, depth: 0.7, finish: "metal" },
+        { d: "M14 18Q14.6 10 20 6M26 18Q25.4 10 20 6", paint: "#fff1c2", line: 0.3, lift: 0.8, finish: "metal" },
+        { d: "M18.8 6.1H21.2L21 18H19Z", paint: NIGHT, lift: 0.5, depth: 0.1, finish: "gloss" },
+        { d: "M20 12L31 3", paint: ["#4a5a8a", "#101830"], line: 2, lift: 0.7, finish: "gloss" },
+        { d: "M24.4 9.6L25.6 11M28 6.6L29.2 8", paint: BRASS, line: 0.45, lift: 1.2, finish: "metal" },
+        { d: `${star(5, 6, 1.6, 0.6, 4)}${star(35, 4, 1.3, 0.45, 4)}${star(13, 2, 1, 0.4, 4)}`, paint: "#ffffff", lift: 0.4, depth: 0.1, finish: "glow" },
+      ],
+    },
+    {
+      // A gold filigree pendant with a star, below the bottom edge.
+      at: ["bottom"],
+      box: [36, 12],
+      origin: [18, 1],
+      scale: 1.3,
+      rise: 1,
+      layers: [
+        { d: "M2 2.4C8 2.4 10 6.4 14 5.6C16 5.2 16 3.4 18 3.4C20 3.4 20 5.2 22 5.6C26 6.4 28 2.4 34 2.4", paint: BRASS, line: 0.5, lift: 0.1, finish: "metal" },
+        { d: star(18, 7.4, 2.8, 1, 4), paint: ["#ffffff", "#ffe8a0"], lift: 0.3, depth: 0.2, finish: "glow" },
+      ],
+    },
+  ],
+  // ---- Thornrose Cathedral ----
+  "thorn-vine": [
+    {
+      // Thorned briars climbing out of each corner around a red rose.
+      at: ALL,
+      box: [30, 30],
+      origin: [8, 8],
+      scale: 1.2,
+      rise: 1.5,
+      layers: [
+        { d: "M6.4 28C7 20 8.4 14 11 11M28 6.4C20 7 14 8.4 11 11", paint: THORN_GREEN, line: 0.8, lift: 0.1, finish: "satin" },
+        { d: `${thorns(6.8, 26, 9, 14, 4, 0.9)}${thorns(26, 6.8, 14, 9, 4, 0.9)}`, paint: ["#4a6a3a", "#14200f"], lift: 0.1, depth: 0.2, finish: "satin" },
+        {
+          d: LEAF,
+          copies: ["translate(7.6 20) rotate(-115) scale(.75)", "translate(20 7.6) rotate(-25) scale(.75)", "translate(8.6 16) rotate(160) scale(.7)", "translate(16 8.6) rotate(-70) scale(.7)"],
+          paint: THORN_GREEN,
+          lift: 0.3,
+          depth: 0.2,
+          finish: "satin",
+        },
+        { d: ROSE_PETAL, copies: blossoms([[11, 11, 1.5]]), paint: ROSE_RED, outline: ["#4a0414", 0.15], lift: 0.6, depth: 0.3, finish: "satin" },
+        { d: circle(11, 11, 2.2), paint: ["#d0204a", "#6a0420"], lift: 0.9, depth: 0.2, finish: "satin" },
+        { d: roseSpiral(11, 11, 2.4), paint: "#ffb3c4", line: 0.25, lift: 1.1, finish: "satin" },
+      ],
+    },
+    {
+      // A rosebud on a leafy stem crowning the top edge.
+      at: ["top"],
+      box: [20, 20],
+      origin: [10, 15],
+      scale: 1.4,
+      rise: 2,
+      layers: [
+        { d: "M10 18V9", paint: THORN_GREEN, line: 0.6, lift: 0, finish: "satin" },
+        { d: LEAF, copies: ["translate(10 14.5) rotate(-155) scale(.8)", "translate(10 14.5) rotate(-25) scale(.8)"], paint: THORN_GREEN, lift: 0.1, depth: 0.2, finish: "satin" },
+        { d: "M10 3C12.6 5 12.8 8.4 10 10C7.2 8.4 7.4 5 10 3Z", paint: ROSE_RED, outline: ["#4a0414", 0.15], lift: 0.3, depth: 0.4, finish: "satin" },
+        { d: "M10 10L7.6 7.2M10 10L12.4 7.2", paint: THORN_GREEN, line: 0.4, lift: 0.7, finish: "satin" },
+      ],
+    },
+  ],
+  "candle-vigil": [
+    {
+      // A dripping candle on a gilded dish standing on each top corner.
+      at: ["tl", "tr"],
+      box: [16, 26],
+      origin: [6, 20],
+      scale: 1.25,
+      rise: 2,
+      layers: [
+        { d: candle(6, 20, 9, 3).wax, paint: ["#fffaf0", "#e2d6bc"], outline: ["#6a5a40", 0.12], lift: 0.1, depth: 0.5, finish: "satin" },
+        { d: candle(6, 20, 9, 3).drips, paint: "#fffdf6", line: 0.1, lift: 0.6, finish: "satin" },
+        { d: candle(6, 20, 9, 3).wick, paint: "#2a2020", line: 0.25, lift: 0.3, finish: "satin" },
+        { d: candle(6, 20, 9, 3).flame, paint: ["#fff6c0", "#ff9a20"], lift: 0.3, depth: 0.15, finish: "glow" },
+        { d: "M1 20.5H11L9.5 22.5H2.5Z", paint: BRASS, outline: ["#4a3008", 0.15], lift: 0.2, depth: 0.4, finish: "metal" },
+      ],
+    },
+    {
+      // Iron corner plates with a gold boss at the bottom corners.
+      at: ["bl", "br"],
+      box: [14, 14],
+      origin: [5, 5],
+      scale: 1.2,
+      layers: [
+        { d: "M3.5 3.5H12L3.5 12Z", paint: IRON, lift: 0, depth: 0.4, finish: "metal" },
+        { d: circle(6.6, 6.6, 1.4), paint: BRASS, lift: 0.4, depth: 0.3, finish: "metal" },
+      ],
+    },
+    {
+      // A three-branched candelabra on top.
+      at: ["top"],
+      box: [36, 30],
+      origin: [18, 24],
+      scale: 1.4,
+      rise: 2,
+      layers: [
+        { d: "M6 18Q6 22 18 22Q30 22 30 18M18 22V14", paint: BRASS, line: 0.7, lift: 0, finish: "metal" },
+        { d: "M14 25H22L20 22H16ZM4 18H8L7.4 19H4.6ZM28 18H32L31.4 19H28.6ZM16 14H20L19.4 15H16.6Z", paint: BRASS, lift: 0.1, depth: 0.35, finish: "metal" },
+        { d: `${candle(6, 18, 6, 1.8).wax}${candle(30, 18, 6, 1.8).wax}${candle(18, 14, 8, 2).wax}`, paint: ["#fffaf0", "#e2d6bc"], lift: 0.2, depth: 0.4, finish: "satin" },
+        { d: `${candle(6, 18, 6, 1.8).flame}${candle(30, 18, 6, 1.8).flame}${candle(18, 14, 8, 2).flame}`, paint: ["#fff6c0", "#ff9a20"], lift: 0.3, depth: 0.15, finish: "glow" },
+      ],
+    },
+  ],
+  "iron-gate": [
+    {
+      // Wrought-iron scrolls and a fleur-de-lis pointing out of each corner.
+      at: ALL,
+      box: [26, 26],
+      origin: [6, 6],
+      scale: 1.5,
+      rise: 1,
+      layers: [
+        {
+          d: "M5 22C5 13 9 9 13 9C16 9 17 12 15 13.4C13.6 14.4 12 13 12.6 11.8M22 5C13 5 9 9 9 13C9 16 12 17 13.4 15C14.4 13.6 13 12 11.8 12.6",
+          paint: IRON,
+          line: 0.7,
+          lift: 0.1,
+          finish: "metal",
+        },
+        { d: fleur(14, 14).petals, copies: ["rotate(-45 14 14)"], paint: ["#a89eb6", "#1a1820"], outline: ["#060508", 0.15], lift: 0.4, depth: 0.4, finish: "metal" },
+        { d: fleur(14, 14).band, copies: ["rotate(-45 14 14)"], paint: BRASS, line: 0.5, lift: 0.8, finish: "metal" },
+        { d: circle(6.6, 6.6, 1), paint: BRASS, lift: 0.3, depth: 0.3, finish: "metal" },
+      ],
+    },
+    {
+      // A gate crest: spear-tipped bars, scrolls and a gilded fleur-de-lis.
+      at: ["top"],
+      box: [32, 26],
+      origin: [16, 20],
+      scale: 1.5,
+      rise: 2,
+      layers: [
+        { d: "M8 20V10.6M12 20V7.6M20 20V7.6M24 20V10.6M5 17H27M6 20C6 15 9 13 12 13M26 20C26 15 23 13 20 13", paint: IRON, line: 0.55, lift: 0, finish: "metal" },
+        { d: `${star(8, 9.6, 1.5, 0.45, 4)}${star(12, 6.6, 1.5, 0.45, 4)}${star(20, 6.6, 1.5, 0.45, 4)}${star(24, 9.6, 1.5, 0.45, 4)}`, paint: BRASS, lift: 0.2, depth: 0.3, finish: "metal" },
+        { d: fleur(16, 10, 0.95).petals, paint: BRASS, outline: ["#3a2808", 0.15], lift: 0.3, depth: 0.4, finish: "metal" },
+        { d: fleur(16, 10, 0.95).band, paint: IRON, line: 0.45, lift: 0.8, finish: "metal" },
+      ],
+    },
+  ],
+  "reliquary-gold": [
+    {
+      // Gold-leaf reliquary corners with a ruby cabochon in a beaded setting and two pearls.
+      at: ALL,
+      box: [22, 22],
+      origin: [5, 5],
+      scale: 1.55,
+      rise: 1,
+      layers: [
+        { d: "M3.5 3.5H17C17 6 15 7.6 12.6 7.6C10 7.6 7.6 10 7.6 12.6C7.6 15 6 17 3.5 17Z", paint: BRASS, outline: ["#4a3008", 0.15], lift: 0, depth: 0.55, finish: "metal" },
+        { d: "M5.4 15C5.4 9.6 9.6 5.4 15 5.4", paint: "#8a5a14", line: 0.25, lift: 0.6, finish: "metal" },
+        { d: circle(8.4, 8.4, 2.4), paint: RUBY, lift: 0.4, depth: 0.45, finish: "gem" },
+        { d: ring(8.4, 8.4, 3.1, 12, 0.35), paint: BRASS, lift: 0.55, depth: 0.15, finish: "metal" },
+        { d: `${circle(15.6, 4.6, 0.85)}${circle(4.6, 15.6, 0.85)}`, paint: ["#ffffff", "#e0d6c6"], lift: 0.5, depth: 0.3, finish: "gloss" },
+      ],
+    },
+    {
+      // A jewelled cross set in a gold quatrefoil over wine velvet.
+      at: ["top"],
+      box: [26, 26],
+      origin: [13, 20],
+      scale: 1.5,
+      rise: 2,
+      layers: [
+        { d: quatrefoil(13, 11, 8), paint: BRASS, outline: ["#4a3008", 0.2], lift: 0, depth: 0.5, finish: "metal" },
+        { d: quatrefoil(13, 11, 6.2), paint: WINE, lift: 0.3, depth: 0.2, finish: "satin" },
+        { d: "M13 5.6V16.4M7.6 11H18.4", paint: BRASS, line: 1.2, lift: 0.5, finish: "metal" },
+        { d: `${circle(13, 5.6, 1)}${circle(13, 16.4, 1)}${circle(7.6, 11, 1)}${circle(18.4, 11, 1)}`, paint: SAPPHIRE, lift: 0.8, depth: 0.25, finish: "gem" },
+        { d: circle(13, 11, 1.6), paint: RUBY, lift: 0.9, depth: 0.3, finish: "gem" },
+      ],
+    },
+    {
+      // A pearl strand with a drop pearl below the bottom edge.
+      at: ["bottom"],
+      box: [20, 10],
+      origin: [10, 1],
+      scale: 1.3,
+      layers: [
+        { d: "M2 1.6Q10 7 18 1.6", paint: ["#ffffff", "#d8ccb8"], line: 0.4, lift: 0.1, finish: "gloss" },
+        { d: circle(10, 6.4, 1.5), paint: ["#ffffff", "#d8ccb8"], lift: 0.2, depth: 0.4, finish: "gloss" },
+      ],
+    },
+  ],
+  "cathedral-arch": [
+    {
+      // Carved stone quatrefoils glazed with rose glass at the corners.
+      at: ALL,
+      box: [18, 18],
+      origin: [5, 5],
+      scale: 1.3,
+      layers: [
+        { d: quatrefoil(9, 9, 6), paint: STONE, outline: ["#6a5e48", 0.15], lift: 0, depth: 0.5, finish: "satin" },
+        { d: quatrefoil(9, 9, 4), paint: ["#ffb3c4", "#9f1239"], lift: 0.2, depth: 0.2, finish: "gem" },
+        { d: circle(9, 9, 1), paint: BRASS, lift: 0.4, depth: 0.2, finish: "metal" },
+      ],
+    },
+    {
+      // A pointed gothic arch with lancet tracery and a rose window, between two pinnacles.
+      at: ["top"],
+      box: [36, 32],
+      origin: [18, 28],
+      scale: 1.55,
+      rise: 2.5,
+      layers: [
+        { d: "M4 30V20L5 15L6 20V30ZM30 30V20L31 15L32 20V30Z", paint: STONE, outline: ["#6a5e48", 0.15], lift: 0, depth: 0.5, finish: "satin" },
+        { d: gothicArch(6, 24, 24, 30), paint: STONE, outline: ["#6a5e48", 0.2], lift: 0.05, depth: 0.6, finish: "satin" },
+        { d: gothicArch(9, 18, 24, 30), paint: ["#ffb3c4", "#9f1239"], lift: 0.25, depth: 0.2, finish: "gem" },
+        { d: panes(18, 15, 1.2, 3.4, 8, 0), paint: SAPPHIRE, lift: 0.35, depth: 0.15, finish: "gem" },
+        { d: `${gothicArch(10.5, 6.5, 24, 30)}${gothicArch(19, 6.5, 24, 30)}${circle(18, 15, 3.6)}M18 30V20`, paint: "#3a2a14", line: 0.45, lift: 0.45, finish: "metal" },
+        { d: `${star(5, 14.6, 1.2, 0.45, 4)}${star(31, 14.6, 1.2, 0.45, 4)}${star(18, 2.6, 1.4, 0.5, 4)}`, paint: BRASS, lift: 0.5, depth: 0.2, finish: "metal" },
+      ],
+    },
+  ],
+  "thornrose-crown": [
+    {
+      // Small rose windows at the corners.
+      at: ALL,
+      box: [20, 20],
+      origin: [5, 5],
+      scale: 1.6,
+      layers: [
+        { d: circle(10, 10, 5.2), paint: DEEP_BRASS, outline: ["#3a2808", 0.15], lift: 0, depth: 0.4, finish: "metal" },
+        { d: panes(10, 10, 1.4, 4.6, 8, 0), paint: ["#ffb3c4", "#c0264e"], lift: 0.25, depth: 0.15, finish: "gem" },
+        { d: panes(10, 10, 1.4, 4.6, 8, 1), paint: SAPPHIRE, lift: 0.25, depth: 0.15, finish: "gem" },
+        { d: circle(10, 10, 1.3), paint: BRASS, lift: 0.4, depth: 0.2, finish: "metal" },
+      ],
+    },
+    {
+      // A gold crown wound with a thorned briar and three roses.
+      at: ["top"],
+      box: [40, 30],
+      origin: [20, 24],
+      scale: 1.6,
+      rise: 2.5,
+      layers: [
+        { d: "M7 25L5 10L12 16L16 6L20 13L24 6L28 16L35 10L33 25Z", paint: BRASS, outline: ["#4a3008", 0.25], lift: 0, depth: 0.6, finish: "metal" },
+        { d: "M7 20H33V25H7Z", paint: DEEP_BRASS, lift: 0.3, depth: 0.3, finish: "metal" },
+        { d: `${circle(5, 10, 1.2)}${circle(16, 6, 1.2)}${circle(24, 6, 1.2)}${circle(35, 10, 1.2)}`, paint: ["#ffffff", "#e0d6c6"], lift: 0.5, depth: 0.3, finish: "gloss" },
+        { d: circle(20, 13, 1.3), paint: RUBY, lift: 0.5, depth: 0.3, finish: "gem" },
+        { d: "M5 22.4C10 19 14 25 20 21.6C26 18.4 30 25 35 21.8", paint: THORN_GREEN, line: 0.6, lift: 0.6, finish: "satin" },
+        { d: `${thorns(6, 21.8, 12, 22.4, 2, 0.6)}${thorns(24, 20.4, 33, 22.4, 3, 0.6)}`, paint: ["#4a6a3a", "#14200f"], lift: 0.65, depth: 0.1, finish: "satin" },
+        { d: ROSE_PETAL, copies: blossoms([[12.4, 22, 1.05], [28, 21.2, 1.05], [20, 21.6, 1.35]]), paint: ROSE_RED, outline: ["#4a0414", 0.12], lift: 0.8, depth: 0.3, finish: "satin" },
+        { d: `${circle(12.4, 22, 1.4)}${circle(28, 21.2, 1.4)}${circle(20, 21.6, 1.8)}`, paint: ["#d0204a", "#6a0420"], lift: 1.05, depth: 0.15, finish: "satin" },
+        { d: `${roseSpiral(12.4, 22, 1.6)}${roseSpiral(28, 21.2, 1.6)}${roseSpiral(20, 21.6, 2)}`, paint: "#ffb3c4", line: 0.2, lift: 1.2, finish: "satin" },
+      ],
+    },
+    {
+      // Rose petals drifting below the bottom edge.
+      at: ["bottom"],
+      box: [44, 12],
+      origin: [22, 1],
+      scale: 1.3,
+      layers: [
+        {
+          d: ROSE_PETAL,
+          copies: ["translate(8 5) rotate(30) scale(.9)", "translate(17 9) rotate(-50) scale(.8)", "translate(27 6) rotate(80) scale(.9)", "translate(36 9.5) rotate(-20) scale(.75)"],
+          paint: ROSE_RED,
+          lift: 0,
+          depth: 0.15,
+          finish: "satin",
+        },
       ],
     },
   ],

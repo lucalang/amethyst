@@ -5,6 +5,7 @@ import { BadgeEmblem, ProfileFlair } from "@/components/layout/profile-flair";
 import { ArtworkFrame } from "@/components/media/artwork-frame";
 import { isAvatarDecorationId, isProfileBadgeId, isProfileTitleId, rewardItemInfo } from "@/lib/cosmetics";
 import { isArtworkFrameId } from "@/lib/frames";
+import { isCaseThemeId } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
 const KIND_LABELS: Record<ReturnType<typeof rewardItemInfo>["kind"], string> = {
@@ -12,6 +13,7 @@ const KIND_LABELS: Record<ReturnType<typeof rewardItemInfo>["kind"], string> = {
   avatar_decoration: "Avatar decoration",
   profile_banner: "Profile banner theme",
   profile_frame: "Profile frame",
+  theme: "App theme",
   badge: "Profile badge",
   title: "Profile title",
   other: "Exclusive reward",
@@ -24,6 +26,7 @@ export function rewardKindLabel(id: string): string {
 export function rewardCustomizeHref(id: string): string {
   const { kind } = rewardItemInfo(id);
   if (kind === "profile_banner" || kind === "profile_frame") return "/profile";
+  if (kind === "theme") return "/settings/themes";
   return kind === "frame" ? "/customization/frames" : "/customization/profile";
 }
 
@@ -62,6 +65,13 @@ export function RewardItemVisual({
     return (
       <span className={cn("grid shrink-0 place-items-center", size === "lg" ? "size-14" : size === "sm" ? "size-8" : "size-10", className)}>
         <BadgeEmblem badge={id} className={badgeSize} />
+      </span>
+    );
+  }
+  if (isCaseThemeId(id)) {
+    return (
+      <span className={cn("grid shrink-0 place-items-center", size === "lg" ? "size-14" : size === "sm" ? "size-8" : "size-10", className)}>
+        <span data-theme-preview={id} aria-hidden className="size-[80%] rounded-md border border-border bg-[linear-gradient(135deg,var(--background)_45%,var(--primary)_45%_70%,var(--rose)_70%)]" />
       </span>
     );
   }

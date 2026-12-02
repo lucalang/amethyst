@@ -6,8 +6,14 @@ import type { HeadingLevel } from "@/lib/preferences";
  * this file holds what the app needs in TypeScript: names, descriptions and the
  * heading palette used when the account has not picked its own heading colors.
  */
-export const THEME_IDS = ["amethyst", "rose-noir", "paper", "terminal", "arcade", "ocean", "crimson", "sakura", "oled", "mint", "higanbana", "koi-bridge", "petal-diary", "spring-sonata", "sabbath-neon", "chrome-runner", "menacing-gold", "hell-butterfly", "quintet-bloom", "snow-glam"] as const;
+export const THEME_IDS = ["amethyst", "rose-noir", "paper", "terminal", "arcade", "ocean", "crimson", "sakura", "oled", "mint", "higanbana", "koi-bridge", "petal-diary", "spring-sonata", "sabbath-neon", "chrome-runner", "menacing-gold", "hell-butterfly", "quintet-bloom", "snow-glam", "parchment-atlas", "gilded-observatory", "cathedral-dawn", "thornrose"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
+/** Themes won from cases: they match `cosmetic_items` rows of kind 'theme' and need owning. Every other theme is free. */
+export const CASE_THEME_IDS = ["parchment-atlas", "gilded-observatory", "cathedral-dawn", "thornrose"] as const satisfies readonly ThemeId[];
+export type CaseThemeId = (typeof CASE_THEME_IDS)[number];
+export const isCaseThemeId = (value: unknown): value is CaseThemeId => CASE_THEME_IDS.includes(value as CaseThemeId);
+/** Themes this account can pick: the free ones plus the case themes it owns, in catalogue order. */
+export const availableThemes = (owned: readonly string[]): ThemeId[] => THEME_IDS.filter((id) => !isCaseThemeId(id) || owned.includes(id));
 
 export type ThemeInfo = {
   name: string;
@@ -136,5 +142,29 @@ export const THEMES: Record<ThemeId, ThemeInfo> = {
     description: "Ice white and glacier blue with hot pink, lavender and drifting snowflakes. Inspired by: Hokkaido Gals Are Super Adorable!",
     mode: "light",
     headings: { h1: "#1a243a", h2: "#d81b72", h3: "#2f78b7", h4: "#6a4fc4", h5: "#4f5d75", h6: "#6a778c" },
+  },
+  "parchment-atlas": {
+    name: "Parchment Atlas",
+    description: "Aged star-chart parchment, brass and deep navy ink, with faint constellation lines and engraved headings. From the Star Case.",
+    mode: "light",
+    headings: { h1: "#1b2440", h2: "#9a6a12", h3: "#2c4a8a", h4: "#7a3e1c", h5: "#5a5448", h6: "#7a7262" },
+  },
+  "gilded-observatory": {
+    name: "Gilded Observatory",
+    description: "Midnight blue sky, polished brass and starlight, with orbit rings turning behind the page. From the Star Case.",
+    mode: "dark",
+    headings: { h1: "#fff4d6", h2: "#e8b84a", h3: "#8fb8ff", h4: "#f5d38a", h5: "#b9c2dc", h6: "#8a93ad" },
+  },
+  "cathedral-dawn": {
+    name: "Cathedral Dawn",
+    description: "Pale limestone lit through rose glass, with deep wine, gold leaf and a faint tracery pattern. From the Rose Case.",
+    mode: "light",
+    headings: { h1: "#2a1420", h2: "#9f1239", h3: "#8a6414", h4: "#3f5a8a", h5: "#5e5054", h6: "#7d6f72" },
+  },
+  thornrose: {
+    name: "Thornrose",
+    description: "Black velvet and wine, gilded thorns and rose petals, with candlelit gold and gothic headings. From the Rose Case.",
+    mode: "dark",
+    headings: { h1: "#ffe4ea", h2: "#f43f6e", h3: "#e8b84a", h4: "#fda4af", h5: "#d1bcc2", h6: "#9c878d" },
   },
 };

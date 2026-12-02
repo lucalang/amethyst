@@ -51,6 +51,45 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-11-27-guess-the-shop",
+    date: "2026-11-27",
+    title: "The Guess The ... shop",
+    intro: "Guess The ... gets its own cosmetic shop: 45 scene themes, guess effects, reveal effects, result celebrations and art styles that work in every mode. The Leaderboards page also lists every game again.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "new", feature: "Guess The ... shop", text: "Buy a cosmetic once and it applies in Guess the Chart, Flag, Size and Price." },
+      { kind: "new", feature: "Scenes and art styles", text: "Ten scene themes and five art styles that redraw every mode, from a detective's desk to Synthwave chrome." },
+      { kind: "new", feature: "Guess, reveal and result effects", text: "Thirty one-shot effects for locking in a guess, revealing the answer and finishing a round." },
+      { kind: "fixed", feature: "Every leaderboard listed", text: "All games now show on the Leaderboards page instead of only the first few." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Guess The ... shop",
+          body: "One shop for every Guess The ... mode. Whatever you buy and equip shows in Chart, Flag, Size and Price, and on the mode picker. Cosmetics are visual only: flags, charts, object sizes, prices, answers and scores stay accurate and readable, and scoring never changes.",
+          points: [
+            "Scene themes (10): the set behind every mode, such as Detective's Desk, Live TV Studio, Mission Control, Antique Map Room, Celestial Observatory and Snow Globe.",
+            "Guess effects (10): play the moment you lock in a guess, such as Rubber Stamp, Dart Throw, Vault Dial, Game-Show Buzzer and Hologram Scan.",
+            "Reveal effects (10): how the real answer appears, such as Ink Bloom, Split-Flap Board, Stage Curtain, Scratch Card and Sealed Envelope.",
+            "Result celebrations (10): play behind your score after each Chart and at the end of every Flag, Size and Price round, such as Miniature Fireworks, Paper Cranes, Champagne Pop and Rocket Launch.",
+            "Art styles (5): Drafting Blueprint, Pop Comic, Explorer's Field Journal, Swiss Poster and Synthwave Chrome redraw the cards, buttons, lettering and score ring, and combine with everything else.",
+            "Effects follow your animation setting: they're hidden with animations off or reduced motion, and lighter on the subtle setting.",
+          ],
+          where: "Arcade → Guess The ... → Shop",
+          link: { href: "/arcade/guess-the/shop", label: "Open the Guess The ... shop" },
+        },
+      ],
+      fixed: [
+        {
+          title: "Every leaderboard listed",
+          body: "The game picker on the Leaderboards page cut off after the first few games, so the rest could only be reached through Ranks in each game. It now wraps onto more lines and shows every game.",
+          where: "Arcade → Leaderboards",
+          link: { href: "/arcade/leaderboards", label: "Open the leaderboards" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-11-25-leaderboards-tables-and-more",
     date: "2026-11-25",
     title: "Leaderboards, tables and a better Front Wars",
