@@ -15,7 +15,7 @@
 export type ChangeKind = "new" | "improved" | "fixed";
 export type ChangeLink = { href: string; label: string };
 export type ChangeAction = "preview-intro";
-export type ReleaseIcon = "megaphone" | "palette" | "box" | "medal" | "trophy" | "gamepad" | "link" | "image" | "home" | "shapes" | "folder" | "tag" | "upload" | "notebook" | "sparkles" | "tasks";
+export type ReleaseIcon = "megaphone" | "palette" | "box" | "medal" | "trophy" | "gamepad" | "link" | "image" | "home" | "shapes" | "folder" | "tag" | "upload" | "notebook" | "sparkles" | "tasks" | "flask";
 
 /** One line of the overview: a recognizable feature name and a short explanation. */
 export type Highlight = { kind: ChangeKind; feature: string; text: string };
@@ -50,6 +50,60 @@ export type Release = {
 export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
+  {
+    id: "2026-12-03-lab-experiments",
+    date: "2026-12-03",
+    title: "Five new Lab experiments",
+    intro: "The Lab gains five new deliberately silly interface experiments: a paranoid keypad, a bureaucratic calculator, an overeager autocomplete, a needy progress bar and a sign-up form full of opinionated checkboxes.",
+    icon: "flask",
+    highlights: [
+      { kind: "new", feature: "Shuffling PIN and Overqualified Calculator", text: "A keypad that rearranges after every digit, and a calculator that sends 2 + 2 through five rounds of approval." },
+      { kind: "new", feature: "Autocomplete Chaos", text: "Send three messages while Sparky keeps improving your words. Every undo teaches it a word to leave alone." },
+      { kind: "new", feature: "Progress Bar Negotiator and Checkbox Cascade", text: "Talk a nervous download through to 100%, and tick a form where every box flips its neighbours." },
+      { kind: "improved", feature: "Easy mode for all five", text: "Each one has a plain, keyboard-friendly version one switch away." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Shuffling PIN",
+          body: "Enter the code from the sticky note into a keypad that reshuffles after every digit and gets more paranoid as you go: spelled-out numbers, little sums, Roman numerals and tally marks. Screen readers always hear the plain digit, and you can type digits on your keyboard while a key is focused.",
+          where: "The Lab → Shuffling PIN",
+          link: { href: "/lab/shuffling-pin", label: "Try Shuffling PIN" },
+        },
+        {
+          title: "Overqualified Calculator",
+          body: "Type one simple calculation and press equals. Your request then needs a statement of purpose, certified operands, a departmental stamp, a unanimous committee vote and your initials before the result is released on a certificate.",
+          where: "The Lab → Overqualified Calculator",
+          link: { href: "/lab/overqualified-calculator", label: "Try the Overqualified Calculator" },
+        },
+        {
+          title: "Autocomplete Chaos",
+          body: "Type three short messages exactly as meant while Sparky, an enthusiastic autocomplete, rewrites words as you go. Press Backspace or Undo straight after a change to restore your word, and Sparky learns to leave it alone.",
+          where: "The Lab → Autocomplete Chaos",
+          link: { href: "/lab/autocomplete-chaos", label: "Try Autocomplete Chaos" },
+        },
+        {
+          title: "Progress Bar Negotiator",
+          body: "Percy the progress bar stalls at six checkpoints until it gets the right encouragement: kind words, a cheering crowd, a sincere compliment, some privacy and finally a hug you press and hold.",
+          where: "The Lab → Progress Bar Negotiator",
+          link: { href: "/lab/progress-negotiator", label: "Try the Progress Bar Negotiator" },
+        },
+        {
+          title: "Checkbox Cascade",
+          body: "Tick all nine boxes on a fictional club sign-up form, where ticking one flips others. Every arrangement can be solved, the Fine print switch shows what each box affects, and Hint suggests a next click.",
+          where: "The Lab → Checkbox Cascade",
+          link: { href: "/lab/checkbox-cascade", label: "Try Checkbox Cascade" },
+        },
+      ],
+      improved: [
+        {
+          title: "Plain versions in easy mode",
+          body: "The Easy mode switch turns each new experiment into a straightforward version: a fixed keypad, an ordinary calculator, typing without autocorrect, a download without conditions and checkboxes that only change themselves. Like everything in the Lab, they are pretend demos and never change your account, settings or coins.",
+          link: { href: "/lab", label: "Open the Lab" },
+        },
+      ],
+    },
+  },
   {
     id: "2026-12-03-atelier-case",
     date: "2026-12-03",

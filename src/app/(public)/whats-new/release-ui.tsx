@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Box,
+  FlaskConical,
   Folder,
   Gamepad2,
   House,
@@ -53,6 +54,7 @@ const RELEASE_ICONS: Record<ReleaseIcon, LucideIcon> = {
   notebook: NotebookPen,
   sparkles: Sparkles,
   tasks: ListChecks,
+  flask: FlaskConical,
 };
 
 export function ReleaseGlyph({ icon, hero = false, className }: { icon: ReleaseIcon; hero?: boolean; className?: string }) {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
-import { ArrowRight, CalendarDays, Hand, KeyRound, Mountain, Scissors, Search, type LucideIcon } from "lucide-react";
+import { ArrowRight, Calculator, CalendarDays, Download, Hand, KeyRound, ListChecks, Mountain, Scissors, Search, Shuffle, WandSparkles, type LucideIcon } from "lucide-react";
 import { catalogMatcher } from "@/lib/catalog-search";
 import { LAB_EXPERIMENTS, type LabExperimentId } from "@/lib/lab";
 
@@ -12,6 +12,11 @@ export const LAB_ICONS: Record<LabExperimentId, LucideIcon> = {
   "cancel-maze": Scissors,
   "awkward-date": CalendarDays,
   "password-gauntlet": KeyRound,
+  "shuffling-pin": Shuffle,
+  "overqualified-calculator": Calculator,
+  "autocomplete-chaos": WandSparkles,
+  "progress-negotiator": Download,
+  "checkbox-cascade": ListChecks,
 };
 
 export const labNumber = (id: LabExperimentId) => String(LAB_EXPERIMENTS.findIndex((item) => item.id === id) + 1).padStart(2, "0");

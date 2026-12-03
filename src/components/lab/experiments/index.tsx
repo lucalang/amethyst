@@ -26,4 +26,9 @@ export const LAB_COMPONENTS: Record<LabExperimentId, ComponentType<LabProps>> = 
   "cancel-maze": dynamic(() => import("./cancel-maze").then((m) => m.CancelMaze), { loading }),
   "awkward-date": dynamic(() => import("./awkward-date").then((m) => m.AwkwardDate), { loading }),
   "password-gauntlet": dynamic(() => import("./password-gauntlet").then((m) => m.PasswordGauntlet), { loading }),
+  "shuffling-pin": dynamic(() => import("./shuffling-pin").then((m) => m.ShufflingPin), { loading }),
+  "overqualified-calculator": dynamic(() => import("./overqualified-calculator").then((m) => m.OverqualifiedCalculator), { loading }),
+  "autocomplete-chaos": dynamic(() => import("./autocomplete-chaos").then((m) => m.AutocompleteChaos), { loading }),
+  "progress-negotiator": dynamic(() => import("./progress-negotiator").then((m) => m.ProgressNegotiator), { loading }),
+  "checkbox-cascade": dynamic(() => import("./checkbox-cascade").then((m) => m.CheckboxCascade), { loading }),
 };

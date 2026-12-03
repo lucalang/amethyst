@@ -757,6 +757,26 @@
   opacity: 0;
   animation: lab-fall 640ms cubic-bezier(0.55, 0, 0.8, 0.45) var(--t, 0ms) backwards;
 }
+.lab-pop {
+  animation: lab-pop 280ms var(--lab-ease) both;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+.lab-shake {
+  animation: lab-shake 360ms ease-in-out;
+}
+.lab-stamp {
+  animation: lab-stamp 320ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.lab-flash {
+  animation: lab-flash 800ms ease-out;
+}
+.lab-throb {
+  animation: lab-throb 1.2s ease-in-out infinite;
+}
+.lab-wobble {
+  display: inline-block;
+  animation: lab-wobble 900ms ease-in-out infinite;
+}
 
 @keyframes lab-in {
   from {
@@ -804,6 +824,46 @@
     color: var(--lab-bad);
   }
 }
+@keyframes lab-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@keyframes lab-shake {
+  20%,
+  60% {
+    translate: -6px 0;
+  }
+  40%,
+  80% {
+    translate: 6px 0;
+  }
+}
+@keyframes lab-stamp {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+@keyframes lab-flash {
+  from {
+    background: color-mix(in oklab, var(--lab-accent) 22%, transparent);
+  }
+}
+@keyframes lab-throb {
+  50% {
+    opacity: 0.6;
+  }
+}
+@keyframes lab-wobble {
+  25% {
+    rotate: -6deg;
+  }
+  75% {
+    rotate: 6deg;
+  }
+}
 @keyframes lab-dot {
   50% {
     opacity: 0.25;
@@ -812,6 +872,9 @@
 
 :root[data-motion="off"] .lab-site :is(.lab-burst, .lab-wipe, .lab-shred) {
   display: none;
+}
+:root[data-motion="off"] .lab-site :is(.lab-pop, .lab-shake, .lab-stamp, .lab-throb, .lab-wobble) {
+  animation: none;
 }
 :root[data-motion="off"] .lab-site :is(.lab-card, .lab-glyph, .lab-btn, .lab-card-go svg) {
   translate: none !important;
@@ -827,7 +890,7 @@
     rotate: none !important;
     scale: none !important;
   }
-  .lab-site :is(.lab-enter, .lab-stage-body, .lab-loading i) {
+  .lab-site :is(.lab-enter, .lab-stage-body, .lab-loading i, .lab-pop, .lab-shake, .lab-stamp, .lab-throb, .lab-wobble) {
     animation: none;
   }
 }
