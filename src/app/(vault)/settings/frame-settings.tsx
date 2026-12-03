@@ -11,6 +11,7 @@ import { MediaImage } from "@/components/media/media-image";
 import { achievementForItem } from "@/lib/achievements";
 import { ARTWORK_FRAMES, ARTWORK_FRAME_IDS, isAchievementFrameId, isShopFrameId, isUnlockableFrameId, type ArtworkFrameId } from "@/lib/frames";
 import { catalogMatcher } from "@/lib/catalog-search";
+import { frameCaseSearchText } from "@/lib/lootboxes";
 import { cn } from "@/lib/utils";
 import { useSetting } from "./setting-controls";
 
@@ -60,6 +61,7 @@ export function FrameSettings({
       info.animated ? "animated" : "static",
       shop ? "arcade shop" : achievement ? "achievement" : "free",
       ach?.name,
+      frameCaseSearchText(id),
     );
   });
 

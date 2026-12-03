@@ -10,6 +10,7 @@ import { ArtworkFrame } from "@/components/media/artwork-frame";
 import { MediaImage } from "@/components/media/media-image";
 import { PICKER_SEARCH_MIN, catalogMatcher } from "@/lib/catalog-search";
 import { ARTWORK_FRAMES, availableFrames, resolveFrame, type ArtworkFrameId } from "@/lib/frames";
+import { frameCaseSearchText } from "@/lib/lootboxes";
 import type { CoverShape } from "@/lib/cover-shape";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +90,7 @@ export function FramePicker({
   const match = searchable ? catalogMatcher(query) : null;
   // The current choice stays listed so the group always shows what's selected.
   const listed = match
-    ? options.filter((option) => option.value === value || match(option.label, option.value === "default" || option.value === "none" ? null : ARTWORK_FRAMES[option.value].description))
+    ? options.filter((option) => option.value === value || option.value === "default" || option.value === "none" ? match(option.label) : match(option.label, ARTWORK_FRAMES[option.value].description, frameCaseSearchText(option.value)))
     : options;
   return (
     <div className="space-y-2">

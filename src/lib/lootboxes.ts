@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { NO_BOOST, boostSchema } from "@/lib/boosters";
+import { frameCaseId } from "@/lib/frames";
 import { INVENTORY_TYPES, INVENTORY_TYPE_LABELS, type InventoryType } from "@/lib/inventory";
 import { RARITY_IDS } from "@/lib/rarities";
 
@@ -35,6 +36,11 @@ export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: st
   },
 };
 export const lootCaseInfo = (id: string) => LOOT_CASES[id] ?? { name: "Case", tagline: "", hue: "#8b5cf6", glow: "#f0abfc" };
+/** Search text naming the case a case-only frame comes from ("Atelier Case atelier"), so searching a case finds its frames. */
+export const frameCaseSearchText = (frameId: string) => {
+  const caseId = frameCaseId(frameId);
+  return caseId ? `${lootCaseInfo(caseId).name} ${caseId}` : undefined;
+};
 
 /** Cases opened per batch (enforced by the database too). */
 export const OPEN_BATCH = 10;

@@ -13,6 +13,7 @@ import { useMotionLevel } from "@/components/showcase/motion";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { catalogMatcher } from "@/lib/catalog-search";
+import { frameCaseSearchText } from "@/lib/lootboxes";
 import { GAME_SHOPS, SHOP_GAMES, shopHref, type ShopGame } from "@/lib/game-cosmetics";
 import { INVENTORY_TYPES, INVENTORY_TYPE_LABELS, inventoryItemLabel, type CollectibleItem, type InventoryItem, type InventoryType } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
@@ -133,7 +134,7 @@ export function InventoryView({ items, profile, samples }: { items: InventoryIte
   }
 
   const match = catalogMatcher(query);
-  const searched = match ? items.filter((item) => match(item.name, item.description, inventoryItemLabel(item), INVENTORY_TYPE_LABELS[item.type].one)) : items;
+  const searched = match ? items.filter((item) => match(item.name, item.description, inventoryItemLabel(item), INVENTORY_TYPE_LABELS[item.type].one, item.type === "frame" ? frameCaseSearchText(item.id) : undefined)) : items;
   const types = INVENTORY_TYPES.filter((id) => items.some((item) => item.type === id));
   const games = SHOP_GAMES.filter((id) => items.some((item) => item.type === "game" && item.game === id));
   const ofType = searched.filter((item) => type === "all" || item.type === type);

@@ -33,31 +33,13 @@ export const SHOP_FRAME_IDS = [
 ] as const;
 /** Frames unlocked exclusively by earning milestone achievements. */
 export const ACHIEVEMENT_FRAME_IDS = ["obsidian-relic", "celestial-prism"] as const;
-/** Ornamented frames won only from cases: the Star and Rose cases, then the frames-only Atelier Case. */
-export const CASE_FRAME_IDS = [
-  "comet-filigree",
-  "sextant-voyage",
-  "zodiac-dial",
-  "eclipse-crown",
-  "brass-orrery",
-  "grand-observatory",
-  "thorn-vine",
-  "candle-vigil",
-  "iron-gate",
-  "reliquary-gold",
-  "cathedral-arch",
-  "thornrose-crown",
-  "walnut-bead",
-  "pewter-flute",
-  "bronze-laurel",
-  "silver-guilloche",
-  "acanthus-gilt",
-  "ebony-inlay",
-  "verdigris-ribbon",
-  "ivory-rocaille",
-  "damascene-steel",
-  "grand-salon",
-] as const;
+/** Ornamented frames won only from cases, grouped by the case (`loot_cases` id) that holds them. */
+export const FRAMES_BY_CASE = {
+  observatory: ["comet-filigree", "sextant-voyage", "zodiac-dial", "eclipse-crown", "brass-orrery", "grand-observatory"],
+  thornrose: ["thorn-vine", "candle-vigil", "iron-gate", "reliquary-gold", "cathedral-arch", "thornrose-crown"],
+  atelier: ["walnut-bead", "pewter-flute", "bronze-laurel", "silver-guilloche", "acanthus-gilt", "ebony-inlay", "verdigris-ribbon", "ivory-rocaille", "damascene-steel", "grand-salon"],
+} as const;
+export const CASE_FRAME_IDS = [...FRAMES_BY_CASE.observatory, ...FRAMES_BY_CASE.thornrose, ...FRAMES_BY_CASE.atelier] as const;
 export const UNLOCKABLE_FRAME_IDS = [...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
 export const ARTWORK_FRAME_IDS = [...FREE_FRAME_IDS, ...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
 export type ArtworkFrameId = (typeof ARTWORK_FRAME_IDS)[number];
@@ -76,6 +58,9 @@ export const isArtworkFrameId = (value: unknown): value is ArtworkFrameId => ART
 export const isShopFrameId = (value: unknown): value is ShopFrameId => SHOP_FRAME_IDS.includes(value as ShopFrameId);
 export const isAchievementFrameId = (value: unknown): value is AchievementFrameId => ACHIEVEMENT_FRAME_IDS.includes(value as AchievementFrameId);
 export const isCaseFrameId = (value: unknown): value is CaseFrameId => CASE_FRAME_IDS.includes(value as CaseFrameId);
+/** The case a case-only frame comes from, or null for any other frame. */
+export const frameCaseId = (value: unknown): keyof typeof FRAMES_BY_CASE | null =>
+  (Object.keys(FRAMES_BY_CASE) as (keyof typeof FRAMES_BY_CASE)[]).find((id) => (FRAMES_BY_CASE[id] as readonly string[]).includes(value as string)) ?? null;
 export const isUnlockableFrameId =(value: unknown): value is UnlockableFrameId => UNLOCKABLE_FRAME_IDS.includes(value as UnlockableFrameId);
 
 /** Frames this account can choose: every free frame plus the shop and achievement frames it owns, in catalogue order. */

@@ -17,7 +17,7 @@ import { catalogMatcher } from "@/lib/catalog-search";
 import { AVAILABILITY_LABELS, type IndexItem, type ItemSource } from "@/lib/collection-index";
 import { GAME_SHOPS, SHOP_GAMES, type ShopGame } from "@/lib/game-cosmetics";
 import { INVENTORY_TYPES, INVENTORY_TYPE_LABELS, inventoryItemLabel, type InventoryType } from "@/lib/inventory";
-import { formatChance } from "@/lib/lootboxes";
+import { formatChance, frameCaseSearchText } from "@/lib/lootboxes";
 import { RARITIES, RARITY_IDS, rarityRank, type RarityId } from "@/lib/rarities";
 import { cn } from "@/lib/utils";
 import { placeFor, TypeTab } from "./inventory-view";
@@ -144,7 +144,7 @@ export function CollectionIndexView({
   const ownedTotal = items.filter((item) => item.owned).length;
   const match = catalogMatcher(query);
   const searched = match
-    ? items.filter((item) => match(item.name, item.description, inventoryItemLabel(item), INVENTORY_TYPE_LABELS[item.type].one, RARITIES[item.rarity].label))
+    ? items.filter((item) => match(item.name, item.description, inventoryItemLabel(item), INVENTORY_TYPE_LABELS[item.type].one, RARITIES[item.rarity].label, item.type === "frame" ? frameCaseSearchText(item.id) : undefined))
     : items;
   const byOwnership = searched.filter((item) => ownership === "all" || (ownership === "owned") === item.owned);
   const byRarity = byOwnership.filter((item) => rarity === "all" || item.rarity === rarity);
