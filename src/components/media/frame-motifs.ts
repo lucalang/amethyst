@@ -242,6 +242,100 @@ const candle = (x: number, base: number, height: number, w = 2.4) => ({
 /** Four overlapping lobes of a quatrefoil of radius r. */
 const quatrefoil = (cx: number, cy: number, r: number) => [0, 90, 180, 270].map((a) => circle(cx + r * 0.5 * Math.cos((a * Math.PI) / 180), cy + r * 0.5 * Math.sin((a * Math.PI) / 180), r * 0.52)).join("");
 
+/* ---- Atelier Case frames: gallery mouldings in real materials ---- */
+/**
+ * Atelier pieces use this scale so one piece unit is one band unit: the card's outer edge lies on the origin
+ * and the art's edge 5 units further in, which keeps every ornament on the band or beyond its outer edge.
+ */
+const AT = 1 / MOTIF_SCALE;
+const WALNUT = ["#a06c44", "#3e2416"] as const;
+const WALNUT_DARK = ["#62402a", "#1e0f08"] as const;
+const OLD_BRASS = ["#f3dca0", "#8a6626"] as const;
+const PEWTER = ["#f0f2f4", "#6c747e"] as const;
+const BRONZE = ["#e8b886", "#5e3816"] as const;
+const STERLING = ["#ffffff", "#8a94a2"] as const;
+const ENAMEL = ["#5a84c4", "#142650"] as const;
+const PEARL = ["#ffffff", "#d6cec0"] as const;
+const WATER_GILT = ["#f6e4ae", "#8e6c2c"] as const;
+const EBONY = ["#3c342e", "#0a0807"] as const;
+const NACRE = ["#ffffff", "#b8cadc"] as const;
+const COPPER = ["#f6c29a", "#8a4420"] as const;
+const VERDIGRIS = ["#b4e2cc", "#2c6654"] as const;
+const WHITE_GOLD = ["#fbf2d6", "#a08c5a"] as const;
+const BLUED_STEEL = ["#eef2f8", "#465068"] as const;
+const DAMASCENE = ["#ffeab0", "#a8822a"] as const;
+const SALON_GILT = ["#fbebbb", "#87622a"] as const;
+const SALON_DEEP = ["#d2a656", "#4a3010"] as const;
+const BOLE = ["#9a4430", "#3a120a"] as const;
+/** An almond leaf one unit long, pointing up from its stalk at the origin (place it with `copies`). */
+const ALMOND = "M0 0C.42-.22.5-.66 0-1C-.5-.66-.42-.22 0 0Z";
+/** A lobed acanthus leaf about 5.4 long and 4.8 wide, pointing up from its stalk at the origin, and its veins. */
+const ACANTHUS = "M0 0C-1.6-.6-2.4-2-1.8-3.2C-1.4-2.6-1-2.6-.9-3C-1.3-3.8-1-4.8 0-5.4C1-4.8 1.3-3.8.9-3C1-2.6 1.4-2.6 1.8-3.2C2.4-2 1.6-.6 0 0Z";
+const ACANTHUS_VEINS = "M0-.5V-4.6M0-1.3L-1.1-2.4M0-1.3L1.1-2.4";
+/** Swaps x and y, so a corner drawing along the top rail also runs down the left rail. */
+const DIAGONAL = "matrix(0 1 1 0 0 0)";
+/** Each layer drawn as is and mirrored across the corner's diagonal. */
+const bothRails = (layers: readonly MotifLayer[]): MotifLayer[] =>
+  layers.map((layer) => ({ ...layer, copies: (layer.copies ?? [""]).flatMap((t) => [t, `${DIAGONAL} ${t}`.trim()]) }));
+/** Layers turned upside down about y = c / 2: a top piece with its origin at y becomes a bottom piece with its origin at c - y. */
+const upsideDown = (layers: readonly MotifLayer[], c: number): MotifLayer[] =>
+  layers.map((layer) => ({ ...layer, copies: (layer.copies ?? [""]).map((t) => `matrix(1 0 0 -1 0 ${c}) ${t}`.trim()) }));
+/** A scallop shell opening from its hinge (cx, cy) towards `dir` degrees: the scalloped body and its ribs. */
+const shell = (cx: number, cy: number, r: number, dir: number, ribs: number, spread: number) => {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const angles = Array.from({ length: ribs + 1 }, (_, i) => dir - spread + (2 * spread * i) / ribs);
+  const bump = n(r * Math.sin(rad(spread / ribs)));
+  return {
+    body: `M${n(cx)} ${n(cy)}L${polar(cx, cy, r, rad(angles[0]))}${angles
+      .slice(1)
+      .map((a) => `A${bump} ${bump} 0 0 1 ${polar(cx, cy, r, rad(a))}`)
+      .join("")}Z`,
+    ribs: angles
+      .slice(1, -1)
+      .map((a) => `M${polar(cx, cy, r * 0.22, rad(a))}L${polar(cx, cy, r * 0.92, rad(a))}`)
+      .join(""),
+  };
+};
+/** A patera: `count` oval petals round (cx, cy) within radius r. */
+const patera = (cx: number, cy: number, r: number, count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const a = (i * 360) / count;
+    const rad = (a * Math.PI) / 180;
+    return ellipse(cx + r * 0.55 * Math.cos(rad), cy + r * 0.55 * Math.sin(rad), r * 0.42, r * 0.19, a);
+  }).join("");
+const ACANTHUS_GILT_CENTRE: MotifLayer[] = [
+  { d: ACANTHUS, copies: ["translate(6.7 3.5) rotate(90) scale(.55)", "translate(5.3 3.5) rotate(-90) scale(.55)"], paint: WATER_GILT, lift: 0, depth: 0.35, finish: "metal" },
+  { d: ACANTHUS_VEINS, copies: ["translate(6.7 3.5) rotate(90) scale(.55)", "translate(5.3 3.5) rotate(-90) scale(.55)"], paint: "#6a4c18", line: 0.3, lift: 0.4, finish: "metal" },
+  { d: circle(6, 3.5, 0.95), paint: WATER_GILT, lift: 0.35, depth: 0.35, finish: "metal" },
+  { d: circle(6, 3.5, 0.4), paint: ["#fff6d6", "#b08a3c"], lift: 0.7, depth: 0.12, finish: "metal" },
+];
+const EBONY_CENTRE: MotifLayer[] = [
+  { d: ellipse(4, 3.5, 1.7, 0.8), paint: NACRE, lift: 0, depth: 0.08, finish: "gem" },
+  { d: "M4 1.9L6.8 3.5L4 5.1L1.2 3.5Z", paint: OLD_BRASS, line: 0.18, lift: 0.05, finish: "metal" },
+  { d: circle(4, 3.5, 0.32), paint: OLD_BRASS, lift: 0.08, depth: 0.06, finish: "metal" },
+];
+const IVORY_CARTOUCHE: MotifLayer[] = [
+  { d: "M6.2 8.6C4.6 9.4 2.6 9 2.2 7.8C1.9 6.8 3 6.2 3.6 6.9C4 7.4 3.4 7.9 3 7.6M7.8 8.6C9.4 9.4 11.4 9 11.8 7.8C12.1 6.8 11 6.2 10.4 6.9C10 7.4 10.6 7.9 11 7.6", paint: WHITE_GOLD, line: 0.4, lift: 0.1, finish: "metal" },
+  { d: shell(7, 7.4, 4, -90, 9, 62).body, paint: WHITE_GOLD, lift: 0, depth: 0.45, finish: "metal" },
+  { d: shell(7, 7.4, 4, -90, 9, 62).ribs, paint: "#8a7444", line: 0.16, lift: 0.5, finish: "metal" },
+  { d: circle(7, 7.6, 0.7), paint: ["#ffffff", "#c8b88a"], lift: 0.45, depth: 0.25, finish: "gloss" },
+];
+const DAMASCENE_CENTRE: MotifLayer[] = [
+  { d: "M2.6 3.5C1.8 2.5.8 2.6.5 3.3M6.4 3.5C7.2 2.5 8.2 2.6 8.5 3.3", paint: DAMASCENE, line: 0.16, lift: 0.02, finish: "metal" },
+  { d: star(4.5, 3.5, 1.9, 1.45, 8), paint: BLUED_STEEL, lift: 0, depth: 0.3, finish: "metal" },
+  { d: star(4.5, 3.5, 1.9, 1.45, 8), paint: DAMASCENE, line: 0.14, lift: 0.32, finish: "metal" },
+  { d: circle(4.5, 3.5, 0.6), paint: DAMASCENE, lift: 0.3, depth: 0.12, finish: "metal" },
+];
+const SALON_CARTOUCHE: MotifLayer[] = [
+  { d: ACANTHUS, copies: ["translate(11.6 7) rotate(96) scale(.6)", "translate(6.4 7) rotate(-96) scale(.6)"], paint: SALON_GILT, lift: 0, depth: 0.35, finish: "metal" },
+  { d: ACANTHUS_VEINS, copies: ["translate(11.6 7) rotate(96) scale(.6)", "translate(6.4 7) rotate(-96) scale(.6)"], paint: "#5a3c10", line: 0.3, lift: 0.4, finish: "metal" },
+  { d: shell(9, 4.8, 2.7, -90, 7, 60).body, paint: SALON_GILT, lift: 0, depth: 0.4, finish: "metal" },
+  { d: shell(9, 4.8, 2.7, -90, 7, 60).ribs, paint: "#6a4a14", line: 0.15, lift: 0.45, finish: "metal" },
+  { d: ellipse(9, 6.6, 2.5, 1.9), paint: SALON_GILT, lift: 0.1, depth: 0.45, finish: "metal" },
+  { d: ellipse(9, 6.6, 1.7, 1.2), paint: BOLE, lift: 0.55, depth: 0.06, finish: "satin" },
+  { d: ring(9, 6.6, 2.15, 16, 0.2), paint: ["#fff6d6", "#a07c34"], lift: 0.55, depth: 0.12, finish: "metal" },
+];
+
 /** Rails and repeating trim, drawn under the motif pieces by both renderers. */
 export const FRAME_MOULDINGS: Partial<Record<FrameLookId, FrameMoulding>> = {
   "tsuba-guard": {
@@ -552,6 +646,127 @@ export const FRAME_MOULDINGS: Partial<Record<FrameLookId, FrameMoulding>> = {
         { d: "M1.6 2.5L2.1 1.3L2.6 2.5ZM4.4 2.5L4.9 3.7L5.4 2.5Z", paint: ["#4a6a3a", "#1a2a14"], lift: 0.05, depth: 0.15, finish: "satin" },
         { d: "M.6 2.5C.6 1.4 1.2.9 1.6.9C1.4 1.6 1.4 2 1.4 2.5Z", paint: ROSE_RED, lift: 0.1, depth: 0.25, finish: "satin" },
         { d: circle(0.9, 2.6, 0.55), paint: ROSE_RED, lift: 0.1, depth: 0.25, finish: "satin" },
+      ],
+    },
+  },
+  // Atelier Case
+  "walnut-bead": {
+    rails: [rail(0.45, 0.9, WALNUT_DARK, "satin"), rail(4.78, 0.4, OLD_BRASS, "metal")],
+    // Carved bead-and-reel along the sight edge.
+    trim: {
+      tile: 2.4,
+      skip: 6,
+      layers: [
+        { d: ellipse(0.9, 3.7, 0.72, 0.42), paint: WALNUT, lift: 0, depth: 0.25, finish: "satin" },
+        { d: `${ellipse(1.92, 3.7, 0.13, 0.36)}${ellipse(2.22, 3.7, 0.13, 0.36)}`, paint: WALNUT, lift: 0, depth: 0.2, finish: "satin" },
+      ],
+    },
+  },
+  "pewter-flute": {
+    rails: [rail(0.4, 0.8, PEWTER, "metal"), rail(1.3, 0.22, ["#5a616a", "#2a2e34"], "metal"), rail(4.75, 0.45, PEWTER, "metal")],
+    // Round-ended flutes across the frieze.
+    trim: {
+      tile: 1.5,
+      skip: 5.4,
+      layers: [{ d: "M.44 2.2A.31 .31 0 0 1 1.06 2.2V3.8A.31 .31 0 0 1 .44 3.8Z", paint: ["#ffffff", "#86909a"], lift: 0, depth: 0.18, finish: "metal" }],
+    },
+  },
+  "bronze-laurel": {
+    rails: [rail(0.45, 0.9, BRONZE, "metal"), rail(4.75, 0.45, BRONZE, "metal")],
+    // A laurel garland: paired leaves on a running stem with a berry between.
+    trim: {
+      tile: 4,
+      skip: 8.4,
+      layers: [
+        { d: "M0 2.6C1.3 2.35 2.7 2.85 4 2.6", paint: BRONZE, line: 0.22, lift: 0.05, finish: "metal" },
+        {
+          d: ALMOND,
+          copies: ["translate(1 2.5) rotate(60) scale(1.5)", "translate(1 2.6) rotate(120) scale(1.5)", "translate(3 2.7) rotate(60) scale(1.5)", "translate(3 2.8) rotate(120) scale(1.5)"],
+          paint: ["#f2ca96", "#6a4018"],
+          lift: 0.1,
+          depth: 0.22,
+          finish: "metal",
+        },
+        { d: circle(2.05, 2.62, 0.3), paint: ["#9cc8b4", "#3a6a5a"], lift: 0.1, depth: 0.2, finish: "satin" },
+      ],
+    },
+  },
+  "silver-guilloche": {
+    rails: [rail(0.4, 0.8, STERLING, "metal"), rail(4.78, 0.38, STERLING, "metal")],
+    // Two interlaced silver ribbons with a pearl in each eye.
+    trim: {
+      tile: 4,
+      skip: 6.6,
+      layers: [
+        { d: "M0 2.5C.67 1.3 1.33 1.3 2 2.5S3.33 3.7 4 2.5M0 2.5C.67 3.7 1.33 3.7 2 2.5S3.33 1.3 4 2.5", paint: STERLING, line: 0.2, lift: 0.05, finish: "metal" },
+        { d: `${circle(1, 2.5, 0.28)}${circle(3, 2.5, 0.28)}`, paint: PEARL, lift: 0.1, depth: 0.12, finish: "gloss" },
+      ],
+    },
+  },
+  "acanthus-gilt": {
+    rails: [rail(0.45, 0.9, WATER_GILT, "metal"), rail(4.78, 0.38, WATER_GILT, "metal")],
+    // Egg-and-dart: carved eggs in their shells with a dart between.
+    trim: {
+      tile: 2.6,
+      skip: 7.2,
+      layers: [
+        { d: ellipse(1, 2.75, 0.62, 0.95), paint: WATER_GILT, lift: 0, depth: 0.28, finish: "metal" },
+        { d: "M.24 1.75C.24 3.4.5 3.95 1 3.95C1.5 3.95 1.76 3.4 1.76 1.75", paint: "#9a7632", line: 0.16, lift: 0.05, finish: "metal" },
+        { d: "M2.1 1.7L2.3 2.9L2.1 3.9L1.9 2.9Z", paint: WATER_GILT, lift: 0, depth: 0.2, finish: "metal" },
+      ],
+    },
+  },
+  "ebony-inlay": {
+    rails: [rail(0.35, 0.7, EBONY, "gloss"), rail(1.05, 0.16, OLD_BRASS, "metal"), rail(4.0, 0.16, OLD_BRASS, "metal"), rail(4.78, 0.38, EBONY, "gloss")],
+    // Mother-of-pearl lozenges and brass pins inlaid flush in the ebony.
+    trim: {
+      tile: 3.2,
+      skip: 5.2,
+      layers: [
+        { d: "M1.1 1.65L1.95 2.5L1.1 3.35L.25 2.5Z", paint: NACRE, lift: 0, depth: 0.06, finish: "gem" },
+        { d: circle(2.65, 2.5, 0.2), paint: OLD_BRASS, lift: 0, depth: 0.06, finish: "metal" },
+      ],
+    },
+  },
+  "verdigris-ribbon": {
+    rails: [rail(0.4, 0.8, COPPER, "metal"), rail(4.78, 0.38, COPPER, "metal")],
+    // Ribbon-and-stick: a green ribbon wound round a copper rod.
+    trim: {
+      tile: 2.2,
+      skip: 5.4,
+      layers: [
+        { d: "M0 2.55H2.2", paint: COPPER, line: 0.6, lift: 0, finish: "metal" },
+        { d: "M.35 3.55L1.25 1.45H2.05L1.15 3.55Z", paint: VERDIGRIS, lift: 0.25, depth: 0.2, finish: "satin" },
+      ],
+    },
+  },
+  "ivory-rocaille": {
+    rails: [rail(0.35, 0.7, WHITE_GOLD, "metal"), rail(4.82, 0.3, WHITE_GOLD, "metal")],
+    // Fine white-gold beading along the sight edge.
+    trim: { tile: 1.1, skip: 8.4, layers: [{ d: circle(0.55, 4.15, 0.34), paint: WHITE_GOLD, lift: 0, depth: 0.2, finish: "metal" }] },
+  },
+  "damascene-steel": {
+    rails: [rail(0.4, 0.8, BLUED_STEEL, "metal"), rail(4.8, 0.34, DAMASCENE, "metal")],
+    // A gold arabesque vine hammered into the steel.
+    trim: {
+      tile: 6,
+      skip: 5.6,
+      layers: [
+        { d: "M0 2.5C1 1.3 2 1.3 3 2.5S5 3.7 6 2.5M1.5 1.62C1.9 1 2.6 1 2.7 1.5M4.5 3.38C4.1 4 3.4 4 3.3 3.5", paint: DAMASCENE, line: 0.16, lift: 0.02, finish: "metal" },
+        { d: `${circle(2.7, 1.5, 0.2)}${circle(3.3, 3.5, 0.2)}`, paint: DAMASCENE, lift: 0, depth: 0.06, finish: "metal" },
+      ],
+    },
+  },
+  "grand-salon": {
+    rails: [rail(0.45, 0.9, SALON_GILT, "metal"), rail(1.3, 0.22, SALON_DEEP, "metal"), rail(4.15, 0.22, SALON_DEEP, "metal")],
+    // Leaf-and-tongue in the cove over a beaded sight edge.
+    trim: {
+      tile: 2.6,
+      skip: 7.8,
+      layers: [
+        { d: "M1 1.75C1.75 2.2 1.85 3.1 1 3.75C.15 3.1.25 2.2 1 1.75Z", paint: SALON_GILT, lift: 0, depth: 0.3, finish: "metal" },
+        { d: "M2.1 1.95V3.4", paint: SALON_DEEP, line: 0.32, lift: 0.05, finish: "metal" },
+        { d: `${circle(0.65, 4.68, 0.3)}${circle(1.95, 4.68, 0.3)}`, paint: SALON_GILT, lift: 0, depth: 0.2, finish: "metal" },
       ],
     },
   },
@@ -2088,5 +2303,203 @@ export const FRAME_MOTIFS: Partial<Record<FrameLookId, readonly MotifPiece[]>> =
         },
       ],
     },
+  ],
+  // Atelier Case: every piece stays on the band or reaches outward, never over the art.
+  "walnut-bead": [
+    {
+      // Screwed brass campaign corners wrapping the walnut.
+      at: ALL,
+      box: [6, 6],
+      origin: [0.3, 0.3],
+      scale: AT,
+      rise: 0.6,
+      layers: [
+        { d: "M1 0H5.4V1.9H1.9V5.4H0V1A1 1 0 0 1 1 0Z", paint: OLD_BRASS, lift: 0, depth: 0.22, finish: "metal" },
+        { d: `${circle(0.95, 0.95, 0.42)}${circle(4.25, 0.95, 0.36)}${circle(0.95, 4.25, 0.36)}`, paint: ["#fff4cc", "#7a5a1c"], lift: 0.22, depth: 0.12, finish: "metal" },
+        { d: "M.68 .68L1.22 1.22M4 .95H4.5M.95 4V4.5", paint: "#4a340e", line: 0.13, lift: 0.36, finish: "metal" },
+      ],
+    },
+  ],
+  "pewter-flute": [
+    {
+      // Square corner blocks with an engraved border and a turned four-leaf rosette.
+      at: ALL,
+      box: [5.4, 5.4],
+      origin: [0.4, 0.4],
+      scale: AT,
+      rise: 0.7,
+      layers: [
+        { d: "M.4 0H5A.4 .4 0 0 1 5.4 .4V5A.4 .4 0 0 1 5 5.4H.4A.4 .4 0 0 1 0 5V.4A.4 .4 0 0 1 .4 0Z", paint: PEWTER, lift: 0, depth: 0.35, finish: "metal" },
+        { d: "M.75 .75H4.65V4.65H.75Z", paint: ["#59606a", "#2a2e34"], line: 0.16, lift: 0.35, finish: "metal" },
+        { d: ALMOND, copies: [45, 135, 225, 315].map((a) => `translate(2.7 2.7) rotate(${a}) scale(1.75)`), paint: PEWTER, lift: 0.35, depth: 0.2, finish: "metal" },
+        { d: circle(2.7, 2.7, 0.5), paint: ["#ffffff", "#7a828c"], lift: 0.55, depth: 0.2, finish: "metal" },
+      ],
+    },
+  ],
+  "bronze-laurel": [
+    {
+      // Two laurel sprigs crossing at the corner over a cluster of patinated berries.
+      at: ALL,
+      box: [9, 9],
+      origin: [1, 1],
+      scale: AT,
+      rise: 1,
+      layers: [
+        ...bothRails([
+          { d: "M3.2 3.5C4.6 3.3 6 3.65 7.6 3.45", paint: BRONZE, line: 0.26, lift: 0.1, finish: "metal" },
+          {
+            d: ALMOND,
+            copies: ["translate(4.6 3.4) rotate(55) scale(1.6)", "translate(4.6 3.5) rotate(125) scale(1.6)", "translate(6.2 3.5) rotate(55) scale(1.4)", "translate(6.2 3.6) rotate(125) scale(1.4)", "translate(7.5 3.45) rotate(90) scale(1.2)"],
+            paint: ["#f2ca96", "#6a4018"],
+            lift: 0.05,
+            depth: 0.25,
+            finish: "metal",
+          },
+        ]),
+        { d: `${circle(3.45, 3.45, 0.6)}${circle(2.55, 3.05, 0.38)}${circle(3.05, 2.55, 0.38)}`, paint: ["#a8d4c0", "#2f6050"], lift: 0.3, depth: 0.3, finish: "satin" },
+      ],
+    },
+  ],
+  "silver-guilloche": [
+    {
+      // An oval silver cartouche on the diagonal with an enamel field and a pearl.
+      at: ALL,
+      box: [7, 7],
+      origin: [0.8, 0.8],
+      scale: AT,
+      rise: 0.8,
+      layers: [
+        { d: ellipse(3.3, 3.3, 2.3, 1.55, 45), paint: STERLING, lift: 0, depth: 0.3, finish: "metal" },
+        { d: ellipse(3.3, 3.3, 1.65, 1, 45), paint: ENAMEL, lift: 0.3, depth: 0.08, finish: "gloss" },
+        { d: circle(3.3, 3.3, 0.55), paint: PEARL, lift: 0.38, depth: 0.3, finish: "gloss" },
+        { d: `${circle(6.3, 3.3, 0.34)}${circle(3.3, 6.3, 0.34)}`, paint: STERLING, lift: 0.05, depth: 0.2, finish: "metal" },
+      ],
+    },
+  ],
+  "acanthus-gilt": [
+    {
+      // Acanthus leaves curling out of a gilt boss: one to the corner, one along each rail.
+      at: ALL,
+      box: [10, 10],
+      origin: [1.2, 1.2],
+      scale: AT,
+      rise: 1.2,
+      layers: [
+        { d: ACANTHUS, copies: ["translate(3.7 3.7) rotate(-45) scale(.72)", "translate(4.5 3.7) rotate(90) scale(.6)", "translate(3.7 4.5) rotate(180) scale(.6)"], paint: WATER_GILT, lift: 0, depth: 0.35, finish: "metal" },
+        { d: ACANTHUS_VEINS, copies: ["translate(3.7 3.7) rotate(-45) scale(.72)", "translate(4.5 3.7) rotate(90) scale(.6)", "translate(3.7 4.5) rotate(180) scale(.6)"], paint: "#6a4c18", line: 0.3, lift: 0.4, finish: "metal" },
+        { d: circle(3.7, 3.7, 1.05), paint: WATER_GILT, lift: 0.35, depth: 0.35, finish: "metal" },
+        { d: circle(3.7, 3.7, 0.45), paint: ["#fff6d6", "#b08a3c"], lift: 0.7, depth: 0.12, finish: "metal" },
+      ],
+    },
+    // A smaller leaf pair at the centre of the top and bottom rails.
+    { at: ["top"], box: [12, 7], origin: [6, 1], scale: AT, rise: 0.8, layers: ACANTHUS_GILT_CENTRE },
+    { at: ["bottom"], box: [12, 7], origin: [6, 6], scale: AT, rise: 0.8, layers: ACANTHUS_GILT_CENTRE },
+  ],
+  "ebony-inlay": [
+    {
+      // A compass star of mother-of-pearl and brass inlaid in a strung square.
+      at: ALL,
+      box: [6, 6],
+      origin: [0.5, 0.5],
+      scale: AT,
+      rise: 0.4,
+      layers: [
+        { d: "M1 1H5V5H1Z", paint: OLD_BRASS, line: 0.16, lift: 0.04, finish: "metal" },
+        { d: star(3, 3, 1.75, 0.42, 4), paint: NACRE, lift: 0, depth: 0.08, finish: "gem" },
+        { d: star(3, 3, 1.15, 0.36, 4), copies: ["rotate(45 3 3)"], paint: OLD_BRASS, lift: 0.06, depth: 0.06, finish: "metal" },
+        { d: circle(3, 3, 0.32), paint: EBONY, lift: 0.1, depth: 0.05, finish: "gloss" },
+      ],
+    },
+    // A pearl oval in a brass lozenge at the centre of the top and bottom rails.
+    { at: ["top"], box: [8, 7], origin: [4, 1], scale: AT, rise: 0.4, layers: EBONY_CENTRE },
+    { at: ["bottom"], box: [8, 7], origin: [4, 6], scale: AT, rise: 0.4, layers: EBONY_CENTRE },
+  ],
+  "verdigris-ribbon": [
+    {
+      // Copper rosette paterae with green petals.
+      at: ALL,
+      box: [7, 7],
+      origin: [1, 1],
+      scale: AT,
+      rise: 0.8,
+      layers: [
+        { d: circle(3.5, 3.5, 2.1), paint: COPPER, lift: 0, depth: 0.25, finish: "metal" },
+        { d: patera(3.5, 3.5, 1.9, 8), paint: VERDIGRIS, lift: 0.25, depth: 0.16, finish: "satin" },
+        { d: circle(3.5, 3.5, 0.55), paint: COPPER, lift: 0.4, depth: 0.2, finish: "metal" },
+      ],
+    },
+    {
+      // A tied ribbon bow resting on the top edge, its tails lying on the band.
+      at: ["top"],
+      box: [14, 10],
+      origin: [7, 4.6],
+      scale: AT,
+      rise: 1.6,
+      layers: [
+        { d: "M6.6 5L4.6 8.6L5.5 8.3L6 9.1L7.3 5.2ZM7.4 5L9.4 8.6L8.5 8.3L8 9.1L6.7 5.2Z", paint: VERDIGRIS, lift: 0, depth: 0.18, finish: "satin" },
+        { d: "M7 4.6C5.6 2.2 2.6 1.4 1.9 3C1.3 4.4 3 5.8 7 4.6ZM7 4.6C8.4 2.2 11.4 1.4 12.1 3C12.7 4.4 11 5.8 7 4.6Z", paint: VERDIGRIS, lift: 0.1, depth: 0.3, finish: "satin" },
+        { d: "M6.2 4.2C5 3.1 3.7 2.8 3.1 3.4M7.8 4.2C9 3.1 10.3 2.8 10.9 3.4", paint: "#2a5a48", line: 0.18, lift: 0.42, finish: "satin" },
+        { d: ellipse(7, 4.75, 1.05, 0.9), paint: COPPER, lift: 0.3, depth: 0.3, finish: "metal" },
+      ],
+    },
+  ],
+  "ivory-rocaille": [
+    {
+      // A white-gold scallop shell opening to the corner between two C-scrolls.
+      at: ALL,
+      box: [11, 11],
+      origin: [1.6, 1.6],
+      scale: AT,
+      rise: 1.2,
+      layers: [
+        ...bothRails([{ d: "M5.6 2.7C7 1.7 9 1.9 9.4 3.3C9.7 4.5 8.4 5 7.8 4.2C7.4 3.6 8 3.1 8.4 3.5", paint: WHITE_GOLD, line: 0.4, lift: 0.1, finish: "metal" }]),
+        { d: shell(4.7, 4.7, 3.3, -135, 7, 62).body, paint: WHITE_GOLD, lift: 0, depth: 0.45, finish: "metal" },
+        { d: shell(4.7, 4.7, 3.3, -135, 7, 62).ribs, paint: "#8a7444", line: 0.16, lift: 0.5, finish: "metal" },
+        { d: circle(4.7, 4.7, 0.65), paint: ["#ffffff", "#c8b88a"], lift: 0.45, depth: 0.25, finish: "gloss" },
+      ],
+    },
+    // A shell cartouche rising from the top edge and hanging from the bottom one.
+    { at: ["top"], box: [14, 11], origin: [7, 5], scale: AT, rise: 1.4, layers: IVORY_CARTOUCHE },
+    { at: ["bottom"], box: [14, 13], origin: [7, 10], scale: AT, rise: 1.4, layers: upsideDown(IVORY_CARTOUCHE, 15) },
+  ],
+  "damascene-steel": [
+    {
+      // Bright steel eight-point stars outlined in gold.
+      at: ALL,
+      box: [7, 7],
+      origin: [1, 1],
+      scale: AT,
+      rise: 0.8,
+      layers: [
+        { d: star(3.5, 3.5, 2.3, 1.75, 8), paint: BLUED_STEEL, lift: 0, depth: 0.3, finish: "metal" },
+        { d: star(3.5, 3.5, 2.3, 1.75, 8), paint: DAMASCENE, line: 0.14, lift: 0.32, finish: "metal" },
+        { d: star(3.5, 3.5, 1.1, 0.55, 8), paint: DAMASCENE, lift: 0.3, depth: 0.1, finish: "metal" },
+      ],
+    },
+    // A smaller star medallion with gold tendrils at the centre of the top and bottom rails.
+    { at: ["top"], box: [9, 7], origin: [4.5, 1], scale: AT, rise: 0.6, layers: DAMASCENE_CENTRE },
+    { at: ["bottom"], box: [9, 7], origin: [4.5, 6], scale: AT, rise: 0.6, layers: upsideDown(DAMASCENE_CENTRE, 7) },
+  ],
+  "grand-salon": [
+    {
+      // A shell opening to the corner from a gilt boss, with acanthus running along both rails.
+      at: ALL,
+      box: [12, 12],
+      origin: [2, 2],
+      scale: AT,
+      rise: 1.6,
+      layers: [
+        ...bothRails([
+          { d: ACANTHUS, copies: ["translate(5.6 4.5) rotate(90) scale(.56)"], paint: SALON_GILT, lift: 0, depth: 0.35, finish: "metal" },
+          { d: ACANTHUS_VEINS, copies: ["translate(5.6 4.5) rotate(90) scale(.56)"], paint: "#5a3c10", line: 0.3, lift: 0.4, finish: "metal" },
+        ]),
+        { d: shell(4.5, 4.5, 3.1, -135, 7, 60).body, paint: SALON_GILT, lift: 0, depth: 0.45, finish: "metal" },
+        { d: shell(4.5, 4.5, 3.1, -135, 7, 60).ribs, paint: "#6a4a14", line: 0.15, lift: 0.5, finish: "metal" },
+        { d: circle(4.5, 4.5, 0.7), paint: ["#fff6d6", "#a07c34"], lift: 0.45, depth: 0.25, finish: "metal" },
+      ],
+    },
+    // A shell-crested oval cartouche with a bole-red field, flanked by acanthus, top and bottom.
+    { at: ["top"], box: [18, 11], origin: [9, 5], scale: AT, rise: 1.8, layers: SALON_CARTOUCHE },
+    { at: ["bottom"], box: [18, 13], origin: [9, 10], scale: AT, rise: 1.8, layers: upsideDown(SALON_CARTOUCHE, 15) },
   ],
 };

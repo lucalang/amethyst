@@ -485,6 +485,97 @@ const SPECS: Record<FrameLookId, FrameSpec> = {
     fx: { kind: FX.aurora, a: 0xffb3c4, b: 0xfff0b8 },
     glints: (band) => cornerGlints(band, [0.5, 1.7, 2.9, 4.1, 5.3]),
   },
+  // Atelier Case: real frame materials, kept satin rather than mirror-bright.
+  "walnut-bead": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.35 },
+    edge: { color: 0x3e2416, metalness: 0.1, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 },
+    light: { a: 0xe9d3a4, b: 0xa06c44, mix: 0.4 },
+    fx: { kind: FX.gilt, a: 0xffe6c4, b: 0xf3dca0 },
+    glints: (band) => cornerGlints(band, [1.0, 3.0]),
+  },
+  "pewter-flute": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.85, roughness: 0.42, clearcoat: 0.1, clearcoatRoughness: 0.4 },
+    edge: { color: 0x5a616a, metalness: 0.8, roughness: 0.4 },
+    light: { a: 0xdfe6ee, b: 0x9aa6b8, mix: 0.4 },
+    fx: { kind: FX.gilt, a: 0xffffff, b: 0xdfe6ee },
+    glints: () => [],
+  },
+  "bronze-laurel": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.75, roughness: 0.45, clearcoat: 0.15, clearcoatRoughness: 0.4 },
+    edge: { color: 0x4a2c14, metalness: 0.8, roughness: 0.4 },
+    light: { a: 0xe8b886, b: 0x7ab8a0, mix: 0.45 },
+    fx: { kind: FX.gilt, a: 0xffe0b8, b: 0xb4e2cc },
+    glints: () => [],
+  },
+  "silver-guilloche": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.3, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 },
+    edge: { color: 0xc8d0da, metalness: 0.95, roughness: 0.22 },
+    light: { a: 0xdfe8f5, b: 0x5a84c4, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xffffff, b: 0xbfd4f5 },
+    glints: (band) => cornerGlints(band, [0.8, 2.4, 4.0, 5.6]),
+  },
+  "acanthus-gilt": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.85, roughness: 0.38, clearcoat: 0.2, clearcoatRoughness: 0.35 },
+    edge: { color: 0x8e6c2c, metalness: 0.9, roughness: 0.35 },
+    light: { a: 0xf6e4ae, b: 0xc89c50, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xfff3d0, b: 0xf6e4ae },
+    glints: () => [],
+  },
+  "ebony-inlay": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 },
+    edge: { color: 0x0a0807, metalness: 0.2, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.12 },
+    light: { a: 0xe9d3a4, b: 0xbfd0e0, mix: 0.4 },
+    fx: { kind: FX.gilt, a: 0xffffff, b: 0xe9d3a4 },
+    glints: (band) => cornerGlints(band, [1.2, 3.0]),
+  },
+  "verdigris-ribbon": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.2, roughness: 0.65, sheen: 0.4, sheenColor: 0xb4e2cc, sheenRoughness: 0.6 },
+    edge: { color: 0x8a4420, metalness: 0.9, roughness: 0.3 },
+    light: { a: 0xf6c29a, b: 0x7ab8a0, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xffd8b8, b: 0xb4e2cc },
+    glints: () => [],
+  },
+  "ivory-rocaille": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 },
+    edge: { color: 0xa08c5a, metalness: 0.9, roughness: 0.3 },
+    light: { a: 0xfbf2d6, b: 0xe8dcc4, mix: 0.45 },
+    fx: { kind: FX.gilt, a: 0xffffff, b: 0xfbf2d6 },
+    glints: (band) => cornerGlints(band, [1.0, 3.4]),
+  },
+  "damascene-steel": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.9, roughness: 0.28, clearcoat: 0.4, clearcoatRoughness: 0.2 },
+    edge: { color: 0x1a2030, metalness: 0.9, roughness: 0.3 },
+    light: { a: 0x7a9ae0, b: 0xe8c46a, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xc8d8ff, b: 0xffeab0 },
+    glints: (band) => cornerGlints(band, [0.6, 2.2, 3.8, 5.4]),
+  },
+  "grand-salon": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.9, roughness: 0.3, clearcoat: 0.3, clearcoatRoughness: 0.25 },
+    edge: { color: 0x6a4416, metalness: 0.95, roughness: 0.25 },
+    light: { a: 0xfbebbb, b: 0x9a4430, mix: 0.55 },
+    fx: { kind: FX.gilt, a: 0xfff3d0, b: 0xfbebbb },
+    glints: (band) => cornerGlints(band, [0.5, 1.9, 3.3, 4.7]),
+  },
 };
 
 const PLANE_VERTEX = /* glsl */ `
@@ -887,6 +978,65 @@ const BANDS: Partial<Record<FrameLookId, { base: readonly string[]; outer: strin
       dots(ctx, W, H, M * 0.36, Math.max(0.6, M * 0.035), "rgba(255, 179, 196, 0.55)");
       pool(ctx, W, H, W / 2, 0, "rgba(232, 184, 74, 0.3)");
     },
+  },
+  "walnut-bead": {
+    base: ["#8a5634", "#4a2a18", "#74462a"],
+    outer: "#1e0f08",
+    inner: "#8a6626",
+    pattern: (ctx, W, H, M) => stripes(ctx, W, H, M * 0.09, Math.max(0.5, M * 0.02), "rgba(30, 14, 6, 0.2)", 0.15),
+  },
+  "pewter-flute": {
+    base: ["#d4d8dd", "#858d97", "#c2c7ce", "#6c747e"],
+    outer: "#3a3f46",
+    inner: "#3a3f46",
+    pattern: (ctx, W, H, M) => stripes(ctx, W, H, M * 0.06, Math.max(0.5, M * 0.015), "rgba(255, 255, 255, 0.08)", 0),
+  },
+  "bronze-laurel": {
+    base: ["#94623a", "#4a2c14", "#82542e"],
+    outer: "#2e1a08",
+    inner: "#5e3816",
+    pattern: (ctx, W, H) => {
+      pool(ctx, W, H, 0, 0, "rgba(120, 170, 150, 0.2)");
+      pool(ctx, W, H, W, H, "rgba(120, 170, 150, 0.25)");
+    },
+  },
+  "silver-guilloche": {
+    base: ["#3e66a8", "#142650", "#33589a"],
+    outer: "#5a6472",
+    inner: "#e8ecf2",
+    pattern: (ctx, W, H, M) => {
+      stripes(ctx, W, H, M * 0.08, Math.max(0.5, M * 0.012), "rgba(255, 255, 255, 0.08)", 1);
+      stripes(ctx, W, H, M * 0.08, Math.max(0.5, M * 0.012), "rgba(255, 255, 255, 0.08)", -1);
+    },
+  },
+  "acanthus-gilt": {
+    base: ["#ecd394", "#a8823a", "#dcc07a", "#8e6c2c"],
+    outer: "#6a4c18",
+    inner: "#6a4c18",
+    pattern: (ctx, W, H, M) => dots(ctx, W, H, M * 0.13, Math.max(0.5, M * 0.018), "rgba(110, 70, 20, 0.18)"),
+  },
+  "ebony-inlay": { base: ["#2c2520", "#0b0908", "#241e1a"], outer: "#0a0807", inner: "#8a6626" },
+  "verdigris-ribbon": {
+    base: ["#5c9c88", "#2a5e50", "#4c8a76"],
+    outer: "#5a2c12",
+    inner: "#8a4420",
+    pattern: (ctx, W, H) => {
+      pool(ctx, W, H, W * 0.3, H * 0.2, "rgba(214, 140, 90, 0.35)");
+      pool(ctx, W, H, W * 0.75, H * 0.85, "rgba(214, 140, 90, 0.25)");
+    },
+  },
+  "ivory-rocaille": { base: ["#fffaf0", "#e8dcc4", "#f7efdf"], outer: "#a08c5a", inner: "#a08c5a" },
+  "damascene-steel": {
+    base: ["#36508e", "#121a38", "#2c4378"],
+    outer: "#1a2030",
+    inner: "#a8822a",
+    pattern: (ctx, W, H) => pool(ctx, W, H, W * 0.3, 0, "rgba(170, 190, 255, 0.25)"),
+  },
+  "grand-salon": {
+    base: ["#e4c47c", "#7a5420", "#c89c50", "#6a4416"],
+    outer: "#4a3010",
+    inner: "#4a3010",
+    pattern: (ctx, W, H, M) => dots(ctx, W, H, M * 0.13, Math.max(0.5, M * 0.018), "rgba(90, 50, 10, 0.16)"),
   },
 };
 

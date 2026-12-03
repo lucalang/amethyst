@@ -51,6 +51,38 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-03-atelier-case",
+    date: "2026-12-03",
+    title: "The Atelier Case",
+    intro: "A new case that holds nothing but artwork frames: ten sculpted gallery frames in walnut, pewter, bronze, silver, giltwood, ebony, copper, ivory and blued steel.",
+    icon: "box",
+    highlights: [
+      { kind: "new", feature: "Atelier Case", text: "Every pull is an artwork frame. It costs the same as the other cases and uses the Release Case odds." },
+      { kind: "new", feature: "Ten gallery frames", text: "From a walnut frame with brass campaign corners to the Grand salon, a deep two-tone gilt frame with shell cartouches." },
+      { kind: "improved", feature: "Ornaments around, never over, the art", text: "Corners and crests sit on the frame or reach outward, so the whole artwork stays visible at every size." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Atelier Case",
+          body: "A frames-only case. Its ten frames can only be won here, each in one rarity from Common to Prismatic. Buying, opening, odds, Luck Boosters and duplicate refunds work exactly like the other cases, and every frame you win appears in Settings → Artwork frames and in each entry's frame picker.",
+          points: [
+            "Common: Walnut bead (oiled walnut, a bead-and-reel edge and screwed brass corners) and Pewter flute (brushed pewter, a fluted frieze and rosette corner blocks).",
+            "Uncommon: Bronze laurel (a laurel garland and crossed sprigs at the corners) and Silver guilloché (midnight enamel, an interlaced silver ribbon and pearl cartouches).",
+            "Epic: Acanthus giltwood (egg-and-dart and carved acanthus leaves) and Ebony inlay (brass stringing, mother-of-pearl lozenges and compass-star corners).",
+            "Legendary: Verdigris ribbon (aged green copper, ribbon-and-stick, rosettes and a tied bow on top).",
+            "Mythic: Ivory rocaille (ivory lacquer, white-gold beading and scallop-shell corners and cartouches).",
+            "Secret: Damascened steel (heat-blued steel inlaid with a gold arabesque and eight-point stars).",
+            "Prismatic: Grand salon (a two-tone gilt salon frame with a leaf-and-tongue cove, shell-and-acanthus corners and oval cartouches).",
+            "Every frame is sculpted in the 3D showcase from the same drawing as its flat version.",
+          ],
+          where: "Shop → Cases → Atelier Case",
+          link: { href: "/shop/cases?case=atelier", label: "Open the Atelier Case" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-11-27-guess-the-shop",
     date: "2026-11-27",
     title: "The Guess The ... shop",

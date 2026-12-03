@@ -27,6 +27,12 @@ export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: st
     hue: "#9f1239",
     glow: "#fda4af",
   },
+  atelier: {
+    name: "Atelier Case",
+    tagline: "Artwork frames only: ten sculpted gallery frames in walnut, pewter, bronze, silver, giltwood, ebony, copper, ivory and blued steel.",
+    hue: "#7a5a32",
+    glow: "#e9d3a4",
+  },
 };
 export const lootCaseInfo = (id: string) => LOOT_CASES[id] ?? { name: "Case", tagline: "", hue: "#8b5cf6", glow: "#f0abfc" };
 

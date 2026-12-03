@@ -33,7 +33,7 @@ export const SHOP_FRAME_IDS = [
 ] as const;
 /** Frames unlocked exclusively by earning milestone achievements. */
 export const ACHIEVEMENT_FRAME_IDS = ["obsidian-relic", "celestial-prism"] as const;
-/** Ornamented frames won only from the Star and Rose cases. */
+/** Ornamented frames won only from cases: the Star and Rose cases, then the frames-only Atelier Case. */
 export const CASE_FRAME_IDS = [
   "comet-filigree",
   "sextant-voyage",
@@ -47,6 +47,16 @@ export const CASE_FRAME_IDS = [
   "reliquary-gold",
   "cathedral-arch",
   "thornrose-crown",
+  "walnut-bead",
+  "pewter-flute",
+  "bronze-laurel",
+  "silver-guilloche",
+  "acanthus-gilt",
+  "ebony-inlay",
+  "verdigris-ribbon",
+  "ivory-rocaille",
+  "damascene-steel",
+  "grand-salon",
 ] as const;
 export const UNLOCKABLE_FRAME_IDS = [...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
 export const ARTWORK_FRAME_IDS = [...FREE_FRAME_IDS, ...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
@@ -126,4 +136,14 @@ export const ARTWORK_FRAMES: Record<ArtworkFrameId, ArtworkFrameInfo> = {
   "reliquary-gold": { name: "Reliquary", description: "Gold-leaf reliquary corners set with ruby cabochons, pearl strands along the rails and a jewelled cross-quatrefoil on top." },
   "cathedral-arch": { name: "Cathedral arch", description: "Pale stone with a pointed gothic arch and tracery rising from the top, pinnacles at the corners and a rose-glass band." },
   "thornrose-crown": { name: "Thornrose crown", description: "The case's crown: a gold crown wound with thorns and roses on top, rose-window corners, falling petals and a velvet band." },
+  "walnut-bead": { name: "Walnut bead", description: "Oiled walnut with a carved bead-and-reel sight edge and screwed brass campaign corners." },
+  "pewter-flute": { name: "Pewter flute", description: "Brushed pewter with a fluted frieze, square corner blocks and a turned four-leaf rosette in each." },
+  "bronze-laurel": { name: "Bronze laurel", description: "Patinated bronze with a laurel garland round the band and crossed laurel sprigs tied with a berry at the corners." },
+  "silver-guilloche": { name: "Silver guilloché", description: "Translucent midnight enamel over engine-turned silver, an interlaced silver ribbon and small oval cartouches set with a pearl." },
+  "acanthus-gilt": { name: "Acanthus giltwood", description: "Water-gilt wood with an egg-and-dart moulding and carved acanthus leaves curling from a boss at each corner and the centre of each rail." },
+  "ebony-inlay": { name: "Ebony inlay", description: "Black ebony strung with brass, mother-of-pearl lozenges along the rails and an inlaid compass star in each corner." },
+  "verdigris-ribbon": { name: "Verdigris ribbon", description: "Aged copper gone green, a ribbon-and-stick moulding, rosette paterae at the corners and a tied ribbon bow on top." },
+  "ivory-rocaille": { name: "Ivory rocaille", description: "Ivory lacquer with a pale white-gold beaded edge, scallop shells and C-scrolls at the corners and a shell cartouche top and bottom." },
+  "damascene-steel": { name: "Damascened steel", description: "Heat-blued steel inlaid with a gold arabesque vine, eight-point star medallions at the corners and on each rail." },
+  "grand-salon": { name: "Grand salon", description: "The case's crown: a deep two-tone gilt salon frame with a leaf-and-tongue cove, beaded sight edge, shell-and-acanthus corners and a cartouche top and bottom." },
 };

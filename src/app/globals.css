@@ -3746,7 +3746,17 @@
     [data-frame="iron-gate"],
     [data-frame="reliquary-gold"],
     [data-frame="cathedral-arch"],
-    [data-frame="thornrose-crown"]
+    [data-frame="thornrose-crown"],
+    [data-frame="walnut-bead"],
+    [data-frame="pewter-flute"],
+    [data-frame="bronze-laurel"],
+    [data-frame="silver-guilloche"],
+    [data-frame="acanthus-gilt"],
+    [data-frame="ebony-inlay"],
+    [data-frame="verdigris-ribbon"],
+    [data-frame="ivory-rocaille"],
+    [data-frame="damascene-steel"],
+    [data-frame="grand-salon"]
   ) {
   --fw: clamp(5px, 3.8cqi, 13px);
   --line: max(1px, calc(var(--fw) * 0.16));
@@ -3782,7 +3792,17 @@
     [data-frame="iron-gate"],
     [data-frame="reliquary-gold"],
     [data-frame="cathedral-arch"],
-    [data-frame="thornrose-crown"]
+    [data-frame="thornrose-crown"],
+    [data-frame="walnut-bead"],
+    [data-frame="pewter-flute"],
+    [data-frame="bronze-laurel"],
+    [data-frame="silver-guilloche"],
+    [data-frame="acanthus-gilt"],
+    [data-frame="ebony-inlay"],
+    [data-frame="verdigris-ribbon"],
+    [data-frame="ivory-rocaille"],
+    [data-frame="damascene-steel"],
+    [data-frame="grand-salon"]
   )
   .art-frame-deco {
   filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.4));
@@ -4113,6 +4133,97 @@
     radial-gradient(70% 45% at 50% 0%, rgb(232 184 74 / 0.3), transparent 70%),
     linear-gradient(160deg, #6a0a24, #1e0208 55%, #5a0820);
 }
+/* Atelier Case frames: gallery mouldings in real materials, matte where the real thing is matte. */
+.art-frame[data-frame="walnut-bead"] {
+  --frame-outer: #1e0f08;
+  --frame-inner: #8a6626;
+}
+.art-frame[data-frame="walnut-bead"] .art-frame-ring {
+  background:
+    repeating-linear-gradient(100deg, rgb(30 14 6 / 0.18) 0 1px, transparent 1px 4px, rgb(255 220 180 / 0.05) 4px 5px, transparent 5px 9px),
+    linear-gradient(160deg, #8a5634, #4a2a18 50%, #74462a);
+}
+.art-frame[data-frame="pewter-flute"] {
+  --frame-outer: #3a3f46;
+  --frame-inner: #3a3f46;
+}
+.art-frame[data-frame="pewter-flute"] .art-frame-ring {
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #d4d8dd, #858d97 45%, #c2c7ce 70%, #6c747e);
+}
+.art-frame[data-frame="bronze-laurel"] {
+  --frame-outer: #2e1a08;
+  --frame-inner: #5e3816;
+}
+.art-frame[data-frame="bronze-laurel"] .art-frame-ring {
+  background:
+    radial-gradient(60% 40% at 100% 100%, rgb(120 170 150 / 0.25), transparent 70%),
+    radial-gradient(60% 40% at 0% 0%, rgb(120 170 150 / 0.18), transparent 70%),
+    linear-gradient(160deg, #94623a, #4a2c14 55%, #82542e);
+}
+.art-frame[data-frame="silver-guilloche"] {
+  --frame-outer: #5a6472;
+  --frame-inner: #e8ecf2;
+}
+.art-frame[data-frame="silver-guilloche"] .art-frame-ring {
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #3e66a8, #142650 55%, #33589a);
+}
+.art-frame[data-frame="acanthus-gilt"] {
+  --frame-outer: #6a4c18;
+  --frame-inner: #6a4c18;
+}
+.art-frame[data-frame="acanthus-gilt"] .art-frame-ring {
+  background:
+    radial-gradient(circle, rgb(110 70 20 / 0.18) 0 0.5px, transparent 1px) 0 0 / 3px 3px,
+    linear-gradient(160deg, #ecd394, #a8823a 45%, #dcc07a 70%, #8e6c2c);
+}
+.art-frame[data-frame="ebony-inlay"] {
+  --frame-outer: #0a0807;
+  --frame-inner: #8a6626;
+}
+.art-frame[data-frame="ebony-inlay"] .art-frame-ring {
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 5px),
+    linear-gradient(160deg, #2c2520, #0b0908 55%, #241e1a);
+}
+.art-frame[data-frame="verdigris-ribbon"] {
+  --frame-outer: #5a2c12;
+  --frame-inner: #8a4420;
+}
+.art-frame[data-frame="verdigris-ribbon"] .art-frame-ring {
+  background:
+    radial-gradient(50% 35% at 30% 20%, rgb(214 140 90 / 0.35), transparent 70%),
+    radial-gradient(50% 35% at 75% 85%, rgb(214 140 90 / 0.25), transparent 70%),
+    linear-gradient(160deg, #5c9c88, #2a5e50 55%, #4c8a76);
+}
+.art-frame[data-frame="ivory-rocaille"] {
+  --frame-outer: #a08c5a;
+  --frame-inner: #a08c5a;
+}
+.art-frame[data-frame="ivory-rocaille"] .art-frame-ring {
+  background: linear-gradient(160deg, #fffaf0, #e8dcc4 55%, #f7efdf);
+}
+.art-frame[data-frame="damascene-steel"] {
+  --frame-outer: #1a2030;
+  --frame-inner: #a8822a;
+}
+.art-frame[data-frame="damascene-steel"] .art-frame-ring {
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(170 190 255 / 0.18) 45%, transparent 60%),
+    linear-gradient(160deg, #36508e, #121a38 55%, #2c4378);
+}
+.art-frame[data-frame="grand-salon"] {
+  --frame-outer: #4a3010;
+  --frame-inner: #4a3010;
+}
+.art-frame[data-frame="grand-salon"] .art-frame-ring {
+  background:
+    radial-gradient(circle, rgb(90 50 10 / 0.16) 0 0.5px, transparent 1px) 0 0 / 3px 3px,
+    linear-gradient(160deg, #e4c47c, #7a5420 40%, #c89c50 62%, #6a4416);
+}
 /* Five ribbons: blush satin with lace dots and a rose-gold line. */
 .art-frame[data-frame="five-ribbons"] {
   --frame-outer: #e8638f;
@@ -4347,6 +4458,22 @@
 .artwork-viewer:is([data-frame="candle-vigil"], [data-frame="cathedral-arch"]) {
   --viewer-glow-rgb: 255 154 32;
   --viewer-floor-rgb: 255 179 196;
+}
+.artwork-viewer:is([data-frame="walnut-bead"], [data-frame="ebony-inlay"]) {
+  --viewer-glow-rgb: 233 211 164;
+  --viewer-floor-rgb: 122 90 50;
+}
+.artwork-viewer:is([data-frame="pewter-flute"], [data-frame="silver-guilloche"], [data-frame="damascene-steel"]) {
+  --viewer-glow-rgb: 200 214 240;
+  --viewer-floor-rgb: 90 110 150;
+}
+.artwork-viewer:is([data-frame="bronze-laurel"], [data-frame="verdigris-ribbon"]) {
+  --viewer-glow-rgb: 214 160 110;
+  --viewer-floor-rgb: 90 160 140;
+}
+.artwork-viewer:is([data-frame="acanthus-gilt"], [data-frame="ivory-rocaille"], [data-frame="grand-salon"]) {
+  --viewer-glow-rgb: 240 220 160;
+  --viewer-floor-rgb: 160 120 60;
 }
 .artwork-viewer[data-frame="lavender-north"] {
   --viewer-glow-rgb: 165 139 240;
