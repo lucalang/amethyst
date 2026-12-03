@@ -51,6 +51,67 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-03-fifty-achievements",
+    date: "2026-12-03",
+    title: "50 new achievements and 50× coin rewards",
+    intro: "The Trophy Room gains 50 new medals for the things you already do: growing your archive, finishing checklists and to-dos, playing the Arcade day after day, and collecting coins, cases and cosmetics. Every achievement now also pays 50 times as many coins.",
+    icon: "medal",
+    highlights: [
+      { kind: "new", feature: "Archive milestones", text: "21 medals for entries, collections, categories, pins, notes, completed entries, checklist ticks, quick notes and to-dos." },
+      { kind: "new", feature: "Arcade milestones", text: "21 medals for runs, records, daily Sudokus, play days, streaks, long Flutter, Snake and Tower Stacker runs, Front Wars, Tournaments, Wagers and quests." },
+      { kind: "new", feature: "Collector milestones", text: "8 medals for coins earned, cases opened, cosmetics owned, secret codes and the medals themselves." },
+      { kind: "improved", feature: "50× achievement coins", text: "Every achievement's coin reward is 50 times bigger, from 1,250 up to 12,500 coins per medal." },
+      { kind: "improved", feature: "Credit for past progress", text: "Most new medals count what's already in your account, so you may unlock several the next time you open the app." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Archive milestones",
+          body: "Medals for building and finishing your archive. Each one gives coins once, like every achievement.",
+          points: [
+            "Entries: Shelf Starter (10), Growing Library (50), Century Shelf (100) and Grand Library (250), plus On a Roll for 20 entries within 30 days.",
+            "Organising: Curator (3 collections), Many Wings (10 collections), Label Maker (5 categories) and Close to Heart (3 entries pinned to Home).",
+            "Writing: Note Taker (10 workspace notes), Prolific Scribe (50) and Jotter (10 quick notes).",
+            "Finishing: Finish Line, Completionist and Hall of Completion for 1, 10 and 25 fully ticked entries, and Checkmark Marathon and A Thousand Ticks for 500 and 1,000 ticked checklist tasks.",
+            "To-dos: Done and Dusted (10), Task Master (100), Unstoppable (500) and Productive Week for 25 within 7 days.",
+          ],
+          where: "Achievements → Archive",
+          link: { href: "/achievements", label: "Open the Trophy Room" },
+        },
+        {
+          title: "Arcade milestones",
+          body: "Medals for regular play and big runs across the Arcade.",
+          points: [
+            "Runs: Regular (10), Arcade Veteran (100) and Arcade Legend (1,000 finished runs).",
+            "Variety: Well Rounded and Jack of All Games for records in 5 and 10 different games.",
+            "Daily habits: Daily Puzzler, Sudoku Week and Sudoku Month (1, 7 and 30 daily Sudokus), A Week at the Arcade and Regular Customer (7 and 30 play days), Hot Streak and Unbroken (7- and 30-day streaks in one game).",
+            "Big runs: Sky High (100 Flutter obstacles), Serpent Supreme (Snake length 100) and Cloud Scraper (40 Tower Stacker blocks). These count from your next run.",
+            "Competition: First Victory and Warlord (1 and 10 Front Wars wins), Tournament Debut, Podium Finish, Lucky Wager and Quest Taker (10 quests claimed).",
+          ],
+          where: "Achievements → Arcade",
+          link: { href: "/achievements", label: "Open the Trophy Room" },
+        },
+        {
+          title: "Collector milestones",
+          body: "Coin Collector and Treasure Hoard (1,000 and 10,000 coins earned outside of achievements), Case Cracker and Case Connoisseur (1 and 25 cases opened), Wardrobe (10 cosmetics owned), Code Hunter (3 different secret codes), and Medal Cabinet and Hall of Fame for earning 10 and 25 achievements.",
+          where: "Achievements → Discovery",
+          link: { href: "/achievements", label: "Open the Trophy Room" },
+        },
+      ],
+      improved: [
+        {
+          title: "50× achievement coins",
+          body: "Every achievement that gives coins now gives 50 times as much, including the original medals: First Chapter pays 1,500 coins, Double Trouble 5,000 and Collection Complete 7,500. The new coins apply to achievements earned from now on; rewards you've already received stay as they were. Achievements that give a cosmetic, badge or title still give it.",
+          link: { href: "/achievements", label: "Open the Trophy Room" },
+        },
+        {
+          title: "Credit for what you've already done",
+          body: "All new medals except the three big-run ones count your existing entries, to-dos, runs, coins and collections, so long-time players unlock several right away. Progress updates after archive changes, finished runs and completed to-dos, and whenever you open the app. Front Wars now also has its own filter in the Trophy Room.",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-03-lab-experiments",
     date: "2026-12-03",
     title: "Five new Lab experiments",

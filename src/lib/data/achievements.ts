@@ -34,15 +34,29 @@ export async function claimAchievementNotifications(ctx: AuthContext): Promise<A
   return Array.isArray(data) ? (data as AchievementNotice[]) : [];
 }
 
+/** Re-counts the account milestones (entries, to-dos, runs, coins…); throttled on the server. */
+async function refreshMilestones(ctx: AuthContext) {
+  await ctx.supabase.rpc("refresh_milestone_achievements");
+}
+
 export async function recordAchievementEvent(ctx: AuthContext, event: AchievementEvent): Promise<AchievementNotice[]> {
   const input = eventPayload(event);
   const { error } = await ctx.supabase.rpc("record_achievement_event", { p_event: input.event, p_payload: input.payload });
   if (error) return [];
+  if (event.type === "run_finished") await refreshMilestones(ctx);
   return claimAchievementNotifications(ctx);
 }
 
 export async function refreshArchiveAchievements(ctx: AuthContext): Promise<AchievementNotice[]> {
   const { error } = await ctx.supabase.rpc("record_achievement_event", { p_event: "archive_snapshot", p_payload: {} });
+  if (error) return [];
+  await refreshMilestones(ctx);
+  return claimAchievementNotifications(ctx);
+}
+
+/** For changes outside the archive (e.g. completing a to-do) that only move milestone achievements. */
+export async function refreshMilestoneAchievements(ctx: AuthContext): Promise<AchievementNotice[]> {
+  const { error } = await ctx.supabase.rpc("refresh_milestone_achievements");
   if (error) return [];
   return claimAchievementNotifications(ctx);
 }

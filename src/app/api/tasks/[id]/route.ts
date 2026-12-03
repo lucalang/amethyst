@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { refreshMilestoneAchievements } from "@/lib/data/achievements";
 import { apiError, dbError, jsonResponse, parseJson, rejectCrossOrigin, requireApiUser } from "@/lib/http";
 import { mapTask, TASK_COLUMNS } from "@/lib/tasks/model";
 import { updateTaskSchema } from "@/lib/validation/tasks";
@@ -55,7 +56,8 @@ export async function PATCH(request: Request, { params }: Params) {
     const { data: row } = await ctx.supabase.from("entries").select("id, title, slug").eq("id", data.entry_id).maybeSingle();
     entry = row;
   }
-  return jsonResponse({ task: mapTask(data), entry });
+  const achievementUnlocks = body.completed ? await refreshMilestoneAchievements(ctx) : [];
+  return jsonResponse({ task: mapTask(data), entry, achievementUnlocks });
 }
 
 export async function DELETE(request: Request, { params }: Params) {

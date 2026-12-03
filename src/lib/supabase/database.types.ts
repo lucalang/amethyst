@@ -847,6 +847,9 @@ isOneToOne: false
 "reconcile_achievements":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"refresh_milestone_achievements":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "backfill_achievement_rewards":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
