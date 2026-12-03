@@ -84,6 +84,7 @@ export function CollectionCard({ collection }: { collection: HomeCollection }) {
           ) : null}
         </>
       )}
+      {collection.identity.trim !== "none" ? <span aria-hidden className="collection-card-trim" data-trim={collection.identity.trim} /> : null}
       {collection.previews.length ? (
         <CoverStack previews={collection.previews} hoverGroup />
       ) : (

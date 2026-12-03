@@ -135,10 +135,17 @@ export default async function LibraryPage({ params, searchParams }: Props) {
         <LibrarySearchProvider library={library} search={search}>
           <CollectionLayoutProvider collectionId={collection.id} initial={collection.layout}>
           <ShowcaseProvider name={collection.name} viewerPresets={viewerPresets} icon={<CollectionIcon icon={collection.icon} strokeWidth={1.75} />}>
-          <section aria-labelledby="library-heading" className="collection-identity" data-backdrop={identity.backdrop} data-trim={identity.trim}>
+          <section
+            aria-labelledby="library-heading"
+            className="collection-identity"
+            data-backdrop={identity.backdrop}
+            data-trim={identity.trim}
+            // The accent scope covers the whole collection so trims on covers use the collection's colour too.
+            style={identity.trim !== "none" ? accent : undefined}
+          >
             {identity.backdrop !== "none" ? <div aria-hidden className="collection-backdrop" style={accent} /> : null}
             {banner ? (
-              <header className="collection-head scroll-fade enter enter-soft mb-6" style={accent}>
+              <header className="collection-head collection-head--banner scroll-fade enter enter-soft mb-6" style={accent}>
                 <div
                   className={cn(
                     "relative overflow-hidden rounded-xl border bg-surface",
