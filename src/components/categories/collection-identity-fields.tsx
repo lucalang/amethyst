@@ -6,7 +6,17 @@ import type { IconName } from "lucide-react/dynamic";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ACCENT_SWATCHES, accentStyle, readableAccent } from "@/lib/collection-identity";
+import {
+  ACCENT_SWATCHES,
+  COLLECTION_BACKDROP_IDS,
+  COLLECTION_BACKDROPS,
+  COLLECTION_TRIM_IDS,
+  COLLECTION_TRIMS,
+  accentStyle,
+  readableAccent,
+  type CollectionIdentity,
+} from "@/lib/collection-identity";
+import "./collection-identity.css";
 import { cn } from "@/lib/utils";
 
 const SUGGESTED_NAMES = [
@@ -216,6 +226,94 @@ export function AccentPicker({ id, value, onChange, disabled }: { id: string; va
           : readable && readable !== value
             ? "Lightened slightly on dark surfaces so text and focus rings stay readable."
             : "Used for icons, highlights and focus rings."}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Backdrop and trim pickers. Each option is a small live sample drawn with the same CSS as the
+ * collection page, tinted by the chosen accent, so what you pick is what the page shows.
+ */
+export function IdentityDetailsPicker({
+  id,
+  value,
+  accent,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: CollectionIdentity;
+  accent: string | null;
+  onChange: (value: CollectionIdentity) => void;
+  disabled?: boolean;
+}) {
+  const style = accentStyle(accent);
+  return (
+    <div className="space-y-4" style={style}>
+      <fieldset className="space-y-2" disabled={disabled}>
+        <legend id={`${id}-backdrop`} className="mb-2 text-xs font-medium text-muted-foreground">
+          Backdrop
+        </legend>
+        <div role="radiogroup" aria-labelledby={`${id}-backdrop`} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {COLLECTION_BACKDROP_IDS.map((option) => {
+            const selected = value.backdrop === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                title={COLLECTION_BACKDROPS[option].description}
+                onClick={() => onChange({ ...value, backdrop: option })}
+                className={cn(
+                  "group/identity flex min-w-0 flex-col overflow-hidden rounded-lg border text-left transition-[border-color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  selected ? "border-[var(--ca,var(--amethyst))] shadow-[0_0_0_1px_var(--ca,var(--amethyst))]" : "border-white/[0.1] hover:border-white/25",
+                )}
+              >
+                <span aria-hidden className="collection-identity-sample relative block h-12 overflow-hidden bg-background" data-backdrop={option}>
+                  <span className="collection-backdrop" />
+                </span>
+                <span className="truncate px-2 py-1.5 text-[11px] font-medium">{COLLECTION_BACKDROPS[option].name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <fieldset className="space-y-2" disabled={disabled}>
+        <legend id={`${id}-trim`} className="mb-2 text-xs font-medium text-muted-foreground">
+          Trim
+        </legend>
+        <div role="radiogroup" aria-labelledby={`${id}-trim`} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {COLLECTION_TRIM_IDS.map((option) => {
+            const selected = value.trim === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                title={COLLECTION_TRIMS[option].description}
+                onClick={() => onChange({ ...value, trim: option })}
+                className={cn(
+                  "flex min-w-0 flex-col overflow-hidden rounded-lg border text-left transition-[border-color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  selected ? "border-[var(--ca,var(--amethyst))] shadow-[0_0_0_1px_var(--ca,var(--amethyst))]" : "border-white/[0.1] hover:border-white/25",
+                )}
+              >
+                <span aria-hidden className="collection-identity-sample grid h-14 place-items-center bg-background px-3" data-trim={option}>
+                  <span className="collection-head flex w-full items-center gap-2 rounded-md p-1.5">
+                    <span className="collection-icon size-5 shrink-0 rounded-[5px] border border-[var(--ca-line,rgb(var(--accent-rgb)/0.3))] bg-[var(--ca-soft,rgb(var(--accent-rgb)/0.1))]" />
+                    <span className="h-1.5 flex-1 rounded-full bg-foreground/40" />
+                  </span>
+                </span>
+                <span className="truncate px-2 py-1.5 text-[11px] font-medium">{COLLECTION_TRIMS[option].name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <p className="text-xs text-muted-foreground">
+        {COLLECTION_BACKDROPS[value.backdrop].description} {value.trim !== "none" ? COLLECTION_TRIMS[value.trim].description : ""} Shown on the collection page and its Home card.
       </p>
     </div>
   );

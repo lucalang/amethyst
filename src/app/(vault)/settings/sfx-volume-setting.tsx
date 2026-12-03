@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { playSound } from "@/components/arcade/sound";
+import { playInterfaceSound } from "@/components/arcade/sound";
 import { useSettings } from "@/components/layout/settings-context";
 import { SFX_VOLUME_RANGE } from "@/lib/preferences";
 import { setSfxVolume } from "@/lib/sfx-volume";
@@ -19,7 +19,7 @@ export function SfxVolumeSetting({ value, labelId }: { value: number; labelId: s
     const now = performance.now();
     if (arcadeSound && now - lastPreview.current > 150) {
       lastPreview.current = now;
-      playSound("check");
+      playInterfaceSound("check");
     }
   }
 

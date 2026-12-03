@@ -9,14 +9,27 @@ import { useCollectionLayout } from "@/components/media/collection-layout";
 import { EntryListRow, EntryTable } from "@/components/media/entry-rows";
 import { PosterCard, type CardDisplay } from "@/components/media/poster-card";
 import { Button } from "@/components/ui/button";
+import type { CardStyle } from "@/lib/card-styles";
 import type { LibraryDensity, PinStyle } from "@/lib/preferences";
 import { filterLibrary, type LibraryEntry, type LibrarySearch } from "@/lib/progress/library";
+import { cn } from "@/lib/utils";
 
 const DENSITY_GRID: Record<LibraryDensity, string> = {
   comfortable: "grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
   compact: "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8",
   large: "grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 xl:grid-cols-4",
 };
+
+/** Shelf cards are wide rows, so the same densities use fewer columns and set the cover size. */
+const SHELF_GRID: Record<LibraryDensity, string> = {
+  comfortable: "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [--shelf-cover:4.5rem]",
+  compact: "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 [--shelf-cover:3.25rem]",
+  large: "grid grid-cols-1 gap-4 md:grid-cols-2 [--shelf-cover:6.5rem]",
+};
+
+/** Snapshot cards carry a matte, so they get a little more room between rows. */
+const gridFor = (density: LibraryDensity, cardStyle: CardStyle) =>
+  cardStyle === "shelf" ? SHELF_GRID[density] : cardStyle === "polaroid" ? cn(DENSITY_GRID[density], "gap-y-10") : DENSITY_GRID[density];
 
 /** Delay before a typed query is written to the address bar. Filtering itself is instant. */
 const URL_DELAY_MS = 350;
@@ -178,11 +191,12 @@ export function LibraryTitle({ name }: { name: string }) {
   return <>{appliedQuery ? `“${appliedQuery}” in ${name}` : name}</>;
 }
 
-const LibraryPoster = memo(function LibraryPoster({ entry, index, density, pinStyle, display, labelNames }: {
+const LibraryPoster = memo(function LibraryPoster({ entry, index, density, pinStyle, cardStyle, display, labelNames }: {
   entry: LibraryEntry;
   index: number;
   density: LibraryDensity;
   pinStyle: PinStyle;
+  cardStyle: CardStyle;
   display: CardDisplay;
   labelNames: Record<string, string>;
 }) {
@@ -191,6 +205,7 @@ const LibraryPoster = memo(function LibraryPoster({ entry, index, density, pinSt
       entry={entry}
       priority={index < (density === "compact" ? 8 : 6)}
       pinStyle={pinStyle}
+      cardStyle={cardStyle}
       display={display}
       labels={display.labels ? entry.categoryIds.flatMap((id) => labelNames[id] ?? []) : undefined}
     />
@@ -203,6 +218,7 @@ export function LibraryResults({
   clearHref,
   density,
   pinStyle,
+  cardStyle = "classic",
   display,
   labelNames,
 }: {
@@ -211,6 +227,8 @@ export function LibraryResults({
   clearHref: string;
   density: LibraryDensity;
   pinStyle: PinStyle;
+  /** Gallery card arrangement; list and table layouts ignore it. */
+  cardStyle?: CardStyle;
   display: CardDisplay;
   labelNames: Record<string, string>;
 }) {
@@ -261,7 +279,7 @@ export function LibraryResults({
         layer.style.removeProperty("contain-intrinsic-block-size");
       }
     };
-  }, [baseVisible, density, layout, display, labelNames]);
+  }, [baseVisible, density, layout, display, labelNames, cardStyle]);
 
   if (total === 0) {
     return (
@@ -323,10 +341,10 @@ export function LibraryResults({
     <>
     {visible.length === 0 ? noMatches : null}
     <div data-entrance={searched ? "skip" : undefined} className={visible.length ? "contents" : "hidden"}>
-      <ul ref={gridRef} aria-label={name} className={DENSITY_GRID[density]}>
+      <ul ref={gridRef} aria-label={name} className={gridFor(density, cardStyle)}>
         {baseVisible.map((entry, index) => (
           <li key={entry.id} hidden={!visibleIndices.has(entry.id)} className="enter enter-card" style={{ "--enter-index": Math.min(visibleIndices.get(entry.id) ?? index, 8) + 1 } as React.CSSProperties}>
-            <LibraryPoster entry={entry} index={visibleIndices.get(entry.id) ?? index} density={density} pinStyle={pinStyle} display={display} labelNames={labelNames} />
+            <LibraryPoster entry={entry} index={visibleIndices.get(entry.id) ?? index} density={density} pinStyle={pinStyle} cardStyle={cardStyle} display={display} labelNames={labelNames} />
           </li>
         ))}
       </ul>

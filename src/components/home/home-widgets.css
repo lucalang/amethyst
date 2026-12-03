@@ -1,0 +1,30 @@
+/* Home widgets: a soft fade when Random pick shuffles, and the quote card's large watermark mark. */
+.home-widget .widget-swap {
+  animation: widget-swap 320ms var(--ease-out-soft, ease-out);
+}
+@keyframes widget-swap {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.home-widget-quote::before {
+  content: "\201C";
+  position: absolute;
+  right: 0.75rem;
+  bottom: -2.75rem;
+  z-index: -1;
+  font-family: var(--font-literata), ui-serif, Georgia, serif;
+  font-size: 11rem;
+  line-height: 1;
+  color: rgb(var(--accent-rgb) / 0.09);
+  pointer-events: none;
+}
+:root[data-motion="off"] .home-widget .widget-swap {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-widget .widget-swap {
+    animation: none;
+  }
+}

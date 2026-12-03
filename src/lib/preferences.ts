@@ -8,6 +8,10 @@ import { ADMIN_GEM_IDS, DEFAULT_ADMIN_GEM, type AdminGemId } from "@/lib/admin-g
 import { ADMIN_LOOK_IDS, DEFAULT_ADMIN_LOOK, type AdminLookId } from "@/lib/admin-looks";
 import { DEFAULT_VAULT_LOOK, VAULT_LOOK_IDS, type VaultLookId } from "@/lib/vault-looks";
 import { BUILTIN_VIEWER_PRESET_IDS, DEFAULT_VIEWER_PRESET, viewerLookSchema, type ViewerLook } from "@/lib/viewer-looks";
+import { AMBIENT_SCENE_IDS, DEFAULT_AMBIENT_SCENE, type AmbientScene } from "@/lib/ambient-scenes";
+import { CARD_STYLE_IDS, DEFAULT_CARD_STYLE, type CardStyle } from "@/lib/card-styles";
+import { DEFAULT_HOME_WIDGETS, HOME_WIDGET_IDS, MAX_QUOTE_AUTHOR_LENGTH, MAX_QUOTE_LENGTH, normalizeHomeWidgets, type HomeQuote, type HomeWidget } from "@/lib/home-widgets";
+import { DEFAULT_SOUND_PACK, SOUND_PACK_IDS, type SoundPackId } from "@/lib/sound-packs";
 
 /** How pinned/progress details are shown on cover artwork. */
 export const PIN_STYLES = ["current", "clean"] as const;
@@ -28,6 +32,12 @@ export const STARTUP_DESTINATIONS = ["home", "collection", "last"] as const;
 /** How the top bar lists collections: a row of tabs or a single switcher dropdown. */
 export const COLLECTION_NAV_STYLES = ["strip", "dropdown"] as const;
 export type CollectionNavStyle = (typeof COLLECTION_NAV_STYLES)[number];
+/** The phone bottom bar: the original collection tabs (Archive only) or a dock of favorites shown everywhere. */
+export const MOBILE_NAV_STYLES = ["tabs", "dock"] as const;
+export type MobileNavStyle = (typeof MOBILE_NAV_STYLES)[number];
+/** Favorite destinations: "page:<id>" from lib/nav-pins or "collection:<uuid>". Unknown ids are skipped when shown. */
+export const NAV_PIN_PATTERN = /^(?:page:[a-z0-9-]{1,40}|collection:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+export const MAX_NAV_PINS = 8;
 export const HEADING_LEVELS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
 export const SHORTCUT_ACTIONS = ["search", "newEntry", "newFile", "newChecklist", "newFolder", "toggleExplorer"] as const;
 /** How often the opening animation plays on a fresh load of the app. */
@@ -60,7 +70,7 @@ const shortcut = z.string().max(40).refine((value) => value === "" || SHORTCUT_P
 const hasControls = (value: string) => [...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 
 /** Home sections below the welcome header, in their default order. */
-export const HOME_SECTION_IDS = ["featured", "pinned", "tasks", "quickNotes", "collections", "recent", "myDay"] as const;
+export const HOME_SECTION_IDS = ["featured", "widgets", "pinned", "tasks", "quickNotes", "collections", "recent", "myDay"] as const;
 /** Sections that start hidden (opt-in) for accounts that never arranged Home. */
 export const HIDDEN_BY_DEFAULT: readonly string[] = ["myDay"];
 export type HomeSectionId = (typeof HOME_SECTION_IDS)[number];
@@ -80,7 +90,7 @@ export const MAX_FEATURED_CAPTION_LENGTH = 120;
 export type HomeFeatured = { kind: "entry"; entryId: string } | { kind: "image"; url: string; caption: string } | null;
 
 /** Sections added later land after this neighbour in saved layouts instead of at the end. */
-const INSERT_AFTER: Partial<Record<HomeSectionId, HomeSectionId>> = { quickNotes: "tasks" };
+const INSERT_AFTER: Partial<Record<HomeSectionId, HomeSectionId>> = { quickNotes: "tasks", widgets: "featured" };
 
 /** Known sections once each, in the saved order; sections added later are inserted or appended. */
 function normalizeHomeSections(list: { id: string; hidden: boolean }[]): HomeSection[] {
@@ -142,6 +152,19 @@ export const DEFAULT_SETTINGS = {
   homeFeatured: null as HomeFeatured,
   homeStyle: "normal" as HomeStyle,
   homeWall: { source: "auto", collections: [], entries: [] } as HomeWall,
+  /** Order and visibility of the cards in Home's Widgets section. */
+  homeWidgets: DEFAULT_HOME_WIDGETS as HomeWidget[],
+  /** The Personal quote widget; an empty text hides it. */
+  homeQuote: { text: "", author: "" } as HomeQuote,
+  /** An optional animated background behind Home. */
+  homeAmbient: DEFAULT_AMBIENT_SCENE as AmbientScene,
+  /** How gallery cards arrange cover, title, progress and details (independent of density and card details). */
+  cardStyle: DEFAULT_CARD_STYLE as CardStyle,
+  /** The voice of interface sounds (to-dos, shop, cases); Arcade games keep their own. */
+  soundPack: DEFAULT_SOUND_PACK as SoundPackId,
+  /** Favorite destinations in the user's order, shown in the top bar's Favorites and the phone dock. */
+  navPins: [] as string[],
+  mobileNav: "tabs" as MobileNavStyle,
   /** Decoration around artwork in Showcase and the artwork viewer (independent of the theme). */
   artworkFrame: DEFAULT_ARTWORK_FRAME as ArtworkFrameId,
   /** Sound effects in Arcade games (audio only starts after the player interacts). */
@@ -265,6 +288,32 @@ const settingFields = {
         .transform((ids) => [...new Set(ids)]),
     })
     .strict(),
+  homeWidgets: z
+    .array(z.object({ id: z.string().max(40), hidden: z.boolean() }).strict())
+    .max(HOME_WIDGET_IDS.length * 4)
+    .transform(normalizeHomeWidgets),
+  homeQuote: z
+    .object({
+      text: z
+        .string()
+        .trim()
+        .max(MAX_QUOTE_LENGTH, `Quotes can be at most ${MAX_QUOTE_LENGTH} characters.`)
+        .refine((value) => ![...value].some((char) => char.charCodeAt(0) === 127 || (char.charCodeAt(0) < 32 && char !== "\n")), "Quotes cannot contain control characters."),
+      author: z
+        .string()
+        .trim()
+        .max(MAX_QUOTE_AUTHOR_LENGTH, `Names can be at most ${MAX_QUOTE_AUTHOR_LENGTH} characters.`)
+        .refine((value) => !hasControls(value), "Names cannot contain line breaks or control characters."),
+    })
+    .strict(),
+  homeAmbient: z.enum(AMBIENT_SCENE_IDS),
+  cardStyle: z.enum(CARD_STYLE_IDS),
+  soundPack: z.enum(SOUND_PACK_IDS),
+  navPins: z
+    .array(z.string().regex(NAV_PIN_PATTERN))
+    .max(MAX_NAV_PINS, `You can pin up to ${MAX_NAV_PINS} favorites.`)
+    .transform((ids) => [...new Set(ids)]),
+  mobileNav: z.enum(MOBILE_NAV_STYLES),
   artworkFrame: z.enum(ARTWORK_FRAME_IDS),
   arcadeSound: z.boolean(),
   sfxVolume: z.number().int().min(SFX_VOLUME_RANGE.min).max(SFX_VOLUME_RANGE.max),

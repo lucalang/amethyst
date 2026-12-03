@@ -13,7 +13,7 @@ import { KeyboardShortcuts } from "./keyboard-shortcuts";
 import { OpeningIntro } from "./opening-intro";
 import { ScrollExitFallback } from "./scroll-exit-fallback";
 import { SettingsProvider } from "./settings-context";
-import { MobileTabBar, TopNav, type AccountSummary } from "./top-nav";
+import { MobileNav, TopNav, type AccountSummary } from "./top-nav";
 
 /** Copies the shell's theme, motion and button shape onto <html> before first paint (SettingsProvider keeps them in sync). */
 const ROOT_ATTRIBUTES_SCRIPT = `(function(){var s=document.currentScript.parentElement.parentElement.dataset,r=document.documentElement.dataset;r.appTheme=s.appTheme;r.motion=s.motion;r.buttonShape=s.buttonShape})()`;
@@ -72,7 +72,7 @@ export function AppShell({
           {children}
         </main>
         {guest || preferences.slimMode ? null : <LazyAchievementNotifications enabled={preferences.achievementNotifications} />}
-        <MobileTabBar collections={collections} icons={icons} />
+        <MobileNav collections={collections} icons={icons} admin={Boolean(account.admin)} guest={guest} />
         <ScrollExitFallback />
       </div>
       </CurrentCollectionProvider>

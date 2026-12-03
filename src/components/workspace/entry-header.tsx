@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { FolderInput, Frame, Loader2, MoreHorizontal, Palette, Pencil, Pin, PinOff, Tag, Trash2 } from "lucide-react";
+import { CalendarDays, FolderInput, Frame, Loader2, MoreHorizontal, Palette, Pencil, Pin, PinOff, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { CategorySelect } from "@/components/categories/category-picker";
 import { ArtworkFrame } from "@/components/media/artwork-frame";
@@ -145,6 +145,12 @@ export function EntryHeader({
             </Link>
             <h1 className="mt-1.5 text-2xl leading-tight font-semibold tracking-tight break-words [text-shadow:0_2px_18px_rgb(var(--shadow-rgb)/calc(0.75*var(--shadow-alpha)))] md:text-[2.1rem] lg:text-[2.5rem]">{entry.title}</h1>
             {entry.platform ? <p className="mt-1 text-sm text-muted-foreground">{entry.platform}</p> : null}
+            {entry.release_date ? (
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <CalendarDays aria-hidden className={cn("size-3.5", accent ? "text-[var(--ca)]" : "text-amethyst")} />
+                Release: <time dateTime={entry.release_date}>{new Date(`${entry.release_date}T00:00:00Z`).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" })}</time>
+              </p>
+            ) : null}
             {assigned.length ? (
               <ul aria-label="Labels" className="mt-2.5 flex flex-wrap gap-1.5">
                 {assigned.map((category) => (
@@ -216,7 +222,8 @@ export function EntryHeader({
             (values.coverUrl.trim() || null) !== entry.cover_url ||
             values.coverShape !== entry.cover_shape ||
             (values.bannerUrl.trim() || null) !== entry.banner_url ||
-            (values.progressLabel.trim() || null) !== entry.progress_label;
+            (values.progressLabel.trim() || null) !== entry.progress_label ||
+            (values.releaseDate || null) !== (entry.release_date ?? null);
           if (detailsChanged) {
             const { entry: updated } = await apiFetch<{ entry: Entry }>(`/api/entries/${entry.id}`, {
               method: "PATCH",
@@ -409,7 +416,7 @@ function EditDetailsDialog({
   entry: Entry;
   categories: Category[];
   assigned: Category[];
-  onSave: (values: { title: string; coverUrl: string; coverShape: CoverShape; bannerUrl: string; progressLabel: string }, categories: Category[]) => Promise<void>;
+  onSave: (values: { title: string; coverUrl: string; coverShape: CoverShape; bannerUrl: string; progressLabel: string; releaseDate: string }, categories: Category[]) => Promise<void>;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -437,6 +444,7 @@ function EditDetailsDialog({
                   coverShape: formData.get("coverShape") as CoverShape,
                   bannerUrl: String(formData.get("bannerUrl") ?? ""),
                   progressLabel: String(formData.get("progressLabel") ?? ""),
+                  releaseDate: String(formData.get("releaseDate") ?? ""),
                 },
                 parseCategoryIds(formData.getAll("categoryIds")).flatMap((id) => {
                   const category =
@@ -482,6 +490,22 @@ function EditDetailsDialog({
             />
             <p id="edit-progress-label-hint" className="text-xs text-muted-foreground">
               What checklist items are called in this entry’s progress, like “quests” or “episodes”. Leave empty for “{DEFAULT_PROGRESS_LABEL}”.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-release-date">Release date <span className="font-normal text-muted-foreground">(optional)</span></Label>
+            <Input
+              id="edit-release-date"
+              name="releaseDate"
+              type="date"
+              defaultValue={entry.release_date ?? ""}
+              min="1800-01-01"
+              max="2200-12-31"
+              aria-describedby="edit-release-date-hint"
+              className="h-10 w-48"
+            />
+            <p id="edit-release-date-hint" className="text-xs text-muted-foreground">
+              When it comes out. Upcoming dates appear in Home’s Upcoming releases widget.
             </p>
           </div>
           {error ? (

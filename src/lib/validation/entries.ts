@@ -37,6 +37,13 @@ export const entryPatchSchema = z
     /** null follows the account default frame; "none" keeps this entry unframed. */
     frame: z.enum(ARTWORK_FRAME_IDS).nullable().optional(),
     workspace_theme: z.enum(THEME_IDS).nullable().optional(),
+    /** Optional release day (YYYY-MM-DD) for Home's Upcoming releases; "" or null clears it. */
+    releaseDate: z
+      .union([z.literal(""), z.iso.date("Use a date like 2027-03-14.")])
+      .nullable()
+      .optional()
+      .transform((value) => (value === "" ? null : value))
+      .refine((value) => !value || (value >= "1800-01-01" && value <= "2200-12-31"), "Choose a date between 1800 and 2200."),
     collectionId: z.uuid().optional(),
     expectedVersion: z.number().int().positive().optional(),
   })

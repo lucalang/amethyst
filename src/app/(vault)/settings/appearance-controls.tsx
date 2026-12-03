@@ -5,6 +5,7 @@ import { Play, Plus, Settings2 } from "lucide-react";
 import { PREVIEW_INTRO_EVENT } from "@/components/layout/opening-intro";
 import { useSettings } from "@/components/layout/settings-context";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { CARD_STYLE_IDS, CARD_STYLES, type CardStyle } from "@/lib/card-styles";
 import { HOVER_SCALE_RANGE, type ButtonShape, type CollectionNavStyle, type IntroFrequency, type LibraryDensity, type MotionLevel } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { ChoiceCards, ChoiceSetting, RangeInput, useSetting, type Choice } from "./setting-controls";
@@ -144,4 +145,64 @@ export function ButtonShapeSetting({ value, labelId }: { value: ButtonShape; lab
     document.documentElement.dataset.buttonShape = local;
   }, [local]);
   return <ChoiceCards name="buttonShape" labelId={labelId} value={local} options={BUTTON_SHAPE_OPTIONS} onChange={update} className="sm:grid-cols-2" />;
+}
+
+/** A miniature of each card style, drawn with the same tones as the density previews. */
+export function CardStylePreview({ style }: { style: CardStyle }) {
+  if (style === "shelf") {
+    return (
+      <span className="grid w-full grid-cols-1 gap-1.5">
+        {TONES.slice(0, 2).map((tone) => (
+          <span key={tone} className="flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] p-1">
+            <span className={cn("aspect-[2/3] w-5 shrink-0 rounded-[2px]", tone)} />
+            <span className="min-w-0 flex-1 space-y-1">
+              <span className="block h-1.5 w-3/4 rounded-full bg-white/60" />
+              <span className="block h-1 w-full rounded-full bg-white/15">
+                <span className="block h-full w-1/2 rounded-full bg-amethyst" />
+              </span>
+            </span>
+          </span>
+        ))}
+      </span>
+    );
+  }
+  return (
+    <span className="grid w-full grid-cols-3 gap-2">
+      {TONES.map((tone, index) =>
+        style === "cinema" ? (
+          <span key={tone} className={cn("relative aspect-[2/3] overflow-hidden rounded-[3px] ring-1 ring-white/10", tone)}>
+            <span className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-black/95 to-transparent" />
+            <span className="absolute inset-x-1 bottom-1.5 space-y-0.5">
+              <span className="block h-1 w-4/5 rounded-full bg-white/85" />
+              <span className="block h-[2px] w-full rounded-full bg-white/25">
+                <span className="block h-full rounded-full bg-amethyst" style={{ width: `${30 + index * 25}%` }} />
+              </span>
+            </span>
+          </span>
+        ) : style === "polaroid" ? (
+          <span key={tone} className={cn("block rounded-[2px] bg-[#f4f1ea] p-[3px] pb-2 shadow-[0_6px_12px_-6px_black]", index === 0 ? "-rotate-3" : index === 1 ? "rotate-2" : "-rotate-1")}>
+            <span className={cn("block aspect-square rounded-[1px]", tone)} />
+            <span className="mx-0.5 mt-1 block h-1 w-3/4 rounded-full bg-[#2b2631]/60" />
+          </span>
+        ) : (
+          <span key={tone} className="block">
+            <span className={cn("block aspect-[2/3] rounded-[3px] ring-1 ring-white/10", tone)} />
+            <span className="mt-1 block h-1 w-4/5 rounded-full bg-white/55" />
+            <span className="mt-0.5 block h-1 w-1/2 rounded-full bg-white/20" />
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+const CARD_STYLE_OPTIONS: Choice<CardStyle>[] = CARD_STYLE_IDS.map((value) => ({
+  value,
+  title: CARD_STYLES[value].name,
+  description: CARD_STYLES[value].description,
+  preview: <CardStylePreview style={value} />,
+}));
+
+export function CardStyleSetting({ value, labelId }: { value: CardStyle; labelId: string }) {
+  return <ChoiceSetting settingKey="cardStyle" value={value} labelId={labelId} options={CARD_STYLE_OPTIONS} className="sm:grid-cols-2 xl:grid-cols-4" />;
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowRight, CalendarClock, Check, Gem, History, LibraryBig, NotebookPen, Pin, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Gem, History, LayoutGrid, LibraryBig, NotebookPen, Pin, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import { AchievementBadge } from "@/components/achievements/achievement-badge";
 import { ArrangeCollectionsButton } from "@/components/categories/arrange-collections";
 import { CollectionIcon } from "@/components/categories/collection-icon";
@@ -14,6 +14,7 @@ import { FlashyHero } from "@/components/home/flashy-hero";
 import { FlashyScope } from "@/components/home/flashy-stage";
 import { NewEntryButton } from "@/components/home/new-entry-button";
 import { HomeTasks } from "@/components/home/home-tasks";
+import { HomeWidgets } from "@/components/home/home-widgets";
 import { QuickNotesPanel } from "@/components/home/quick-notes-panel";
 import { HomeMyDay } from "@/components/tasks/home-my-day";
 import { EntranceScope } from "@/components/layout/entrance-scope";
@@ -34,6 +35,7 @@ import { measureServer } from "@/lib/data/timing";
 import type { HomeSectionId } from "@/lib/preferences";
 import { entryProgress } from "@/lib/progress/library";
 import { requireUser } from "@/lib/supabase/auth";
+import { dateInZone } from "@/lib/tasks/model";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Home" };
@@ -137,7 +139,7 @@ function Hero({ home, greeting, hub }: { home: HomeData; greeting: string; hub: 
           />
         ) : null}
         <div className="absolute inset-0 bg-[radial-gradient(55%_85%_at_12%_0%,rgb(var(--accent-rgb)/0.28),transparent_70%),radial-gradient(45%_75%_at_86%_22%,rgb(var(--rose-rgb)/0.14),transparent_70%)]" />
-        <div className="absolute inset-0 bg-linear-to-b from-black/20 via-black/58 to-black" />
+        <div className="home-hero-shade absolute inset-0 bg-linear-to-b from-black/20 via-black/58 to-black" />
       </div>
       <div className={cn(INNER, "grid items-center gap-6 py-7 md:gap-8 md:py-9", showFan && "md:grid-cols-[minmax(0,1fr)_minmax(23rem,28rem)] lg:grid-cols-[minmax(0,1fr)_34rem] xl:grid-cols-[minmax(0,1fr)_38.5rem]")}>
         <div className="enter min-w-0" style={enterIndex(0)}>
@@ -300,6 +302,7 @@ export default async function HomePage() {
         ctx,
         preferenceRead.then((value) => value.homeFeatured?.kind === "entry" ? value.homeFeatured.entryId : null),
         preferenceRead.then((value) => (value.homeStyle === "flashy" ? value.homeWall : null)),
+        preferenceRead.then((value) => value.timeZone),
       ),
     ),
     // Slim Amethyst hides Achievements, so their cards aren't loaded.
@@ -359,6 +362,17 @@ export default async function HomePage() {
           )}
         </Section>
       ) : null,
+    widgets: (position) => {
+      const shown = preferences.homeWidgets.filter((widget) => !widget.hidden);
+      const ready = shown.some((widget) =>
+        widget.id === "randomEntry" ? home.picks.length > 0 : widget.id === "releases" ? home.releases.length > 0 : Boolean(preferences.homeQuote.text),
+      );
+      return ready ? (
+        <Section id="widgets" title="At a glance" icon={LayoutGrid} index={position}>
+          <HomeWidgets widgets={preferences.homeWidgets} picks={home.picks} releases={home.releases} quote={preferences.homeQuote} today={dateInZone(new Date(), preferences.timeZone)} />
+        </Section>
+      ) : null;
+    },
     recent: (position) =>
       home.recent.length ? (
         <Section id="recent" title="Recently opened" icon={History} index={position}>
@@ -455,6 +469,9 @@ export default async function HomePage() {
           homeStyle={preferences.homeStyle}
           wall={preferences.homeWall}
           wallPicks={home.wallPicks}
+          widgets={preferences.homeWidgets}
+          quote={preferences.homeQuote}
+          ambient={preferences.homeAmbient}
         />
 
         {preferences.slimMode ? null : (

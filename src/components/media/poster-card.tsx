@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Pin } from "lucide-react";
+import type { CardStyle } from "@/lib/card-styles";
 import { entryPath } from "@/lib/collections";
 import { resolveFrame } from "@/lib/frames";
 import type { PinStyle } from "@/lib/preferences";
@@ -11,6 +12,7 @@ import { ArtworkFrame } from "./artwork-frame";
 import { MediaImage } from "./media-image";
 import { PinButton, PosterMenu, ViewArtworkButton } from "./pin-button";
 import { ProgressMeter } from "./progress-meter";
+import { StyledPosterCard } from "./styled-poster-card";
 
 /** Which details a library card shows (account setting). Defaults to the original presentation. */
 export type CardDisplay = { title: boolean; labels: boolean; progress: boolean };
@@ -23,6 +25,7 @@ export function PosterCard({
   pinStyle = "current",
   display = DEFAULT_DISPLAY,
   labels = [],
+  cardStyle = "classic",
 }: {
   entry: LibraryEntry;
   priority?: boolean;
@@ -32,6 +35,8 @@ export function PosterCard({
   display?: CardDisplay;
   /** Label names for this entry (shown when `display.labels` is on). */
   labels?: string[];
+  /** Arrangement of the card (Appearance → Library card style); classic is the original. */
+  cardStyle?: CardStyle;
 }) {
   const frame = resolveFrame(entry.frame, "none");
   const progress = entryProgress(entry);
@@ -49,6 +54,25 @@ export function PosterCard({
   ]
     .filter(Boolean)
     .join(", ");
+  if (cardStyle !== "classic") {
+    return (
+      <StyledPosterCard
+        style={cardStyle}
+        entry={entry}
+        href={href}
+        label={label}
+        frame={frame}
+        progress={progress}
+        completed={state === "completed"}
+        pinned={pinned}
+        pinStyle={pinStyle}
+        display={display}
+        labels={showLabels ? labels : []}
+        priority={priority}
+        sizes={sizes}
+      />
+    );
+  }
   const progressText = progress.total ? `${progress.done}/${progress.total} ${progress.label}` : `No ${progress.label} yet`;
   // Clean covers keep their action menu beside the details; leave room for it on every line.
   const menuRoom = clean ? "pr-8 pointer-coarse:pr-10" : "";

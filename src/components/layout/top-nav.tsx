@@ -29,6 +29,7 @@ import type { AvatarDecorationId } from "@/lib/cosmetics";
 import { ProfileAvatar } from "./profile-avatar";
 import { ProfileFlair } from "./profile-flair";
 import { BrandMark } from "./brand-mark";
+import { FavoritesMenu, MobileDock } from "./favorites-nav";
 
 /** Server-rendered collection icons keyed by collection id. */
 type CollectionIcons = Record<string, ReactNode>;
@@ -286,6 +287,7 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
             <Crown aria-hidden className="size-4 text-amber-300 transition-transform duration-200 group-hover:-rotate-12 motion-reduce:transition-none" />
             <span aria-hidden className="hidden sm:inline">Season Pass</span>
           </Link>}
+          {guest ? null : <FavoritesMenu collections={collections} icons={icons} admin={Boolean(account.admin)} />}
           <WhatsNewButton latestId={latestChangeId} />
 
           <DropdownMenu onOpenChange={(open) => open && setMenuView("main")}>
@@ -389,6 +391,13 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
       </div>
     </header>
   );
+}
+
+/** The phone bottom bar the account chose (Customization → Navigation): collection tabs or the favorites dock. */
+export function MobileNav({ collections, icons = {}, admin, guest }: { collections: LibraryCategory[]; icons?: CollectionIcons; admin: boolean; guest: boolean }) {
+  const { mobileNav } = useSettings();
+  if (mobileNav === "dock" && !guest) return <MobileDock collections={collections} icons={icons} admin={admin} />;
+  return <MobileTabBar collections={collections} icons={icons} />;
 }
 
 export function MobileTabBar({ collections, icons = {} }: { collections: LibraryCategory[]; icons?: CollectionIcons }) {

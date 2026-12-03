@@ -14,6 +14,7 @@ import {
   GripVertical,
   History,
   ImageIcon,
+  LayoutGrid,
   LibraryBig,
   Loader2,
   NotebookPen,
@@ -28,6 +29,9 @@ import {
 import { useSaveSettings } from "@/app/(vault)/settings/setting-controls";
 import { ChangedBadge, ResetIconButton } from "@/app/(vault)/settings/reset-button";
 import type { FanCollection } from "@/components/home/fan-editor";
+import { AmbientScene } from "@/components/home/ambient-scene";
+import { AMBIENT_SCENE_IDS, AMBIENT_SCENES, type AmbientScene as AmbientSceneId } from "@/lib/ambient-scenes";
+import { DEFAULT_HOME_WIDGETS, HOME_WIDGETS, MAX_QUOTE_AUTHOR_LENGTH, MAX_QUOTE_LENGTH, type HomeQuote, type HomeWidget } from "@/lib/home-widgets";
 
 // Only shown inside the Customize dialog, so it loads on demand instead of with Home.
 const FanEditor = dynamic(() => import("@/components/home/fan-editor").then((module) => module.FanEditor), {
@@ -45,6 +49,7 @@ import { DropSlot, sortRowClass, useListDrag } from "@/components/ui/list-drag";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/api-client";
 import type { CoverShape } from "@/lib/cover-shape";
 import type { FanItem } from "@/lib/home-fan";
@@ -66,6 +71,7 @@ import "./flashy-home.css";
 
 const SECTION_META: Record<HomeSectionId, { title: string; icon: LucideIcon }> = {
   featured: { title: "Featured", icon: Sparkles },
+  widgets: { title: "At a glance (widgets)", icon: LayoutGrid },
   pinned: { title: "Pinned favorites", icon: Pin },
   recent: { title: "Recently opened", icon: History },
   collections: { title: "Your collections", icon: LibraryBig },
@@ -156,6 +162,9 @@ export function HomeSections({
   homeStyle,
   wall,
   wallPicks,
+  widgets,
+  quote,
+  ambient,
 }: {
   layout: HomeSection[];
   /** Rendered sections; missing ids have nothing to show right now. */
@@ -170,8 +179,12 @@ export function HomeSections({
   homeStyle: HomeStyle;
   wall: HomeWall;
   wallPicks: FanItem[];
+  widgets: HomeWidget[];
+  quote: HomeQuote;
+  ambient: AmbientSceneId;
 }) {
   const { customizing, setCustomizing } = useContext(CustomizeContext);
+  const [scene, , commitScene] = useLocalSetting("homeAmbient", ambient);
   const [style, , commitStyle] = useLocalSetting("homeStyle", homeStyle);
   const [sections, , commitSections] = useLocalSetting("homeSections", layout);
   const isDefault = JSON.stringify(sections) === JSON.stringify(DEFAULT_LAYOUT);
@@ -206,6 +219,7 @@ export function HomeSections({
               <Group title="Presentation" description="How Home looks. Both show the same sections, greeting and artwork.">
                 <StylePicker current={style} onChange={commitStyle} />
                 {style === "flashy" ? <WallEditor wall={wall} picks={wallPicks} collections={collections} /> : null}
+                <ScenePicker current={scene} onChange={commitScene} />
               </Group>
             </div>
             <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-6">
@@ -227,6 +241,10 @@ export function HomeSections({
                 <Group title="Artwork" description="The covers that fan out beside your greeting.">
                   <FanEditor fan={fan} collections={collections} />
                 </Group>
+                <Group title="Widgets" description="Small cards in the At a glance section. A widget with nothing to show stays hidden.">
+                  <WidgetArranger widgets={widgets} />
+                  <QuoteEditor quote={quote} />
+                </Group>
               </div>
             </div>
           </div>
@@ -242,6 +260,7 @@ export function HomeSections({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AmbientScene scene={scene} />
       {sections.map((section) => (section.hidden || !nodes[section.id] ? null : <Fragment key={section.id}>{nodes[section.id]}</Fragment>))}
     </>
   );
@@ -708,6 +727,176 @@ function SectionArranger({
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
+    </div>
+  );
+}
+
+/** Optional Home background; previews instantly because Home renders the local choice. */
+function ScenePicker({ current, onChange }: { current: AmbientSceneId; onChange: (scene: AmbientSceneId) => void }) {
+  const name = useId();
+  return (
+    <div>
+      <div className="flex min-h-6 items-center gap-2">
+        <h4 id={`${name}-label`} className="text-sm font-medium">
+          Ambient scene
+        </h4>
+        {current !== "none" ? (
+          <>
+            <ChangedBadge />
+            <ResetIconButton label="the ambient scene" defaultLabel="None" onReset={() => onChange("none")} />
+          </>
+        ) : null}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">A quiet backdrop behind Home. It stays still when animations are off or your system reduces motion.</p>
+      <div role="radiogroup" aria-labelledby={`${name}-label`} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {AMBIENT_SCENE_IDS.map((option) => {
+          const selected = current === option;
+          return (
+            <label
+              key={option}
+              className={cn(
+                "flex cursor-pointer flex-col overflow-hidden rounded-lg border transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                selected ? "border-amethyst/60 bg-amethyst/[0.1]" : "border-white/[0.08] bg-black/25 hover:border-amethyst/35",
+              )}
+            >
+              <input type="radio" name={name} value={option} checked={selected} onChange={() => onChange(option)} className="sr-only" />
+              <span aria-hidden className="scene-thumb h-14 border-b border-white/[0.06]" data-scene={option} />
+              <span className="flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium">
+                {selected ? <Check aria-hidden className="size-3 text-amethyst" /> : null}
+                {AMBIENT_SCENES[option].name}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">{AMBIENT_SCENES[current].description}</p>
+    </div>
+  );
+}
+
+function WidgetArranger({ widgets }: { widgets: HomeWidget[] }) {
+  const [list, , commit] = useLocalSetting("homeWidgets", widgets);
+  const [announcement, setAnnouncement] = useState("");
+  const changed = JSON.stringify(list) !== JSON.stringify(DEFAULT_HOME_WIDGETS);
+
+  function move(index: number, delta: number) {
+    const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    const next = [...list];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    commit(next);
+    setAnnouncement(`${HOME_WIDGETS[moved.id].name}, position ${target + 1} of ${next.length}.`);
+    requestAnimationFrame(() => document.getElementById(`home-widget-${moved.id}-${delta < 0 ? "up" : "down"}`)?.focus());
+  }
+
+  return (
+    <div>
+      <div className="flex min-h-6 items-center gap-2">
+        <h4 id="home-widgets-label" className="text-sm font-medium">
+          Widgets
+        </h4>
+        {changed ? (
+          <>
+            <ChangedBadge />
+            <ResetIconButton label="the widgets" defaultLabel="all shown, original order" onReset={() => commit(DEFAULT_HOME_WIDGETS)} />
+          </>
+        ) : null}
+      </div>
+      <ol aria-labelledby="home-widgets-label" className="mt-3 space-y-1.5">
+        {list.map((widget, index) => {
+          const meta = HOME_WIDGETS[widget.id];
+          return (
+            <li key={widget.id} className="flex min-w-0 items-center gap-1.5 rounded-md border border-white/[0.07] bg-black/30 py-1 pr-1 pl-3">
+              <span className="min-w-0 flex-1 py-1">
+                <span className={cn("block truncate text-sm font-medium", widget.hidden && "text-muted-foreground")}>
+                  {meta.name}
+                  {widget.hidden ? <span className="ml-2 text-xs font-normal text-muted-foreground">· Hidden</span> : null}
+                </span>
+                <span className="block text-xs text-muted-foreground">{meta.description}</span>
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className={cn("pointer-coarse:size-9", widget.hidden ? "text-muted-foreground" : "text-amethyst")}
+                aria-label={`Show ${meta.name}`}
+                aria-pressed={!widget.hidden}
+                title={widget.hidden ? "Show widget" : "Hide widget"}
+                onClick={() => {
+                  commit(list.map((item) => (item.id === widget.id ? { ...item, hidden: !item.hidden } : item)));
+                  setAnnouncement(`${meta.name} ${widget.hidden ? "shown" : "hidden"}.`);
+                }}
+              >
+                {widget.hidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+              </Button>
+              <Button id={`home-widget-${widget.id}-up`} type="button" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-amethyst pointer-coarse:size-9" aria-label={`Move ${meta.name} up`} title="Move up" disabled={index === 0} onClick={() => move(index, -1)}>
+                <ArrowUp aria-hidden />
+              </Button>
+              <Button id={`home-widget-${widget.id}-down`} type="button" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-amethyst pointer-coarse:size-9" aria-label={`Move ${meta.name} down`} title="Move down" disabled={index === list.length - 1} onClick={() => move(index, 1)}>
+                <ArrowDown aria-hidden />
+              </Button>
+            </li>
+          );
+        })}
+      </ol>
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+    </div>
+  );
+}
+
+function QuoteEditor({ quote }: { quote: HomeQuote }) {
+  const save = useSaveSettings();
+  const [value, setValue] = useState(quote);
+  const [shown, setShown] = useState(quote);
+  if (JSON.stringify(shown) !== JSON.stringify(quote)) {
+    setShown(quote);
+    setValue(quote);
+  }
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function update(next: HomeQuote, delay = 700) {
+    setValue(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save({ homeQuote: { text: next.text.trim(), author: next.author.trim() } }), delay);
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <div className="flex min-h-6 items-center gap-2">
+          <Label htmlFor="home-quote">Personal quote</Label>
+          {value.text || value.author ? (
+            <>
+              <ChangedBadge />
+              <ResetIconButton label="the quote" defaultLabel="no quote" onReset={() => update({ text: "", author: "" }, 0)} />
+            </>
+          ) : null}
+        </div>
+        <Textarea
+          id="home-quote"
+          value={value.text}
+          maxLength={MAX_QUOTE_LENGTH}
+          rows={3}
+          placeholder="A line you’d like to see every day."
+          onChange={(event) => update({ ...value, text: event.target.value })}
+          aria-describedby="home-quote-hint"
+          className="min-h-20 resize-y"
+        />
+        <p id="home-quote-hint" className="flex justify-between gap-3 text-xs text-muted-foreground">
+          <span>Leave empty to hide the quote widget.</span>
+          <span className="tabular-nums">
+            {value.text.length}/{MAX_QUOTE_LENGTH}
+          </span>
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="home-quote-author">Attributed to (optional)</Label>
+        <Input id="home-quote-author" value={value.author} maxLength={MAX_QUOTE_AUTHOR_LENGTH} onChange={(event) => update({ ...value, author: event.target.value })} className="h-10" />
+      </div>
     </div>
   );
 }

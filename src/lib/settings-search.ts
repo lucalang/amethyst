@@ -20,6 +20,7 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SearchSection[] = [
       { label: "Achievement celebrations", target: "achievement-notifications-label-setting", keywords: "notification popup confetti" },
       { label: "Sound effects", target: "sound-effects-label-setting", keywords: "audio sound mute volume sfx arcade shop tasks" },
   { label: "SFX Volume", target: "sfx-volume-label-setting", keywords: "audio sound volume loud quiet sfx level" },
+      { label: "Sound pack", target: "sound-pack-label-setting", keywords: "audio sounds voice crystal typewriter 8-bit chiptune marimba interface" },
       { label: "Rare pull cutscenes", target: "pull-cutscenes-label-setting", keywords: "case lootbox animation effect secret prismatic exalted amethyst rarity skip" },
       { label: "New password", target: "password", path: "/settings/password", keywords: "change password security login sign in" },
       { label: "Confirm password", target: "confirm", path: "/settings/password", keywords: "change password repeat confirmation security" },
@@ -61,6 +62,18 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SearchSection[] = [
       { label: "Card title", target: "cardTitle-switch", keywords: "information name cover text" },
       { label: "Card labels", target: "cardLabels-switch", keywords: "information tags cover" },
       { label: "Card progress", target: "cardProgress-switch", keywords: "information status cover" },
+      { label: "Library card style", target: "card-style-label-setting", keywords: "cinema shelf snapshot polaroid classic arrangement cover layout gallery cards" },
+    ],
+  },
+  {
+    area: "Customization", section: "Navigation", path: "/customization/navigation", keywords: "favorites pins menu shortcuts dock", settings: [
+      { label: "Pinned destinations", target: "favorites-label-setting", keywords: "favorites pin star quick links reorder top bar" },
+      { label: "Bottom bar on phones", target: "mobile-nav-label-setting", keywords: "mobile phone dock tabs tab bar navigation" },
+    ],
+  },
+  {
+    area: "Customization", section: "Appearance profiles", path: "/customization/looks", keywords: "profiles presets looks save switch", settings: [
+      { label: "Save your current look", target: "profile-name", keywords: "profile preset save name apply theme" },
     ],
   },
   {

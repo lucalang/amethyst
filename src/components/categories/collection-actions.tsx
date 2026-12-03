@@ -18,12 +18,12 @@ import { ImageUrlField } from "@/components/media/image-url-field";
 import { errorMessage } from "@/components/workspace/client-utils";
 import { apiFetch } from "@/lib/api-client";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/lib/categories";
-import { accentStyle } from "@/lib/collection-identity";
+import { accentStyle, readCollectionIdentity } from "@/lib/collection-identity";
 import { collectionInputSchema, collectionPath, MAX_COLLECTION_DESCRIPTION_LENGTH, type LibraryCategory } from "@/lib/collections";
 import { DEFAULT_PROGRESS_LABEL, MAX_PROGRESS_LABEL_LENGTH } from "@/lib/progress/label";
 import { NO_TEMPLATE, type TemplateSummary } from "@/lib/templates";
 import { cn } from "@/lib/utils";
-import { AccentPicker, ClientCollectionIcon, IconPicker } from "./collection-identity-fields";
+import { AccentPicker, ClientCollectionIcon, IconPicker, IdentityDetailsPicker } from "./collection-identity-fields";
 import { CollectionCoverDialog } from "./collection-cover-dialog";
 
 function CollectionDialog({ open, onOpenChange, collection }: { open: boolean; onOpenChange: (open: boolean) => void; collection?: LibraryCategory }) {
@@ -33,6 +33,7 @@ function CollectionDialog({ open, onOpenChange, collection }: { open: boolean; o
   const [descriptionLength, setDescriptionLength] = useState(collection?.description?.length ?? 0);
   const [icon, setIcon] = useState(collection?.icon ?? null);
   const [accent, setAccent] = useState(collection?.accent_color ?? null);
+  const [identity, setIdentity] = useState(() => readCollectionIdentity(collection?.identity));
   const [template, setTemplate] = useState(collection?.default_template_id ?? NO_TEMPLATE);
   const [shownOpen, setShownOpen] = useState(open);
   if (shownOpen !== open) {
@@ -40,6 +41,7 @@ function CollectionDialog({ open, onOpenChange, collection }: { open: boolean; o
     setDescriptionLength(collection?.description?.length ?? 0);
     setIcon(collection?.icon ?? null);
     setAccent(collection?.accent_color ?? null);
+    setIdentity(readCollectionIdentity(collection?.identity));
     setTemplate(collection?.default_template_id ?? NO_TEMPLATE);
   }
   const templates = useQuery({
@@ -74,6 +76,7 @@ function CollectionDialog({ open, onOpenChange, collection }: { open: boolean; o
             bannerUrl: String(form.get("bannerUrl") ?? ""),
             progressLabel: String(form.get("progressLabel") ?? ""),
             defaultTemplateId: template === NO_TEMPLATE ? null : template,
+            identity,
           });
           if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check the collection details."); return; }
           setPending(true);
@@ -146,6 +149,7 @@ function CollectionDialog({ open, onOpenChange, collection }: { open: boolean; o
               <AccentPicker id={`collection-accent-${key}`} value={accent} onChange={setAccent} disabled={pending} />
             </div>
             <ImageUrlField id={`collection-banner-${key}`} name="bannerUrl" label="Banner" hint="Optional wide artwork for the collection page and its Home card." defaultValue={collection?.banner_url} shape="banner" />
+            <IdentityDetailsPicker id={`collection-identity-${key}`} value={identity} accent={accent} onChange={setIdentity} disabled={pending} />
           </fieldset>
 
           <fieldset className="space-y-4 border-t border-white/[0.07] pt-5">

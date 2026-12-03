@@ -51,6 +51,81 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-03-personalization-expansion",
+    date: "2026-12-03",
+    title: "Make Amethyst yours: profiles, favorites, widgets, scenes and more",
+    intro: "Seven new ways to personalize Amethyst: save whole looks as profiles, give each collection its own identity, pin favorite destinations, add widgets and an ambient scene to Home, pick a sound pack and choose how library cards are arranged.",
+    icon: "palette",
+    highlights: [
+      { kind: "new", feature: "Appearance profiles", text: "Save your theme, effects, card style, Home presentation and sounds under a name, and switch looks in one click." },
+      { kind: "new", feature: "Collection identities", text: "Give a collection its own backdrop and trim on top of its accent, icon and banner." },
+      { kind: "new", feature: "Favorites and a phone dock", text: "Pin up to eight pages and collections to the top bar, or to a dock that follows you on your phone." },
+      { kind: "new", feature: "Home widgets and ambient scenes", text: "A random pick, upcoming releases and a personal quote, plus a rainy window, starfield or aurora behind Home." },
+      { kind: "new", feature: "Sound packs and card styles", text: "Five interface sound sets, and Cinema, Shelf and Snapshot cards alongside Classic." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Appearance profiles",
+          body: "Save how Amethyst looks right now as a named profile and apply it again whenever you like. A profile holds your theme and heading colours, motion and effects, button shape, collection tabs, library density, card style and card details, cover details, artwork frame, Home presentation and ambient scene, and sound pack.",
+          points: [
+            "Apply, rename, update to your current look or delete each profile; up to 24 per account.",
+            "Applying only changes appearance. Collections, entries, Home sections, greeting, widgets, favorites, shortcuts and other preferences are never touched.",
+            "If a profile uses a case theme or frame that's no longer in your inventory, it's marked as partly available and your current choice is kept for that setting.",
+          ],
+          where: "Customization → Appearance profiles",
+          link: { href: "/customization/looks", label: "Open Appearance profiles" },
+        },
+        {
+          title: "Collection identities",
+          body: "Edit a collection to choose a backdrop (Glow, Blueprint, Linen, Constellation or Horizon) and a trim (Gilded, Ribbon or Stitched). Both are drawn in the collection's accent, or your theme's when it has none, faintly behind the content so text stays readable in every theme. The backdrop also tints the collection's card on Home.",
+          where: "A collection → ⋯ → Edit collection → Look",
+          link: { href: "/collections", label: "Go to your collections" },
+        },
+        {
+          title: "Favorites and the phone dock",
+          body: "Pin up to eight destinations, any page or collection, and drag them into your order. They sit behind the star in the top bar, with the first four as quick buttons on wide screens.",
+          points: [
+            "On phones you can switch the bottom bar to a Favorites dock: Home, your first three favorites and More, on every page except full-screen games.",
+            "More always reaches the main areas, every collection and Settings, so nothing essential is ever hidden.",
+            "The original collection tabs remain the default.",
+          ],
+          where: "Customization → Navigation",
+          link: { href: "/customization/navigation", label: "Choose your favorites" },
+        },
+        {
+          title: "Home widgets",
+          body: "A new At a glance section on Home with three widgets you can reorder or hide in Customize Home. Widgets with nothing to show stay out of the way.",
+          points: [
+            "Random pick: a different entry each visit, with a Shuffle button.",
+            "Upcoming releases: entries whose release date is still ahead, soonest first. Set a release date in an entry's Edit details.",
+            "Personal quote: a line of your own, with an optional attribution.",
+          ],
+          where: "Home → Customize Home → Widgets",
+          link: { href: "/", label: "Go Home" },
+        },
+        {
+          title: "Ambient scenes",
+          body: "Choose a quiet backdrop for Home: a rainy window, a drifting starfield or a swaying aurora in your theme's colours. A scrim keeps everything readable, Subtle motion slows the scene down, and with animations off or reduced motion it becomes a still picture.",
+          where: "Home → Customize Home → Presentation",
+          link: { href: "/", label: "Try a scene" },
+        },
+        {
+          title: "Sound packs",
+          body: "Give interface sounds a new voice: Classic, Crystal, Typewriter, 8-bit or Marimba. Packs cover ticking off to-dos, adding items, shop purchases, equipping, case openings and rewards. They follow Sound effects and SFX Volume, choosing a pack is silent, and each Preview click plays one sound. Arcade games keep their own sounds.",
+          where: "Settings → General → Sound pack",
+          link: { href: "/settings#sound-pack-label-setting", label: "Pick a sound pack" },
+        },
+        {
+          title: "Library card styles",
+          body: "Choose how cards in a collection's cover gallery are arranged: Classic, Cinema (details printed inside the artwork with a progress rail), Shelf (wide rows with a small cover, labels and a progress bar) or Snapshot (instant photos with a handwritten caption). Library density, cover details and card information keep working with every style, and the list and table layouts are unchanged.",
+          where: "Customization → Appearance → Library card style",
+          link: { href: "/customization/appearance#card-style-label-setting", label: "Choose a card style" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-03-fifty-achievements",
     date: "2026-12-03",
     title: "50 new achievements and 50× coin rewards",

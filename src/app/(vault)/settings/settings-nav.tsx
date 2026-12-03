@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Frame, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, Bookmark, Compass, Frame, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Item = { href: string; label: string; icon: LucideIcon; active: (pathname: string) => boolean };
@@ -37,6 +37,18 @@ const ITEMS: Item[] = [
     label: "Appearance",
     icon: Sparkles,
     active: (pathname) => pathname.startsWith("/customization/appearance"),
+  },
+  {
+    href: "/customization/navigation",
+    label: "Navigation",
+    icon: Compass,
+    active: (pathname) => pathname.startsWith("/customization/navigation"),
+  },
+  {
+    href: "/customization/looks",
+    label: "Appearance profiles",
+    icon: Bookmark,
+    active: (pathname) => pathname.startsWith("/customization/looks"),
   },
   {
     href: "/settings/editor",

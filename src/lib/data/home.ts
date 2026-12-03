@@ -1,10 +1,13 @@
 import "server-only";
+import { readCollectionIdentity, type CollectionIdentity } from "@/lib/collection-identity";
 import { entryPath } from "@/lib/collections";
 import type { CoverShape } from "@/lib/cover-shape";
 import { fanKey, type FanItem } from "@/lib/home-fan";
 import { MAX_WALL_ENTRIES, type HomeWall } from "@/lib/preferences";
 import { EMPTY_SUMMARY, type LibraryEntry } from "@/lib/progress/library";
+import { RELEASE_HORIZON_DAYS } from "@/lib/home-widgets";
 import type { AuthContext } from "@/lib/supabase/auth";
+import { dateInZone, shiftDate } from "@/lib/tasks/model";
 import { automaticPreviews, chosenPreviews } from "./collection-covers";
 import { loadCollections } from "./collections";
 import { fetchAll } from "./fetch-all";
@@ -14,6 +17,9 @@ import { loadProfile } from "./preferences";
 const VISIT_LIMIT = 7;
 const PIN_LIMIT = 48;
 const TASK_LIMIT = 8;
+/** Random-pick candidates sent with Home, so shuffling never waits for the server. */
+const PICK_POOL = 24;
+const RELEASE_LIMIT = 8;
 
 export type HomePreview = { id: string; title: string; coverUrl: string | null; coverShape: CoverShape; href: string };
 export type HomeCollection = {
@@ -24,6 +30,7 @@ export type HomeCollection = {
   icon: string | null;
   accentColor: string | null;
   bannerUrl: string | null;
+  identity: CollectionIdentity;
   entryCount: number;
   /** Entries with cover artwork, i.e. what the fan picker can offer from this collection. */
   coverCount: number;
@@ -41,6 +48,17 @@ export type HomeContinue = {
 };
 export type HomeFeaturedEntry = { entry: LibraryEntry; collectionName: string; bannerUrl: string | null; href: string };
 export type WallTile = { src: string; shape: CoverShape };
+/** An entry offered by a Home widget. */
+export type HomeWidgetEntry = {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  coverShape: CoverShape;
+  href: string;
+  collectionName: string;
+  accentColor: string | null;
+};
+export type HomeRelease = HomeWidgetEntry & { releaseDate: string };
 export type HomeData = {
   displayName: string;
   avatarUrl: string | null;
@@ -61,6 +79,10 @@ export type HomeData = {
   wallTiles: WallTile[] | null;
   /** The hand-picked wall entries that still exist, in order (for Customize Home). */
   wallPicks: FanItem[];
+  /** A shuffled sample for the Random pick widget (entries with artwork first). */
+  picks: HomeWidgetEntry[];
+  /** Entries whose release date is today or later (from yesterday, so any time zone's today is included), soonest first. */
+  releases: HomeRelease[];
 };
 
 function check<T>(result: { data: T; error: { code?: string } | null }): T {
@@ -75,15 +97,16 @@ export async function loadHome(
   ctx: AuthContext,
   featuredEntryId: Promise<string | null> | string | null = null,
   wallSetting: Promise<HomeWall | null> | HomeWall | null = null,
+  timeZoneSetting: Promise<string> | string = "",
 ): Promise<HomeData> {
   const { supabase } = ctx;
-  const [collections, entries, visits, pins, tasks, favorites, profile, fanRows, coverRows, featuredRequest, wall] = await Promise.all([
+  const [collections, entries, visits, pins, tasks, favorites, profile, fanRows, coverRows, featuredRequest, wall, timeZone] = await Promise.all([
     loadCollections(ctx),
     fetchAll(
       (from, to) =>
         supabase
           .from("entries")
-          .select("id, slug, collection_id, kind, title, cover_url, cover_shape, banner_url, frame, progress_label, created_at, updated_at")
+          .select("id, slug, collection_id, kind, title, cover_url, cover_shape, banner_url, frame, progress_label, release_date, created_at, updated_at")
           .order("updated_at", { ascending: false })
           .order("id")
           .range(from, to),
@@ -117,6 +140,7 @@ export async function loadHome(
     supabase.from("collection_cover_items").select("id, collection_id, entry_id, image_url, image_shape").order("position").then(check),
     featuredEntryId,
     wallSetting,
+    timeZoneSetting,
   ]);
 
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
@@ -219,7 +243,30 @@ export async function loadHome(
   // Nothing usable falls back to the automatic wall rather than an empty stage.
   const wallTiles = wallArt.length ? wallArt : null;
 
+  const accentByCollection = new Map(collections.map((collection) => [collection.id, collection.accent_color ?? null]));
+  const toWidgetEntry = (entry: (typeof entries)[number]): HomeWidgetEntry => ({
+    id: entry.id,
+    title: entry.title,
+    coverUrl: entry.cover_url,
+    coverShape: entry.cover_shape,
+    href: entryPath(entry),
+    collectionName: collectionNames.get(entry.collection_id) ?? "",
+    accentColor: accentByCollection.get(entry.collection_id) ?? null,
+  });
+  const withArt = entries.filter((entry) => entry.cover_url);
+  const picks = sample(withArt.length >= 3 ? withArt : entries, PICK_POOL).map(toWidgetEntry);
+  const today = dateInZone(new Date(), timeZone);
+  const from = shiftDate(today, -1);
+  const until = shiftDate(today, RELEASE_HORIZON_DAYS);
+  const releases = entries
+    .filter((entry): entry is typeof entry & { release_date: string } => Boolean(entry.release_date && entry.release_date >= from && entry.release_date <= until))
+    .sort((a, b) => a.release_date.localeCompare(b.release_date) || a.title.localeCompare(b.title))
+    .slice(0, RELEASE_LIMIT)
+    .map((entry) => ({ ...toWidgetEntry(entry), releaseDate: entry.release_date }));
+
   return {
+    picks,
+    releases,
     // Only the chosen profile name; the sign-in email is never turned into a name.
     displayName: profile?.display_name?.trim() || "",
     avatarUrl: profile?.avatar_url ?? null,
@@ -238,6 +285,7 @@ export async function loadHome(
         icon: collection.icon ?? null,
         accentColor: collection.accent_color ?? null,
         bannerUrl: collection.banner_url ?? null,
+        identity: readCollectionIdentity(collection.identity),
         entryCount: list.length,
         coverCount: list.filter((entry) => entry.cover_url).length,
         previews: chosen ?? automaticPreviews(list),
@@ -273,4 +321,15 @@ export async function loadHome(
       fileName: node.name,
     }];
   }
+}
+
+/** Up to `count` items in random order (partial Fisher–Yates; the input is not changed). */
+function sample<T>(items: readonly T[], count: number): T[] {
+  const pool = [...items];
+  const size = Math.min(count, pool.length);
+  for (let index = 0; index < size; index += 1) {
+    const swap = index + Math.floor(Math.random() * (pool.length - index));
+    [pool[index], pool[swap]] = [pool[swap], pool[index]];
+  }
+  return pool.slice(0, size);
 }

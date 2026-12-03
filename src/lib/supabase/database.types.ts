@@ -83,6 +83,14 @@ export type Database = {
                 { foreignKeyName: "user_achievements_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
               ]
             },
+            "appearance_profiles": {
+              Row: { id: string; user_id: string; name: string; look: NonNullable<Json>; created_at: string; updated_at: string }
+              Insert: { id?: string; user_id?: string; name: string; look: NonNullable<Json>; created_at?: string; updated_at?: string }
+              Update: { id?: string; user_id?: string; name?: string; look?: NonNullable<Json>; created_at?: string; updated_at?: string }
+              Relationships: [
+                { foreignKeyName: "appearance_profiles_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
+              ]
+            },
             "viewer_presets": {
               Row: { id: string; user_id: string; name: string; look: NonNullable<Json>; created_at: string; updated_at: string }
               Insert: { id?: string; user_id?: string; name: string; look: NonNullable<Json>; created_at?: string; updated_at?: string }
@@ -124,9 +132,9 @@ export type Database = {
               ]
             },
             "collections": {
-              Row: { id: string; user_id: string; name: string; slug: string; description: string; legacy_slug: string | null; position: number; icon: string | null; accent_color: string | null; banner_url: string | null; progress_label: string | null; default_template_id: string | null; layout: string; created_at: string; updated_at: string }
-              Insert: { id?: string; user_id?: string; name: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; created_at?: string; updated_at?: string }
-              Update: { id?: string; user_id?: string; name?: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; created_at?: string; updated_at?: string }
+              Row: { id: string; user_id: string; name: string; slug: string; description: string; legacy_slug: string | null; position: number; icon: string | null; accent_color: string | null; banner_url: string | null; progress_label: string | null; default_template_id: string | null; layout: string; identity: NonNullable<Json>; created_at: string; updated_at: string }
+              Insert: { id?: string; user_id?: string; name: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; identity?: NonNullable<Json>; created_at?: string; updated_at?: string }
+              Update: { id?: string; user_id?: string; name?: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; identity?: NonNullable<Json>; created_at?: string; updated_at?: string }
               Relationships: [
                 { foreignKeyName: "collections_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
                 { foreignKeyName: "collections_default_template_fkey"; columns: ["user_id", "default_template_id"]; isOneToOne: false; referencedRelation: "workspace_templates"; referencedColumns: ["user_id", "id"] },
@@ -331,14 +339,17 @@ isOneToOne: false
                 },"entries": {
                   Row: {
                     workspace_theme: string | null;
+                    release_date: string | null;
                     "cover_shape": "square" | "portrait","frame": string | null,"collection_id": string,"banner_url": string | null,"cover_url": string | null,"created_at": string,"id": string,"kind": string,"metadata": NonNullable<Json>,"platform": string | null,"progress_label": string | null,"slug": string,"title": string,"updated_at": string,"user_id": string,"version": number
                   }
                   Insert: {
                     workspace_theme?: string | null;
+                    release_date?: string | null;
                     "cover_shape"?: "square" | "portrait","frame"?: string | null,"collection_id": string,"banner_url"?: string | null,"cover_url"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"metadata"?: NonNullable<Json>,"platform"?: string | null,"progress_label"?: string | null,"slug"?: string,"title": string,"updated_at"?: string,"user_id"?: string,"version"?: number
                   }
                   Update: {
                     workspace_theme?: string | null;
+                    release_date?: string | null;
                     "cover_shape"?: "square" | "portrait","frame"?: string | null,"collection_id"?: string,"banner_url"?: string | null,"cover_url"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"metadata"?: NonNullable<Json>,"platform"?: string | null,"progress_label"?: string | null,"slug"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string,"version"?: number
                   }
                   Relationships: [

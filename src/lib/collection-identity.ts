@@ -82,3 +82,41 @@ export function accentStyle(accent: string | null | undefined): CSSProperties | 
     "--ring": "var(--ca)",
   } as CSSProperties;
 }
+
+/**
+ * Optional visual details per collection, stored in `collections.identity`. Ids are stored; never
+ * rename them. Both are drawn with the collection's (contrast-safe) accent, or the theme accent
+ * when it has none, at low strength behind content so text keeps its contrast in every theme.
+ * New options need an entry here and their CSS in components/categories/collection-identity.css.
+ */
+export const COLLECTION_BACKDROP_IDS = ["none", "glow", "grid", "linen", "dots", "horizon"] as const;
+export type CollectionBackdrop = (typeof COLLECTION_BACKDROP_IDS)[number];
+export const COLLECTION_BACKDROPS: Record<CollectionBackdrop, { name: string; description: string }> = {
+  none: { name: "None", description: "The theme's own background." },
+  glow: { name: "Glow", description: "A soft wash of the accent from above." },
+  grid: { name: "Blueprint", description: "Fine drafting lines that fade as you scroll." },
+  linen: { name: "Linen", description: "A woven, bookcloth texture." },
+  dots: { name: "Constellation", description: "Scattered points of light." },
+  horizon: { name: "Horizon", description: "Bands of colour like a low sunset." },
+};
+
+export const COLLECTION_TRIM_IDS = ["none", "gilded", "ribbon", "stitched"] as const;
+export type CollectionTrim = (typeof COLLECTION_TRIM_IDS)[number];
+export const COLLECTION_TRIMS: Record<CollectionTrim, { name: string; description: string }> = {
+  none: { name: "None", description: "A clean header." },
+  gilded: { name: "Gilded", description: "Fine double rules and corner brackets." },
+  ribbon: { name: "Ribbon", description: "A bookmark ribbon hanging from the header." },
+  stitched: { name: "Stitched", description: "A dashed seam around the header and icon." },
+};
+
+export type CollectionIdentity = { backdrop: CollectionBackdrop; trim: CollectionTrim };
+export const DEFAULT_COLLECTION_IDENTITY: CollectionIdentity = { backdrop: "none", trim: "none" };
+
+/** Stored identity with unknown or missing values falling back to none. */
+export function readCollectionIdentity(raw: unknown): CollectionIdentity {
+  const source = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  return {
+    backdrop: COLLECTION_BACKDROP_IDS.includes(source.backdrop as CollectionBackdrop) ? (source.backdrop as CollectionBackdrop) : "none",
+    trim: COLLECTION_TRIM_IDS.includes(source.trim as CollectionTrim) ? (source.trim as CollectionTrim) : "none",
+  };
+}

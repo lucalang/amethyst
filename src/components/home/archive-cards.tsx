@@ -10,6 +10,7 @@ import { collectionPath } from "@/lib/collections";
 import type { HomeCollection, HomeContinue } from "@/lib/data/home";
 import { entryProgress } from "@/lib/progress/library";
 import { cn } from "@/lib/utils";
+import "@/components/categories/collection-identity.css";
 
 export function ContinueCard({ item }: { item: HomeContinue }) {
   const { entry, file } = item;
@@ -74,7 +75,14 @@ export function CollectionCard({ collection }: { collection: HomeCollection }) {
           <span className="absolute inset-x-0 bottom-0 h-[1.5px] bg-linear-to-r from-(--tone) via-(--tone)/45 to-transparent opacity-75" />
         </span>
       ) : (
-        <span aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(60%_90%_at_0%_0%,color-mix(in_oklab,var(--tone)_12%,transparent),transparent_70%)]" />
+        <>
+          <span aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(60%_90%_at_0%_0%,color-mix(in_oklab,var(--tone)_12%,transparent),transparent_70%)]" />
+          {collection.identity.backdrop !== "none" ? (
+            <span aria-hidden className="collection-identity-card absolute inset-0 -z-10 overflow-hidden rounded-[inherit]" data-backdrop={collection.identity.backdrop}>
+              <span className="collection-backdrop" />
+            </span>
+          ) : null}
+        </>
       )}
       {collection.previews.length ? (
         <CoverStack previews={collection.previews} hoverGroup />

@@ -6,13 +6,14 @@
  * sound is first played, which always follows a player action.
  */
 
-import { sfxLevel } from "@/lib/sfx-volume";
+import { SOUND_PACK_VOICES } from "@/components/layout/sound-packs";
+import { sfxLevel, soundPack } from "@/lib/sfx-volume";
 
 /** `attack`: seconds to reach full volume (default 10 ms); `filter`: a lowpass cutoff that warms a tone. */
 type Tone = { freq: number; to?: number; duration: number; type?: OscillatorType; volume?: number; delay?: number; attack?: number; filter?: number };
 /** `to`: the filter sweeps to this frequency over the sound; `q`: filter resonance. */
 type Noise = { noise: true; duration: number; volume?: number; filter?: BiquadFilterType; freq?: number; to?: number; q?: number; delay?: number; attack?: number };
-type Part = Tone | Noise;
+export type Part = Tone | Noise;
 
 export const SOUNDS = {
   move: [{ freq: 220, to: 180, duration: 0.05, type: "triangle", volume: 0.05 }],
@@ -371,15 +372,24 @@ function busFor(ctx: AudioContext, name: string): AudioNode {
   return warBus;
 }
 
+/** An interface effect in the chosen sound pack's voice (games call `playSound` and keep their own). */
+export function playInterfaceSound(name: SoundName, pitch = 1, pack = soundPack()) {
+  playParts(name, SOUND_PACK_VOICES[pack]?.[name] ?? SOUNDS[name], pitch);
+}
+
 /** Play a named effect; `pitch` raises or lowers every tone (1 = unchanged). */
 export function playSound(name: SoundName, pitch = 1) {
+  playParts(name, SOUNDS[name], pitch);
+}
+
+function playParts(name: string, parts: readonly Part[], pitch: number) {
   const level = sfxLevel();
   if (level <= 0) return;
   const ctx = audio();
   if (!ctx || ctx.state === "closed") return;
   const start = ctx.currentTime + 0.005;
   const out = busFor(ctx, name);
-  for (const part of SOUNDS[name] as Part[]) {
+  for (const part of parts) {
     const at = start + (part.delay ?? 0);
     const gain = ctx.createGain();
     const volume = (part.volume ?? 0.08) * level;

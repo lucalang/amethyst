@@ -11,6 +11,7 @@ import { SwitchSetting } from "./setting-controls";
 import { SettingRow, SettingsGroup, SettingsHeader, resetFor } from "./settings-ui";
 import { PullCutscenesSetting } from "./pull-cutscenes-setting";
 import { SfxVolumeSetting } from "./sfx-volume-setting";
+import { SoundPackSetting } from "./sound-pack-setting";
 import { SlimModeSetting } from "./slim-mode-setting";
 import { StartupSetting } from "./startup-setting";
 import { TimeZoneSetting } from "./time-zone-setting";
@@ -92,6 +93,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             reset={resetFor(preferences, ["sfxVolume"], "100%")}
           >
             <SfxVolumeSetting value={preferences.sfxVolume} labelId="sfx-volume-label" />
+          </SettingRow>
+          <SettingRow
+            labelId="sound-pack-label"
+            label="Sound pack"
+            description="The voice of interface sounds: ticking off to-dos, shop purchases, case openings and rewards. It follows Sound effects and SFX Volume; Arcade games keep their own sounds."
+            reset={resetFor(preferences, ["soundPack"], "Classic")}
+          >
+            <SoundPackSetting value={preferences.soundPack} labelId="sound-pack-label" />
           </SettingRow>
           {preferences.slimMode ? null : (
             <SettingRow

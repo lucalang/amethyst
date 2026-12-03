@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { categoryNameSchema } from "@/lib/categories";
-import { ICON_NAME_PATTERN } from "@/lib/collection-identity";
+import { COLLECTION_BACKDROP_IDS, COLLECTION_TRIM_IDS, ICON_NAME_PATTERN } from "@/lib/collection-identity";
 import { progressLabelSchema } from "@/lib/progress/label";
 import { artworkUrl } from "@/lib/validation/entries";
 
@@ -20,6 +20,8 @@ export type LibraryCategory = {
   default_template_id?: string | null;
   /** Saved layout id (see lib/collection-layouts); unknown values show the gallery. */
   layout?: string;
+  /** Optional backdrop and trim (see readCollectionIdentity); unknown values show none. */
+  identity?: unknown;
 };
 
 export const MAX_COLLECTION_DESCRIPTION_LENGTH = 1000;
@@ -55,12 +57,13 @@ export const collectionInputSchema = z
     bannerUrl: artworkUrl.nullable().optional(),
     progressLabel: progressLabelSchema.nullable().optional(),
     defaultTemplateId: z.uuid().nullable().optional(),
+    identity: z.object({ backdrop: z.enum(COLLECTION_BACKDROP_IDS), trim: z.enum(COLLECTION_TRIM_IDS) }).strict().optional(),
   })
   .strict();
 export type CollectionInput = z.input<typeof collectionInputSchema>;
 
 /** Columns every collection read needs for names, identity and entry defaults. */
-export const COLLECTION_COLUMNS = "id, name, slug, description, icon, accent_color, banner_url, progress_label, default_template_id, layout";
+export const COLLECTION_COLUMNS = "id, name, slug, description, icon, accent_color, banner_url, progress_label, default_template_id, layout, identity";
 
 /** API input → table columns (only the keys that were sent). */
 export function collectionColumns(input: z.output<typeof collectionInputSchema>) {
@@ -72,6 +75,7 @@ export function collectionColumns(input: z.output<typeof collectionInputSchema>)
     ...(input.bannerUrl !== undefined ? { banner_url: input.bannerUrl } : {}),
     ...(input.progressLabel !== undefined ? { progress_label: input.progressLabel } : {}),
     ...(input.defaultTemplateId !== undefined ? { default_template_id: input.defaultTemplateId } : {}),
+    ...(input.identity !== undefined ? { identity: input.identity } : {}),
   };
 }
 

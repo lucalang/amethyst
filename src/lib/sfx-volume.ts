@@ -3,6 +3,8 @@
  * settings provider so every synth (games, interface, Coin Slots, Vault, cutscenes) reads one
  * value at play time. `SFX_BOOST` raises the overall loudness; compressors keep peaks in check.
  */
+import { DEFAULT_SOUND_PACK, type SoundPackId } from "@/lib/sound-packs";
+
 const SFX_BOOST = 1.7;
 
 let volume = 1;
@@ -15,4 +17,15 @@ export function setSfxVolume(percent: number) {
 /** Multiplier for a synth's output level; 0 means silent. */
 export function sfxLevel() {
   return volume * SFX_BOOST;
+}
+
+let pack: SoundPackId = DEFAULT_SOUND_PACK;
+
+/** The Sound pack setting, mirrored like the volume so interface sounds read it at play time. */
+export function setSoundPack(id: SoundPackId) {
+  pack = id;
+}
+
+export function soundPack(): SoundPackId {
+  return pack;
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { loadPreferences } from "@/lib/data/preferences";
 import { DEFAULT_SETTINGS } from "@/lib/preferences";
 import { requireUser } from "@/lib/supabase/auth";
-import { ButtonShapeSetting, CollectionNavSetting, DensitySetting, HoverScaleSetting, IntroFrequencySetting, MotionSetting } from "../appearance-controls";
+import { ButtonShapeSetting, CardStyleSetting, CollectionNavSetting, DensitySetting, HoverScaleSetting, IntroFrequencySetting, MotionSetting } from "../appearance-controls";
 import { CardInfoSetting } from "../card-info-setting";
 import { PinStyleSetting } from "../pin-style-setting";
 import { SwitchSetting } from "../setting-controls";
@@ -99,6 +99,14 @@ export default async function AppearancePage() {
             reset={resetFor(preferences, ["libraryDensity"], "Comfortable")}
           >
             <DensitySetting value={preferences.libraryDensity} labelId="density-label" />
+          </SettingRow>
+          <SettingRow
+            labelId="card-style-label"
+            label="Library card style"
+            description="How cards in a collection’s cover gallery arrange the cover, title, progress and labels. Density, cover details and card information below still apply; list and table layouts are unchanged."
+            reset={resetFor(preferences, ["cardStyle"], "Classic")}
+          >
+            <CardStyleSetting value={preferences.cardStyle} labelId="card-style-label" />
           </SettingRow>
           <SettingRow
             labelId="pin-style-label"

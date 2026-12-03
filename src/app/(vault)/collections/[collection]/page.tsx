@@ -13,7 +13,8 @@ import { MediaImage } from "@/components/media/media-image";
 import { ShowcaseButton, ShowcaseProvider } from "@/components/showcase/showcase-provider";
 import { CollectionFilmButton } from "@/components/showcase/collection-film";
 import { Button } from "@/components/ui/button";
-import { accentStyle } from "@/lib/collection-identity";
+import { accentStyle, readCollectionIdentity } from "@/lib/collection-identity";
+import "@/components/categories/collection-identity.css";
 import { cn } from "@/lib/utils";
 import { loadCollection } from "@/lib/data/collections";
 import { collectionPath } from "@/lib/collections";
@@ -72,12 +73,13 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   const display = { title: preferences.cardTitle, labels: preferences.cardLabels, progress: preferences.cardProgress };
   const accent = accentStyle(collection.accent_color);
   const banner = collection.banner_url;
+  const identity = readCollectionIdentity(collection.identity);
 
   const icon = (
     <span
       aria-hidden
       className={cn(
-        "grid shrink-0 place-items-center rounded-xl border",
+        "collection-icon grid shrink-0 place-items-center rounded-xl border",
         banner ? "size-12 shadow-[0_12px_28px_-10px_rgb(var(--shadow-rgb)/0.85)] backdrop-blur-md md:size-13" : "mt-0.5 size-12",
         accent
           ? cn(
@@ -133,9 +135,10 @@ export default async function LibraryPage({ params, searchParams }: Props) {
         <LibrarySearchProvider library={library} search={search}>
           <CollectionLayoutProvider collectionId={collection.id} initial={collection.layout}>
           <ShowcaseProvider name={collection.name} viewerPresets={viewerPresets} icon={<CollectionIcon icon={collection.icon} strokeWidth={1.75} />}>
-          <section aria-labelledby="library-heading">
+          <section aria-labelledby="library-heading" className="collection-identity" data-backdrop={identity.backdrop} data-trim={identity.trim}>
+            {identity.backdrop !== "none" ? <div aria-hidden className="collection-backdrop" style={accent} /> : null}
             {banner ? (
-              <header className="scroll-fade enter enter-soft mb-6" style={accent}>
+              <header className="collection-head scroll-fade enter enter-soft mb-6" style={accent}>
                 <div
                   className={cn(
                     "relative overflow-hidden rounded-xl border bg-surface",
@@ -184,7 +187,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
                 </div>
               </header>
             ) : (
-              <header className="scroll-fade mb-6 flex flex-wrap items-center justify-between gap-5 border-b border-white/[0.08] pb-6" style={accent}>
+              <header className="collection-head scroll-fade mb-6 flex flex-wrap items-center justify-between gap-5 border-b border-white/[0.08] pb-6" style={accent}>
                 <div className="enter flex min-w-0 flex-1 basis-full items-start gap-3.5 sm:basis-0">
                   {icon}
                   <div className="min-w-0">
@@ -209,6 +212,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               clearHref={path}
               density={preferences.libraryDensity}
               pinStyle={preferences.pinStyle}
+              cardStyle={preferences.cardStyle}
               display={display}
               labelNames={labelNames}
             />

@@ -1,0 +1,132 @@
+/*
+ * Library card styles (lib/card-styles.ts). The classic card keeps globals.css; these only add
+ * what each arrangement needs. Hover motion reuses the shared .poster-card rules, and every
+ * transition here is dropped with reduced motion or Animation intensity Off.
+ */
+
+/* Cinema: deep scrim so white type stays readable on any artwork. */
+.card-style-cinema .cinema-scrim {
+  background: linear-gradient(to top, rgb(0 0 0 / 0.94), rgb(0 0 0 / 0.72) 45%, transparent);
+  pointer-events: none;
+}
+.card-style-cinema .cinema-title {
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.8);
+}
+.card-style-cinema:hover .poster-title {
+  color: #fff;
+}
+.card-style-cinema .poster-frame {
+  box-shadow: 0 18px 36px -22px rgb(var(--shadow-rgb) / calc(0.9 * var(--shadow-alpha, 1)));
+}
+
+/* Shelf: a gentler lift for wide cards and an accent edge on hover and focus. */
+.poster-card.card-style-shelf:hover {
+  translate: 0 -3px;
+  scale: calc(1 + (var(--card-hover-scale, 1.05) - 1) / 4);
+}
+.card-style-shelf .shelf-panel {
+  transition:
+    border-color 200ms ease,
+    box-shadow 300ms var(--ease-out-soft, ease-out),
+    background-color 200ms ease;
+}
+.card-style-shelf:hover .shelf-panel {
+  border-color: rgb(var(--accent-rgb) / 0.45);
+  background-color: color-mix(in oklab, var(--surface) 80%, rgb(var(--accent-rgb) / 0.12));
+  box-shadow: 0 18px 40px -26px rgb(var(--accent-rgb) / 0.7);
+}
+.card-style-shelf:has(.poster-link:focus-visible) .shelf-panel {
+  border-color: var(--amethyst);
+  box-shadow: 0 0 0 2px var(--amethyst);
+}
+.card-style-shelf .shelf-cover {
+  width: var(--shelf-cover, 4.5rem);
+}
+.card-style-shelf:hover .poster-frame,
+.card-style-shelf:has(.poster-link:focus-visible) .poster-frame {
+  box-shadow: none;
+}
+
+/* Snapshot: a paper matte with a handwritten caption; each card rests at a slight tilt. */
+.card-style-polaroid .snapshot-matte {
+  padding: 0.5rem 0.5rem 0.35rem;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #faf8f3, #efebe2);
+  color: #2b2631;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 14px 30px -18px rgb(0 0 0 / 0.85),
+    0 2px 6px rgb(0 0 0 / 0.25);
+}
+.card-style-polaroid {
+  rotate: var(--snap-tilt, 0deg);
+  transition:
+    translate 320ms var(--ease-spring),
+    scale 320ms var(--ease-spring),
+    rotate 320ms var(--ease-spring);
+}
+li:nth-child(3n + 1) > .card-style-polaroid {
+  --snap-tilt: -1.4deg;
+}
+li:nth-child(3n + 2) > .card-style-polaroid {
+  --snap-tilt: 0.9deg;
+}
+li:nth-child(5n + 3) > .card-style-polaroid {
+  --snap-tilt: -0.5deg;
+}
+.card-style-polaroid:hover,
+.card-style-polaroid:has(.poster-link:focus-visible) {
+  rotate: 0deg;
+}
+.card-style-polaroid .snapshot-title {
+  font-family: var(--font-patrick-hand), "Comic Sans MS", cursive;
+  color: #2b2631;
+}
+.poster-card.card-style-polaroid:hover .poster-title,
+.card-style-polaroid:has(.poster-link:focus-visible) .poster-title {
+  color: #2b2631;
+}
+.card-style-polaroid .snapshot-meta {
+  color: #5f5866;
+}
+.card-style-polaroid .snapshot-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  border: 1px solid #8a8291;
+}
+.card-style-polaroid .snapshot-dot[data-on="true"] {
+  border-color: #6d4bb8;
+  background: #6d4bb8;
+}
+.card-style-polaroid .snapshot-stamp {
+  rotate: -8deg;
+  padding: 0.05rem 0.4rem;
+  border: 2px solid rgb(255 255 255 / 0.9);
+  border-radius: 3px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgb(109 75 184 / 0.85);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.4);
+}
+.card-style-polaroid .poster-pin {
+  translate: 0.4rem 0.4rem;
+}
+.card-style-polaroid:has(.poster-link:focus-visible) .snapshot-matte {
+  box-shadow:
+    0 0 0 2px var(--amethyst),
+    0 14px 30px -18px rgb(0 0 0 / 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-style-polaroid,
+  .card-style-shelf .shelf-panel {
+    transition: none;
+  }
+}
+:root[data-motion="off"] :is(.card-style-polaroid, .card-style-shelf .shelf-panel) {
+  transition: none;
+}
