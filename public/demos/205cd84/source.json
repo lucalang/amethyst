@@ -1,6 +1,0 @@
-{
-  "sha": "205cd8435d120c4f93a3dd7ab155833242c8d9dd",
-  "mode": "static-fixture",
-  "libraryPage": "src/app/(vault)/[collection]/page.tsx",
-  "entry": "src/components/version-history/launch-preview/preview.tsx"
-}

@@ -1,21 +1,25 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
-import { build, transform, type Plugin } from "esbuild";
+import { build, transform, type Loader, type Metafile, type OnLoadArgs, type Plugin } from "esbuild";
 import { compile } from "@tailwindcss/node";
 import ts from "typescript";
 import { BROWSER_DEMO_SPECS, findBrowserDemoSpec, type BrowserDemoSpec, type FocusDemoSpec } from "../src/lib/browser-version-demos";
+import { compileModule, hash, linkDemos, type DemoRecord, type Unit } from "./demo-packs";
 
 /**
- * Builds the browser-only historical demos in public/demos/<sha>. Each demo bundles the real
- * source of its commit (via `git archive`) with small adapters for Next.js, the API client and
- * images, so it runs as static files with no server, account or network access.
+ * Builds the browser-only historical demos in public/demos/<sha>. Each demo runs the real source of
+ * its commit (via `git archive`) with small adapters for Next.js, the API client and images, so it
+ * runs as static files with no server, account or network access. Demos share every module and style
+ * they have in common (see scripts/demo-packs.ts), so the build always links all registered demos;
+ * finished demos are cached in node_modules/.cache/amethyst-demos and only rebuilt when they or the
+ * builder change.
  *
- *   npm run demos:preview                 # every registered demo
- *   npm run demos:preview -- --sha 3c27ef5
- *   npm run demos:preview -- --surface app    # only whole-app demos
+ *   npm run demos:preview                 # every registered demo (cached ones are reused)
+ *   npm run demos:preview -- --sha 3c27ef5    # rebuild one demo, then relink
+ *   npm run demos:preview -- --surface app    # rebuild whole-app demos, then relink
  *
  * To add a demo, register it in src/lib/browser-version-demos.ts: `workspace` reuses the
  * launch-era library preview; `focus` mounts only the routes listed in the spec.
@@ -188,7 +192,10 @@ function migrationsOf(sha: string) {
     .replace(/create extension if not exists (pg_cron|pg_net)[^;]*;/gi, ""));
 }
 
-function appManifestModule(files: AppFiles, sha: string) {
+/** Imports of generated modules are relative to the snapshot, so the same commit always yields the same module. */
+const snapshotSpecifier = (snapshot: string, file: string) => JSON.stringify(`./${path.relative(snapshot, file)}`);
+
+function appManifestModule(files: AppFiles, sha: string, snapshot: string) {
   const modules = new Map<string, string>();
   const ref = (file: string) => {
     if (!modules.has(file)) modules.set(file, `M${modules.size}`);
@@ -197,7 +204,7 @@ function appManifestModule(files: AppFiles, sha: string) {
   const pages = files.pages.map((page) => `{ pattern: ${JSON.stringify(page.pattern)}, page: ${ref(page.page)}.default, layouts: [${page.layouts.map((layout) => `${ref(layout)}.default`).join(", ")}], notFound: ${page.notFound ? `${ref(page.notFound)}.default` : "null"} }`);
   const routes = files.routes.map((route) => `{ pattern: ${JSON.stringify(route.pattern)}, module: ${ref(route.file)} }`);
   const rootNotFound = files.rootNotFound ? `${ref(files.rootNotFound)}.default` : "null";
-  return `${[...modules].map(([file, name]) => `import * as ${name} from ${JSON.stringify(file)};`).join("\n")}
+  return `${[...modules].map(([file, name]) => `import * as ${name} from ${snapshotSpecifier(snapshot, file)};`).join("\n")}
 export const PAGES = [${pages.join(",\n")}];
 export const API_ROUTES = [${routes.join(",\n")}];
 export const ROOT_NOT_FOUND = ${rootNotFound};
@@ -372,7 +379,7 @@ function pageModule(source: string, filename: string, serverData: Readonly<Recor
 
 /** The generated `historical/focus-routes` module: every route of the spec, imported from the snapshot. */
 function focusRoutesModule(spec: FocusDemoSpec, snapshot: string) {
-  const file = (relative: string) => JSON.stringify(path.join(snapshot, relative));
+  const file = (relative: string) => snapshotSpecifier(snapshot, path.join(snapshot, relative));
   const imports: string[] = [];
   const routes = spec.routes.map((route, index) => {
     const base = `path: ${JSON.stringify(route.path)}, label: ${JSON.stringify(route.label)}`;
@@ -385,7 +392,7 @@ function focusRoutesModule(spec: FocusDemoSpec, snapshot: string) {
       return `{ ${base}, kind: "page", Component: R${index} }`;
     }
     if ("adapter" in route) {
-      imports.push(`import R${index} from ${JSON.stringify(path.join(adapters, `demo-${route.adapter}.tsx`))};`);
+      imports.push(`import R${index} from ${JSON.stringify(`demo-adapter/demo-${route.adapter}.tsx`)};`);
       return `{ ${base}, kind: "component", props: {}, Component: R${index} }`;
     }
     imports.push(`import { ${route.component.export} as R${index} } from ${file(route.component.module)};`);
@@ -397,18 +404,58 @@ function focusRoutesModule(spec: FocusDemoSpec, snapshot: string) {
   return `${imports.join("\n")}\n${arcade}\nexport const ROUTES = [${routes.join(",\n")}];\n`;
 }
 
+/**
+ * Namespaces the app's storage keys and event names ("archive:…") so demos never share state with the
+ * real app: each literal starting with "archive:" is prefixed at runtime with the demo's `__demoNs`
+ * ("amethyst:preview:<sha>:"). The prefix isn't written into the module, so an unchanged file stays
+ * identical across demos and is stored once.
+ */
+function namespaceStorageKeys(source: string, filename: string) {
+  const positions = [...source.matchAll(/(["'`])archive:/g)].map((match) => match.index);
+  if (!positions.length) return source;
+  const parsed = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, filename.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const literals: ts.Node[] = [];
+  const collect = (node: ts.Node) => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node)) literals.push(node);
+    ts.forEachChild(node, collect);
+  };
+  collect(parsed);
+  const unsupported = (node: ts.Node) => new Error(`${filename}: can't namespace the storage key ${node.getText(parsed)} for demos.`);
+  const edits: { at: number; remove: number; text: string }[] = [];
+  for (const position of positions) {
+    const node = literals.find((literal) => literal.getStart(parsed) <= position && position < literal.end);
+    // Comments and JSX text aren't values; nothing to namespace.
+    if (!node) continue;
+    if (node.getStart(parsed) !== position) throw unsupported(node);
+    const parent = node.parent;
+    if (ts.findAncestor(node, (ancestor) => ts.isTypeNode(ancestor) || ts.isInterfaceDeclaration(ancestor) || ts.isTypeAliasDeclaration(ancestor) ? true : ts.isStatement(ancestor) ? "quit" : false)) continue;
+    if (ts.isPropertySignature(parent) || ts.isMethodSignature(parent)) continue;
+    if (ts.isTaggedTemplateExpression(parent) || ts.isTaggedTemplateExpression(parent.parent) || ts.isEnumMember(parent) ||
+      ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent) || ts.isExternalModuleReference(parent)) throw unsupported(node);
+    if (!ts.isStringLiteral(node)) {
+      edits.push({ at: position + 1, remove: 0, text: "${__demoNs}" });
+      continue;
+    }
+    const keyed = (ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent) || ts.isMethodDeclaration(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent)) && parent.name === node;
+    const text = node.getText(parsed);
+    edits.push({ at: position, remove: text.length, text: keyed ? `[__demoNs+${text}]` : ts.isJsxAttribute(parent) ? `{__demoNs+${text}}` : `(__demoNs+${text})` });
+  }
+  let result = source;
+  for (const edit of edits.sort((a, b) => b.at - a.at)) result = result.slice(0, edit.at) + edit.text + result.slice(edit.at + edit.remove);
+  return result;
+}
+
 function exists(file: string) {
   return existsSync(file);
 }
 
-async function buildPreview(spec: BrowserDemoSpec) {
+async function buildPreview(spec: BrowserDemoSpec): Promise<Omit<DemoRecord, "key">> {
   const SHA = spec.sha;
   const shortSha = SHA.slice(0, 7);
   const focus = spec.surface === "focus" ? spec : null;
   const app = spec.surface === "app";
   const legacy = spec.surface === "workspace" && spec.defaultPath === "/";
   const snapshot = mkdtempSync(path.join(tmpdir(), "amethyst-launch-preview-"));
-  const output = path.join(root, "public/demos", shortSha);
   const libraryPage = spec.surface !== "workspace" ? null : path.join(snapshot, legacy ? "src/app/(vault)/page.tsx" : "src/app/(vault)/[collection]/page.tsx");
   const pages = new Map(focus?.routes.flatMap((route) => ("page" in route ? [[path.join(snapshot, route.page), route.serverData ?? {}] as const] : [])) ?? []);
   try {
@@ -426,7 +473,8 @@ async function buildPreview(spec: BrowserDemoSpec) {
         builder.onResolve({ filter: /^\.\/media-image$/ }, (args) => args.importer.startsWith(snapshot) ? { path: path.join(adapters, "media.tsx") } : undefined);
         builder.onResolve({ filter: /^historical\/focus-routes$/ }, () => ({ path: "focus-routes", namespace: "preview" }));
         builder.onResolve({ filter: /^historical\/app-manifest$/ }, () => ({ path: "app-manifest", namespace: "preview" }));
-        builder.onLoad({ filter: /^app-manifest$/, namespace: "preview" }, () => ({ contents: appManifestModule(appFiles!, SHA), loader: "js", resolveDir: snapshot }));
+        builder.onLoad({ filter: /^app-manifest$/, namespace: "preview" }, () => ({ contents: appManifestModule(appFiles!, SHA, snapshot), loader: "js", resolveDir: snapshot }));
+        builder.onResolve({ filter: /^demo-adapter\// }, (args) => ({ path: path.join(adapters, args.path.slice("demo-adapter/".length)) }));
         if (app) {
           builder.onResolve({ filter: /^@supabase\/(ssr|supabase-js)$/ }, () => ({ path: path.join(adapters, "app-runtime/supabase.ts") }));
           builder.onResolve({ filter: /^(server-only|client-only)$/ }, () => ({ path: "empty", namespace: "preview" }));
@@ -484,39 +532,44 @@ async function buildPreview(spec: BrowserDemoSpec) {
           if (app && args.path.startsWith(snapshot)) source = markServerModule(source, args.path);
           sources.push(source);
           if (!args.path.startsWith(snapshot)) return;
-          // Namespace the app's storage keys ("archive:…") so demos never share state with the real app.
-          return { contents: source.replace(/(["'`])archive:/g, `$1amethyst:preview:${shortSha}:archive:`), loader: args.path.endsWith(".tsx") ? "tsx" : "ts" };
+          return { contents: namespaceStorageKeys(source, args.path), loader: args.path.endsWith(".tsx") ? "tsx" : "ts" };
         });
       },
     };
-    // Bundle into a temporary folder first so a failed build never leaves a half-written demo.
-    const staging = path.join(snapshot, ".preview-out");
+    const routes = app ? appFiles!.pages.map((page) => page.pattern) : focus ? [...focus.routes.map((route) => route.path), ...(focus.routes.some((route) => "game" in route) ? ["/arcade"] : [])] : null;
+    const preview = { sha: shortSha, defaultPath: spec.defaultPath, legacy, routes, scope: { label: spec.scope.label, limitations: spec.scope.limitations ?? [] }, admin: spec.surface === "app" && Boolean(spec.admin) };
+    const define = {
+      "process.env.NODE_ENV": '"production"',
+      "process.env": app ? "globalThis.__demoEnv" : "{}",
+      // Set at runtime from the demo's index.html, so adapters compile the same for every demo.
+      __PREVIEW_SHA__: "__demoPreview.sha",
+      __PREVIEW_DEFAULT_PATH__: "__demoPreview.defaultPath",
+      __PREVIEW_LEGACY__: "__demoPreview.legacy",
+      __PREVIEW_ROUTES__: "__demoPreview.routes",
+      __PREVIEW_SCOPE__: "__demoPreview.scope",
+      __PREVIEW_ADMIN__: "__demoPreview.admin",
+    };
+    // Bundling discovers the module graph with the plugin's resolution and loading; every module is then
+    // compiled on its own so that demos can share it.
+    const loaded = new Map<string, { contents: string | Uint8Array; loader: Loader }>();
+    const entryPoint = path.join(adapters, app ? "app-runtime/app.tsx" : focus ? "focus.tsx" : "preview.tsx");
     const bundled = await build({
-      metafile: Boolean(process.env.DEMO_METAFILE),
-      entryPoints: [path.join(adapters, app ? "app-runtime/app.tsx" : focus ? "focus.tsx" : "preview.tsx")],
-      outfile: path.join(staging, "preview.js"),
+      metafile: true,
+      write: false,
+      entryPoints: [entryPoint],
+      outfile: path.join(snapshot, ".preview-out/preview.js"),
       bundle: true,
-      minify: true,
       jsx: "automatic",
       platform: "browser",
       target: "es2022",
       logLevel: "error",
       nodePaths: [path.join(root, "node_modules")],
-      loader: { ".png": "dataurl", ".jpg": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".sql": "text" },
-      banner: app ? { js: `globalThis.__demoEnv=${JSON.stringify(demoEnv(snapshot))};globalThis.process??={env:globalThis.__demoEnv,nextTick:(f,...a)=>queueMicrotask(()=>f(...a)),cwd:()=>"/",platform:"browser",versions:{}};` } : undefined,
-      define: {
-        "process.env.NODE_ENV": '"production"',
-        "process.env": app ? "globalThis.__demoEnv" : "{}",
-        __PREVIEW_SHA__: JSON.stringify(shortSha),
-        __PREVIEW_DEFAULT_PATH__: JSON.stringify(spec.defaultPath),
-        __PREVIEW_LEGACY__: JSON.stringify(legacy),
-        __PREVIEW_ROUTES__: JSON.stringify(app ? appFiles!.pages.map((page) => page.pattern) : focus ? [...focus.routes.map((route) => route.path), ...(focus.routes.some((route) => "game" in route) ? ["/arcade"] : [])] : null),
-        __PREVIEW_SCOPE__: JSON.stringify({ label: spec.scope.label, limitations: spec.scope.limitations ?? [] }),
-        __PREVIEW_ADMIN__: JSON.stringify(spec.surface === "app" && Boolean(spec.admin)),
-      },
-      plugins: [historical],
+      loader: BUNDLE_LOADERS,
+      define,
+      plugins: [capturing(historical, loaded)],
     });
     if (process.env.DEMO_METAFILE) writeFileSync(process.env.DEMO_METAFILE, JSON.stringify(bundled.metafile));
+    const graph = await compileGraph(bundled.metafile!, loaded, snapshot, define, path.relative(root, entryPoint));
     const compiler = await compile(readFileSync(path.join(snapshot, "src/app/globals.css"), "utf8") + "\n@custom-variant hover (&:hover);\n", {
       base: root,
       onDependency() {},
@@ -527,41 +580,276 @@ async function buildPreview(spec: BrowserDemoSpec) {
     const focusStyles = focus || app ? `.preview-loading{max-width:28rem;margin:18vh auto;padding:0 20px;text-align:center;color:#bfb6cf;font-size:14px}.preview-bar{position:sticky;top:0;z-index:2147483000;color:#ece8f4}.preview-tabs{display:flex;flex-wrap:wrap;gap:4px 14px}.preview-tabs a[aria-current=page]{color:#c9b2ff;text-decoration:underline;text-underline-offset:4px}.preview-about{flex-basis:100%;margin:0;padding:8px 0 2px 18px;list-style:disc;color:#bfb6cf;line-height:1.5}.preview-stage{min-height:calc(100dvh - 45px)}.preview-picker{max-width:44rem;margin:0 auto;padding:48px 20px;color:#ece8f4}.preview-picker-kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a99cc0}.preview-picker h1{margin:6px 0 8px;font-size:28px;font-weight:700}.preview-picker p{color:#bfb6cf;font-size:14px}.preview-picker ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:10px;margin-top:24px}.preview-picker a{display:flex;align-items:center;gap:10px;padding:14px 16px;border:1px solid #342d43;border-radius:12px;background:#15121b;color:inherit;font-weight:600}.preview-picker a:hover{border-color:#a57cff}.preview-picker small{margin-left:auto;font-weight:500;color:#a99cc0}\n` : "";
     const css = (await transform(compiler.build(candidates) + styles.join("\n") + previewStyles + focusStyles, { loader: "css", minify: true })).code;
 
-    mkdirSync(output, { recursive: true });
-    copyFileSync(path.join(staging, "preview.js"), path.join(output, "preview.js"));
-    writeFileSync(path.join(output, "preview.css"), css, "utf8");
-    writeFileSync(path.join(output, "index.html"), `<!doctype html>
-<html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Amethyst Archives ${shortSha} demo</title><meta name="robots" content="noindex"><link rel="stylesheet" href="./preview.css"></head><body${focus || app ? ' class="bg-background text-foreground antialiased"' : ""}><div id="preview"></div>${[...Object.keys(VENDORS), "vendor-pglite.js", MIGRATIONS_FILE].filter((file) => vendors.has(file)).map((file) => `<script src="../_shared/${file}" defer></script>`).join("")}<script src="./preview.js" defer></script></body></html>`, "utf8");
-    writeFileSync(path.join(output, "source.json"), JSON.stringify(app
+    const source = app
       ? { sha: SHA, mode: "whole-app-sample-data", scope: spec.scope, pages: appFiles!.pages.length, routeHandlers: appFiles!.routes.length, entry: "src/components/version-history/launch-preview/app-runtime/app.tsx" }
       : focus
       ? { sha: SHA, mode: "focused-static", scope: spec.scope, routes: focus.routes.map((route) => route.path), entry: "src/components/version-history/launch-preview/focus.tsx" }
-      : { sha: SHA, mode: "static-fixture", libraryPage: path.relative(snapshot, libraryPage!), entry: "src/components/version-history/launch-preview/preview.tsx" }, null, 2), "utf8");
-    // Shared assets live in public/demos/_shared; drop the per-demo copies older builds made.
-    for (const asset of SHARED_ASSETS) rmSync(path.join(output, asset), { force: true });
+      : { sha: SHA, mode: "static-fixture", libraryPage: path.relative(snapshot, libraryPage!), entry: "src/components/version-history/launch-preview/preview.tsx" };
     console.log(`Built browser-only historical ${app ? "whole-app demo" : focus ? `${spec.scope.kind} demo (${spec.scope.label})` : "preview"} from ${shortSha}.`);
+    return {
+      sha: SHA,
+      shortSha,
+      title: `Amethyst Archives ${shortSha} demo`,
+      bodyClass: focus || app ? "bg-background text-foreground antialiased" : null,
+      vendors: [...Object.keys(VENDORS), "vendor-pglite.js", MIGRATIONS_FILE].filter((file) => vendors.has(file)),
+      entry: graph.entry,
+      units: graph.units,
+      css,
+      globals: { ns: `amethyst:preview:${shortSha}:`, preview, env: app ? demoEnv(snapshot) : null },
+      source,
+    };
   } finally {
     rmSync(snapshot, { recursive: true, force: true });
   }
 }
 
+// ---- module graph and cache --------------------------------------------------------------------
+
+const BUNDLE_LOADERS: Record<string, Loader> = { ".png": "dataurl", ".jpg": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".sql": "text" };
+const EXTENSION_LOADERS: Record<string, Loader> = {
+  ".js": "js", ".mjs": "js", ".cjs": "js", ".jsx": "jsx", ".ts": "ts", ".mts": "ts", ".cts": "ts", ".tsx": "tsx", ".json": "json", ".css": "css", ".txt": "text", ...BUNDLE_LOADERS,
+};
+const PLUGIN_NAMESPACES = /^(vendor|preview|server-only-package):/;
+const REPO_TSCONFIG = JSON.parse(readFileSync(path.join(root, "tsconfig.json"), "utf8")).compilerOptions;
+const CACHE = path.join(root, "node_modules/.cache/amethyst-demos");
+
+const inputKey = (args: OnLoadArgs) => (args.namespace === "file" ? path.relative(root, args.path) : `${args.namespace}:${args.path}`);
+
+/** Records what each of the plugin's onLoad callbacks returned, keyed like the metafile's inputs. */
+function capturing(plugin: Plugin, loaded: Map<string, { contents: string | Uint8Array; loader: Loader }>): Plugin {
+  return {
+    name: plugin.name,
+    setup: (builder) => plugin.setup({
+      ...builder,
+      onLoad: (options, callback) => builder.onLoad(options, async (args) => {
+        const result = await callback(args);
+        if (result?.contents !== undefined) loaded.set(inputKey(args), { contents: result.contents, loader: result.loader ?? "js" });
+        return result;
+      }),
+    }),
+  };
+}
+
+function writeAtomic(file: string, contents: string) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, contents, "utf8");
+  renameSync(temporary, file);
+}
+
+/** Everything that shapes a build: the builder, the adapters, the toolchain. A change rebuilds every demo. */
+const builderKey = (() => {
+  let key: string | null = null;
+  const files = (dir: string): string[] => readdirSync(dir).sort().flatMap((entry) => {
+    const full = path.join(dir, entry);
+    return statSync(full).isDirectory() ? files(full) : [full];
+  });
+  return () => key ??= hash([
+    __filename, path.join(root, "scripts/demo-packs.ts"), path.join(root, "package-lock.json"), path.join(root, "tsconfig.json"),
+    ...files(adapters), ...files(path.join(root, "scripts/demo-runtime")),
+  ].map((file) => `${path.relative(root, file)}\0${readFileSync(file, "utf8")}`).join("\0"), 16);
+})();
+
+const compiled = new Map<string, Promise<Awaited<ReturnType<typeof compileModule>>>>();
+/** Compiles a module once per distinct source: most files are identical across many demos. */
+function compileCached(input: Parameters<typeof compileModule>[0], extension: string) {
+  const key = hash(Buffer.concat([Buffer.from(`${builderKey()}\0${input.loader}\0${extension}\0${input.tsconfigRaw ? 1 : 0}\0${JSON.stringify(input.define)}\0`), Buffer.from(input.contents)]), 24);
+  if (!compiled.has(key)) {
+    const file = path.join(CACHE, "compiled", `${key}.json`);
+    compiled.set(key, existsSync(file) ? Promise.resolve(JSON.parse(readFileSync(file, "utf8"))) : compileModule(input).then((result) => {
+      writeAtomic(file, JSON.stringify(result));
+      return result;
+    }));
+  }
+  return compiled.get(key)!;
+}
+
+function storeUnit(unit: Unit) {
+  const key = hash(JSON.stringify([unit.id, unit.deps, unit.code]), 24);
+  const file = path.join(CACHE, "units", `${key}.json`);
+  if (!existsSync(file)) writeAtomic(file, JSON.stringify(unit));
+  return key;
+}
+
+const readUnit = (key: string): Unit => JSON.parse(readFileSync(path.join(CACHE, "units", `${key}.json`), "utf8"));
+
+/** Stands in for package modules the bundle tree-shook away: they never ran in a demo, so they export nothing. */
+const UNUSED_ID = "preview:unused";
+const UNUSED_UNIT: Unit = { id: UNUSED_ID, deps: {}, code: "function(){}", lits: {} };
+
+/**
+ * A package module that only re-exports (like lucide-react's index of every icon), without the re-exports
+ * of modules the demo doesn't use. Returns null for anything that isn't purely imports and exports.
+ */
+function pruneReexports(source: string, filename: string, used: (specifier: string) => boolean) {
+  const parsed = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const dropped = new Set<string>();
+  const removals: ts.Node[] = [];
+  for (const statement of parsed.statements) {
+    if (ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression)) continue;
+    const specifier = (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier) ? statement.moduleSpecifier.text : null;
+    if (ts.isImportDeclaration(statement) && specifier !== null) {
+      if (used(specifier)) continue;
+      const clause = statement.importClause;
+      if (clause?.name) dropped.add(clause.name.text);
+      if (clause?.namedBindings) {
+        if (ts.isNamespaceImport(clause.namedBindings)) dropped.add(clause.namedBindings.name.text);
+        else clause.namedBindings.elements.forEach((element) => dropped.add(element.name.text));
+      }
+      removals.push(statement);
+    } else if (ts.isExportDeclaration(statement) && specifier !== null) {
+      if (!used(specifier)) removals.push(statement);
+    } else if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      if (statement.exportClause.elements.some((element) => dropped.has((element.propertyName ?? element.name).text))) {
+        if (!statement.exportClause.elements.every((element) => dropped.has((element.propertyName ?? element.name).text))) return null;
+        removals.push(statement);
+      }
+    } else return null;
+  }
+  let result = source;
+  for (const node of removals.reverse()) result = result.slice(0, node.getStart(parsed)) + result.slice(node.end);
+  return result;
+}
+
+/**
+ * Compiles every module the demo runs. Module ids are stable across demos: `h:` the commit's files, `r:`
+ * this repository's adapters, `n:` packages, and the plugin's virtual modules by name.
+ *
+ * Package modules the bundle tree-shook away (nothing of theirs in the output) become UNUSED_ID unless they
+ * only re-export something used, and re-export indexes keep only what is used, so a demo downloads the icons it shows
+ * rather than all of them. The commit's own files are always kept whole.
+ */
+async function compileGraph(metafile: Metafile, loaded: Map<string, { contents: string | Uint8Array; loader: Loader }>, snapshot: string, define: Record<string, string>, entryKey: string) {
+  const snapshotKey = path.relative(root, snapshot);
+  const idOf = (key: string) => {
+    if (PLUGIN_NAMESPACES.test(key)) return key;
+    if (key.startsWith(`${snapshotKey}/`)) return `h:${key.slice(snapshotKey.length + 1)}`;
+    if (key.startsWith("node_modules/")) return `n:${key.slice("node_modules/".length)}`;
+    if (key.startsWith("../") || path.isAbsolute(key)) throw new Error(`${key} is outside the repository.`);
+    return `r:${key}`;
+  };
+  // Type-only imports are elided without being resolved; compiling elides them the same way.
+  const importsOf = (key: string) => metafile.inputs[key].imports.filter((imported) => !imported.external);
+  const live = new Set(Object.values(metafile.outputs).flatMap((output) => Object.entries(output.inputs).filter(([, input]) => input.bytesInOutput > 0).map(([key]) => key)));
+  const sourceOf = (key: string) => loaded.get(key)?.contents ?? readFileSync(path.resolve(root, key));
+  const reexporters = new Map<string, boolean>();
+  const reexports = (key: string) => {
+    if (!reexporters.has(key)) reexporters.set(key, /\.[cm]?js$/.test(key) && pruneReexports(sourceOf(key).toString(), key, () => true) !== null);
+    return reexporters.get(key)!;
+  };
+  // A package module the bundle dropped is still needed if it only re-exports something that is used.
+  const needed = new Set(live);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const key of Object.keys(metafile.inputs)) {
+      if (needed.has(key) || !key.startsWith("node_modules/") || !importsOf(key).some((imported) => needed.has(imported.path)) || !reexports(key)) continue;
+      needed.add(key);
+      grew = true;
+    }
+  }
+  const kept = (key: string) => needed.has(key) || !key.startsWith("node_modules/");
+
+  const seen = new Set([entryKey]);
+  const pending = [entryKey];
+  const units: Promise<string>[] = [];
+  let unused = false;
+  while (pending.length) {
+    const key = pending.pop()!;
+    const input = metafile.inputs[key];
+    if (!input) throw new Error(`The bundle has no module ${key}.`);
+    const captured = loaded.get(key);
+    if (PLUGIN_NAMESPACES.test(key) && !captured) throw new Error(`No contents were recorded for ${key}.`);
+    const extension = PLUGIN_NAMESPACES.test(key) ? "" : path.extname(key);
+    const loader = captured?.loader ?? EXTENSION_LOADERS[extension];
+    if (!loader) throw new Error(`No loader for ${key}.`);
+    const deps: Record<string, string> = {};
+    // CSS is collected separately; what a stylesheet itself imports never runs as a module.
+    if (loader !== "css") {
+      for (const imported of importsOf(key)) {
+        if (!imported.original) throw new Error(`${key} imports ${imported.path} without a specifier.`);
+        const id = kept(imported.path) ? idOf(imported.path) : UNUSED_ID;
+        if (deps[imported.original] && deps[imported.original] !== id) throw new Error(`${key} resolves ${imported.original} to two modules.`);
+        deps[imported.original] = id;
+        if (id === UNUSED_ID) unused = true;
+        else if (!seen.has(imported.path)) {
+          seen.add(imported.path);
+          pending.push(imported.path);
+        }
+      }
+    }
+    let contents = sourceOf(key);
+    if (key.startsWith("node_modules/") && Object.values(deps).includes(UNUSED_ID) && reexports(key)) {
+      const pruned = pruneReexports(contents.toString(), key, (specifier) => deps[specifier] !== UNUSED_ID);
+      if (pruned !== null) {
+        contents = pruned;
+        for (const specifier of Object.keys(deps)) if (deps[specifier] === UNUSED_ID) delete deps[specifier];
+      }
+    }
+    const tsconfigRaw = idOf(key).startsWith("r:") ? { compilerOptions: REPO_TSCONFIG } : undefined;
+    units.push(compileCached({ contents, loader, define, tsconfigRaw, name: key }, extension).then((result) => {
+      for (const specifier of result.requires) if (!(specifier in deps)) throw new Error(`${key} requires ${specifier}, which the bundle didn't resolve.`);
+      return storeUnit({ id: idOf(key), deps: Object.fromEntries(Object.entries(deps).sort(([a], [b]) => a.localeCompare(b))), code: result.code, lits: result.lits });
+    }));
+  }
+  if (unused) units.push(Promise.resolve(storeUnit(UNUSED_UNIT)));
+  return { entry: idOf(entryKey), units: [...new Set(await Promise.all(units))].sort() };
+}
+
+const recordFile = (spec: BrowserDemoSpec) => path.join(CACHE, "demos", `${spec.sha}.json`);
+const recordKey = (spec: BrowserDemoSpec) => hash(`${builderKey()}\0${JSON.stringify(spec)}`, 16);
+
+function cachedRecord(spec: BrowserDemoSpec): DemoRecord | null {
+  if (!existsSync(recordFile(spec))) return null;
+  const record = JSON.parse(readFileSync(recordFile(spec), "utf8")) as DemoRecord;
+  return record.key === recordKey(spec) && record.units.every((unit) => existsSync(path.join(CACHE, "units", `${unit}.json`))) ? record : null;
+}
+
+/** Worker mode: builds the given demos into the cache. */
+async function buildRecords(shas: string[]) {
+  let failed = false;
+  for (const sha of shas) {
+    const spec = findBrowserDemoSpec(sha)!;
+    try {
+      const record: DemoRecord = { key: recordKey(spec), ...(await buildPreview(spec)) };
+      writeAtomic(recordFile(spec), JSON.stringify(record));
+    } catch (error) {
+      failed = true;
+      console.error(`Could not build ${spec.sha.slice(0, 7)}:`, error instanceof Error ? error.message : error);
+    }
+  }
+  return failed;
+}
+
+/** Builds demos in parallel worker processes; returns the short SHAs that failed. */
+async function buildInWorkers(specs: BrowserDemoSpec[]) {
+  const workers = Math.max(1, Math.min(specs.length, Math.floor(availableParallelism() / 3)));
+  const slices = Array.from({ length: workers }, (_, index) => specs.filter((_, position) => position % workers === index));
+  await Promise.all(slices.map((slice) => new Promise<void>((resolve) => {
+    spawn(process.execPath, [...process.execArgv, process.argv[1], "--worker", ...slice.map((spec) => spec.sha)], { stdio: "inherit" }).on("exit", () => resolve());
+  })));
+  return specs.filter((spec) => !cachedRecord(spec)).map((spec) => spec.sha.slice(0, 7));
+}
+
 async function main() {
+  const workerIndex = process.argv.indexOf("--worker");
+  if (workerIndex >= 0) {
+    if (await buildRecords(process.argv.slice(workerIndex + 1))) process.exitCode = 1;
+    return;
+  }
   const shaIndex = process.argv.indexOf("--sha");
   const surfaceIndex = process.argv.indexOf("--surface");
   const requested = shaIndex >= 0 ? findBrowserDemoSpec(process.argv[shaIndex + 1] ?? "") : null;
   if (shaIndex >= 0 && !requested) throw new Error("Choose a registered historical preview commit.");
   const surface = surfaceIndex >= 0 ? process.argv[surfaceIndex + 1] : null;
   await buildVendors();
-  const failures: string[] = [];
-  for (const spec of requested ? [requested] : BROWSER_DEMO_SPECS.filter((candidate) => !surface || candidate.surface === surface)) {
-    try {
-      await buildPreview(spec);
-    } catch (error) {
-      failures.push(spec.sha.slice(0, 7));
-      console.error(`Could not build ${spec.sha.slice(0, 7)}:`, error instanceof Error ? error.message : error);
-    }
-  }
+  const forced = new Set(requested ? [requested] : surface ? BROWSER_DEMO_SPECS.filter((spec) => spec.surface === surface) : []);
+  const pending = BROWSER_DEMO_SPECS.filter((spec) => forced.has(spec) || !cachedRecord(spec));
+  for (const spec of forced) rmSync(recordFile(spec), { force: true });
+  if (pending.length) console.log(`Building ${pending.length} of ${BROWSER_DEMO_SPECS.length} demos (the rest are cached)...`);
+  const failures = pending.length ? await buildInWorkers(pending) : [];
   if (failures.length) throw new Error(`Failed demos: ${failures.join(", ")}. Fix them or remove them from BROWSER_DEMO_SPECS.`);
+  const { packs, loaded, needed } = await linkDemos(BROWSER_DEMO_SPECS.map((spec) => cachedRecord(spec)!), readUnit, path.join(root, "public/demos"));
+  console.log(`Linked ${BROWSER_DEMO_SPECS.length} demos into ${packs} shared packs (demos load ${Math.round((loaded / needed - 1) * 100)}% more than they use).`);
 }
 
 main().catch((error: unknown) => {

@@ -22,7 +22,8 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "out/**",
     "build/**",
-    "public/demos/3c27ef5/preview.js",
+    // Generated historical demos (npm run demos:preview).
+    "public/demos/**",
     "next-env.d.ts",
   ]),
 ]);

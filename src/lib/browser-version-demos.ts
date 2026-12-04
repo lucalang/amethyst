@@ -1661,11 +1661,11 @@ export function findBrowserDemoSpec(sha: string) {
   return BROWSER_DEMO_SPECS.find((spec) => spec.sha === sha || spec.sha.slice(0, 7) === sha) ?? null;
 }
 
-/** Files every demo loads from public/demos/_shared (see scripts/build-launch-preview.ts). */
-const SHARED_DEMO_FILE = /^\/demos\/_shared\/(?:cover\.jpg|OFL\.txt|manrope-(?:400|500|600|700|800)\.ttf|(?:vendor(?:-three|-pglite|-app)?|migrations)\.js)$/;
+/** Files every demo loads from public/demos/_shared (see scripts/build-launch-preview.ts and scripts/demo-packs.ts). */
+const SHARED_DEMO_FILE = /^\/demos\/_shared\/(?:cover\.jpg|OFL\.txt|manrope-(?:400|500|600|700|800)\.ttf|(?:vendor(?:-three|-pglite|-app)?|migrations|runtime|boot)\.js|js\/[0-9a-f]{12}\.js)$/;
 
 export function isBrowserDemoPath(pathname: string) {
   if (SHARED_DEMO_FILE.test(pathname)) return true;
-  const match = /^\/demos\/([0-9a-f]{7})(?:\/(index\.html|preview\.(?:js|css)|cover\.jpg|source\.json|OFL\.txt|manrope-(?:400|500|600|700|800)\.ttf))?$/.exec(pathname);
+  const match = /^\/demos\/([0-9a-f]{7})(?:\/index\.html)?$/.exec(pathname);
   return Boolean(match && findBrowserDemoSpec(match[1]));
 }

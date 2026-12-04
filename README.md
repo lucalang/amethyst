@@ -327,13 +327,15 @@ Regenerate the committed static artifacts after editing the adapters:
 
 ```bash
 npm run demos:preview
-# Rebuild only one registered snapshot:
+# Rebuild only one registered snapshot (the rest come from the cache), then relink all demos:
 npm run demos:preview -- --sha 4cd98fc
 ```
 
-The builder extracts each exact Git source into a disposable temporary directory and rejects server-only dependencies. A TypeScript syntax-tree extraction keeps the original library JSX and client component imports while replacing server data loading with samples. Static output is in `public/demos/<short-sha>`; it ships with the normal site deployment and can also be served directly as static files. Production hosting need not contain the historical Git commits because the generated files are already included. Each preview has its own styles/document, no network API access (`connect-src 'none'`), no form submissions, and an exact public asset allowlist. Historical UI and CSS come from the pinned commit; sample content, local persistence, routing, disabled controls and the demo bar are adaptations, while dependencies come from the current pinned toolchain rather than the historical lockfile. These are UI sandboxes, not full historical servers or claims of pixel-identical reproduction. Hover utilities respond to actual hover even on touch-capable browsers; reduced-motion overrides remain intact.
+Finished demos are cached in `node_modules/.cache/amethyst-demos` and rebuilt only when their spec, the adapters or the builder change; every run relinks all registered demos, because they share files.
 
-Sample forest artwork: [Unsplash photograph](https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=85&fit=crop). Manrope font files come from Google Fonts and are distributed with their OFL license in `public/demos/3c27ef5/OFL.txt`.
+The builder extracts each exact Git source into a disposable temporary directory and rejects server-only dependencies. A TypeScript syntax-tree extraction keeps the original library JSX and client component imports while replacing server data loading with samples. Demos share everything they have in common: each module, large data literal (such as changelog releases) and CSS rule is compiled once and stored in content-hashed packs in `public/demos/_shared/js`, loaded by a small module registry (`_shared/runtime.js`, started by `_shared/boot.js`). Each demo is a single `public/demos/<short-sha>/index.html` listing its packs, with a JSON config for its entry module, globals and rule order, and its provenance (`#demo-source`). This output ships with the normal site deployment and can also be served directly as static files. Production hosting need not contain the historical Git commits because the generated files are already included. Each preview has its own styles/document, no network API access (`connect-src 'none'`), no form submissions, and an exact public asset allowlist. Historical UI and CSS come from the pinned commit; sample content, local persistence, routing, disabled controls and the demo bar are adaptations, while dependencies come from the current pinned toolchain rather than the historical lockfile. These are UI sandboxes, not full historical servers or claims of pixel-identical reproduction. Hover utilities respond to actual hover even on touch-capable browsers; reduced-motion overrides remain intact.
+
+Sample forest artwork: [Unsplash photograph](https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=85&fit=crop). Manrope font files come from Google Fonts and are distributed with their OFL license in `public/demos/_shared/OFL.txt`.
 
 ### Refreshing the commit catalog
 
