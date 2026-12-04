@@ -25,11 +25,11 @@ function Preview() {
   } : COLLECTIONS[slug === "games" || slug === "other" ? slug : "anime"];
   const details = readDetails();
   const checklist = details.find((detail) => detail.node.id === CHECKLIST_ID)!;
-  const entry = { id: ENTRY_ID, kind: collection.kind, title: "The Forest Journey", cover_url: "./cover.jpg", banner_url: null, created_at: timestamp, updated_at: timestamp, user_id: "preview" };
+  const entry = { id: ENTRY_ID, kind: collection.kind, title: "The Forest Journey", cover_url: "../_shared/cover.jpg", banner_url: null, created_at: timestamp, updated_at: timestamp, user_id: "preview" };
   const search = librarySearchSchema.parse(Object.fromEntries(params));
   const library = [{
     id: ENTRY_ID, kind: collection.kind, title: entry.title, coverUrl: entry.cover_url, createdAt: timestamp, lastActivityAt: timestamp,
-    summary: { filesTotal: 2, checklistTotal: checklist.items.length, checklistChecked: checklist.items.filter((item) => item.checked).length },
+    summary: { filesTotal: 2, checklistTotal: checklist.items.length, checklistChecked: checklist.items.filter((item) => item.checked).length }, categoryIds: [],
   }];
   const entries = filterLibrary(library, search);
   const file = details.find((detail) => detail.node.id === (params.get("file") ?? NOTE_ID)) ?? details[0];
@@ -44,9 +44,9 @@ function Preview() {
       </div>
       <AppShell displayName="Demo visitor" hasOther>
         {pathname.split("/")[2] === ENTRY_ID ? (
-          <EntryWorkspace key={collection.slug} collection={collection} entry={entry} initialNodes={details.map((detail) => detail.node)} initialFile={file} imageHosts={[]} />
+          <EntryWorkspace key={collection.slug} collection={collection} entry={entry} categories={[]} categoryIds={[]} initialNodes={details.map((detail) => detail.node)} initialFile={file} imageHosts={[]} />
         ) : (
-          <HistoricalLibrary key={collection.slug} library={library} visible={entries} search={search} collection={collection} slug={collection.slug} />
+          <HistoricalLibrary key={collection.slug} library={library} visible={entries} search={search} collection={collection} slug={collection.slug} categories={[]} categoryCounts={{}} />
         )}
       </AppShell>
       <Toaster theme="dark" />

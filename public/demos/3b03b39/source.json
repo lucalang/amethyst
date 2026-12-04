@@ -1,0 +1,24 @@
+{
+  "sha": "3b03b39e93ba5b4eac176fd179beb89dead6889d",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Appearance profiles",
+      "Collection identities",
+      "Custom navigation",
+      "Home widgets",
+      "Ambient scenes",
+      "Sound packs",
+      "Library card styles"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover."
+    ]
+  },
+  "pages": 118,
+  "routeHandlers": 101,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

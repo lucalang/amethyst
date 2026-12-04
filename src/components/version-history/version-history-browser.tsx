@@ -9,13 +9,18 @@ import {
   Clock,
   Copy,
   Database,
+  Gamepad2,
   GitBranch,
   History,
   Info,
+  Joystick,
+  LayoutGrid,
   Megaphone,
   Play,
+  Puzzle,
   RotateCcw,
   Sparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { LiveDemoRuntimeState } from "@/lib/version-demo-runtime";
@@ -27,15 +32,67 @@ import { catalogMatcher } from "@/lib/catalog-search";
 import { findBrowserDemoSpec } from "@/lib/browser-version-demos";
 import { formatChangeDate, releasePath } from "@/lib/changelog";
 import {
+  UNAVAILABLE_CATEGORY_LABELS,
   VERSION_HISTORY_CATALOG,
   getCatalogSummary,
+  type UnavailableCategory,
   type DemoAvailabilityState,
   type VersionCommitEntry,
 } from "@/lib/version-history";
+import { SCOPE_KIND_LABELS, type VersionScope, type VersionScopeKind } from "@/lib/version-scopes";
 import { dayNumber, formatDay, type ChronoCommit } from "./chrono-timing";
 import { LaunchDemoLink, VersionHistoryStage } from "./version-history-stage";
 
 type StateFilter = "all" | DemoAvailabilityState;
+type ScopeFilter = "all" | VersionScopeKind;
+
+const SCOPE_ICONS: Readonly<Record<VersionScopeKind, LucideIcon>> = {
+  app: LayoutGrid,
+  feature: Puzzle,
+  arcade: Gamepad2,
+  game: Joystick,
+};
+const SCOPE_KINDS = Object.keys(SCOPE_KIND_LABELS) as VersionScopeKind[];
+const UNAVAILABLE_CATEGORIES = Object.keys(UNAVAILABLE_CATEGORY_LABELS) as UnavailableCategory[];
+const UNAVAILABLE_COUNTS = VERSION_HISTORY_CATALOG.reduce<Partial<Record<UnavailableCategory, number>>>((counts, commit) => {
+  if (commit.unavailableCategory) counts[commit.unavailableCategory] = (counts[commit.unavailableCategory] ?? 0) + 1;
+  return counts;
+}, {});
+
+/** What a demo opens: "Single game · Snake". */
+function ScopeBadge({ scope }: { scope: VersionScope }) {
+  const Icon = SCOPE_ICONS[scope.kind];
+  return (
+    <span className="ui-pill text-xs" data-tone title={`Demo scope: ${SCOPE_KIND_LABELS[scope.kind]}`}>
+      <Icon aria-hidden className="size-3 text-amethyst" />
+      <span className="sr-only">Demo scope: </span>
+      {SCOPE_KIND_LABELS[scope.kind]} · {scope.label}
+    </span>
+  );
+}
+
+/** The areas a version changed and, when a demo leaves something out, why. */
+function ScopeDetails({ scope, playable, className }: { scope: VersionScope; playable: boolean; className?: string }) {
+  return (
+    <div className={className}>
+      <p>
+        <span className="font-medium text-foreground/85">Changed:</span> {scope.areas.join(", ")}
+      </p>
+      {scope.limitations?.length ? (
+        <details className="mt-1">
+          <summary className="cursor-pointer select-none">
+            {playable ? `Not in this demo (${scope.limitations.length})` : "Why there’s no demo"}
+          </summary>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {scope.limitations.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}
 
 function chronoOf(commit: VersionCommitEntry): ChronoCommit {
   return {
@@ -53,11 +110,12 @@ const CHRONO_COMMITS: ChronoCommit[] = [...VERSION_HISTORY_CATALOG].reverse().ma
 
 const STATE_LABELS: Readonly<Record<DemoAvailabilityState, string>> = {
   available: "Available Demo",
-  not_prepared: "Not Prepared",
+  not_prepared: "No browser demo",
   unavailable: "Unavailable",
 };
 
 const PAGE_SIZES = [15, 30, 60] as const;
+const ALL_PAGES = Number.MAX_SAFE_INTEGER;
 
 const STATE_TONES: Readonly<Record<DemoAvailabilityState, string>> = {
   available: "#10b981",
@@ -109,6 +167,13 @@ const MILESTONE_CLASSES = {
   },
 } as const;
 
+function demoStorageLabel(sha: string) {
+  const spec = findBrowserDemoSpec(sha);
+  if (!spec) return "Isolated visitor workspace";
+  if (spec.surface === "app") return "Whole app in your browser · sample data";
+  return spec.surface === "focus" ? "Browser-only · nothing reaches your account" : "Browser-local sample workspace";
+}
+
 function StateBadge({ state }: { state: DemoAvailabilityState }) {
   return (
     <span className="ui-pill text-xs" data-tone={state === "not_prepared" ? undefined : ""} style={toneOf(STATE_TONES[state])}>
@@ -136,6 +201,8 @@ export function VersionHistoryBrowser({
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [milestonesOnly, setMilestonesOnly] = useState(false);
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
+  const [unavailableFilter, setUnavailableFilter] = useState<UnavailableCategory | null>(null);
   const [pageSize, setPageSize] = useState<number>(15);
   const [page, setPage] = useState(1);
   const [copiedSha, setCopiedSha] = useState<string | null>(null);
@@ -210,12 +277,23 @@ export function VersionHistoryBrowser({
       .sort((left, right) => left.commitTimestamp.localeCompare(right.commitTimestamp)),
     [],
   );
+  const scopeCounts = useMemo(() => {
+    const counts: Partial<Record<VersionScopeKind, number>> = {};
+    for (const commit of availableMilestoneCommits) {
+      if (commit.scope) counts[commit.scope.kind] = (counts[commit.scope.kind] ?? 0) + 1;
+    }
+    return counts;
+  }, [availableMilestoneCommits]);
+  const playableCommits = scopeFilter === "all"
+    ? availableMilestoneCommits
+    : availableMilestoneCommits.filter((commit) => commit.scope?.kind === scopeFilter);
 
   const matcher = useMemo(() => catalogMatcher(query), [query]);
 
   const filteredCommits = useMemo(() => {
     return VERSION_HISTORY_CATALOG.filter((commit) => {
       if (stateFilter !== "all" && commit.state !== stateFilter) return false;
+      if (unavailableFilter && commit.unavailableCategory !== unavailableFilter) return false;
       if (milestonesOnly && !commit.milestone) return false;
       if (!matcher) return true;
       return matcher(
@@ -230,10 +308,14 @@ export function VersionHistoryBrowser({
         commit.releaseDate,
         commit.schemaVersion,
         STATE_LABELS[commit.state],
+        commit.scope?.label,
+        commit.unavailableCategory ? UNAVAILABLE_CATEGORY_LABELS[commit.unavailableCategory] : null,
+        commit.scope ? SCOPE_KIND_LABELS[commit.scope.kind] : null,
+        ...(commit.scope?.areas ?? []),
         ...commit.refs,
       );
     });
-  }, [matcher, stateFilter, milestonesOnly]);
+  }, [matcher, stateFilter, unavailableFilter, milestonesOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCommits.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -243,6 +325,7 @@ export function VersionHistoryBrowser({
   const resetFilters = () => {
     setQuery("");
     setStateFilter("all");
+    setUnavailableFilter(null);
     setMilestonesOnly(false);
     setPage(1);
   };
@@ -268,7 +351,7 @@ export function VersionHistoryBrowser({
       <p className="vh-kicker">Chronometric archive</p>
       <h1 className="vh-title">Version history</h1>
       <p className="vh-lede">
-        {"Every retained commit in Amethyst's repository, with interactive demos for prepared snapshots."}
+        {"Every retained commit in Amethyst's repository, with interactive demos that focus on what each version changed: a game, a feature or the whole app."}
       </p>
       <div className="vh-hero-actions">{whatsNew}</div>
       <section aria-label="Version history overview">
@@ -312,8 +395,19 @@ export function VersionHistoryBrowser({
           {specialPages ? <span aria-hidden className="vh-section-rule" /> : null}
         </div>
 
+        <div role="group" aria-label="Filter playable demos by scope" className="flex flex-wrap items-center gap-2">
+          <FilterChip pressed={scopeFilter === "all"} onClick={() => setScopeFilter("all")} count={availableMilestoneCommits.length}>
+            All demos
+          </FilterChip>
+          {SCOPE_KINDS.filter((kind) => scopeCounts[kind]).map((kind) => (
+            <FilterChip key={kind} pressed={scopeFilter === kind} onClick={() => setScopeFilter(kind)} count={scopeCounts[kind]}>
+              {SCOPE_KIND_LABELS[kind]}
+            </FilterChip>
+          ))}
+        </div>
+
         <div className={ms.grid}>
-          {availableMilestoneCommits.map((commit) => {
+          {playableCommits.map((commit) => {
             const runtime = demos[commit.sha];
             const demoUrl = runtime?.demoUrl;
             const isOnline = Boolean(runtime?.online && demoUrl);
@@ -340,6 +434,15 @@ export function VersionHistoryBrowser({
                   </p>
                 ) : null}
                 <h3 className={ms.cardTitle}>{commit.title}</h3>
+
+                {commit.scope ? (
+                  <>
+                    <p className={ms.meta}>
+                      <ScopeBadge scope={commit.scope} />
+                    </p>
+                    <ScopeDetails scope={commit.scope} playable className={ms.meta} />
+                  </>
+                ) : null}
 
                 {commit.releaseDate ? (
                   <p className={ms.meta}>
@@ -379,7 +482,7 @@ export function VersionHistoryBrowser({
                       Reset Demo
                     </Button>
                   </div>
-                  <span className={ms.state}>{findBrowserDemoSpec(commit.sha) ? "Browser-local sample workspace" : "Isolated visitor workspace"}</span>
+                  <span className={ms.state}>{demoStorageLabel(commit.sha)}</span>
                 </div>
 
                 {isConfirming ? (
@@ -444,6 +547,7 @@ export function VersionHistoryBrowser({
               pressed={stateFilter === "all"}
               onClick={() => {
                 setStateFilter("all");
+                setUnavailableFilter(null);
                 setPage(1);
               }}
               count={summary.total}
@@ -454,6 +558,7 @@ export function VersionHistoryBrowser({
               pressed={stateFilter === "available"}
               onClick={() => {
                 setStateFilter("available");
+                setUnavailableFilter(null);
                 setPage(1);
               }}
               count={summary.available}
@@ -464,22 +569,40 @@ export function VersionHistoryBrowser({
               pressed={stateFilter === "not_prepared"}
               onClick={() => {
                 setStateFilter("not_prepared");
+                setUnavailableFilter(null);
                 setPage(1);
               }}
               count={summary.notPrepared}
             >
-              Not Prepared
+              No browser demo
             </FilterChip>
             <FilterChip
               pressed={stateFilter === "unavailable"}
               onClick={() => {
                 setStateFilter("unavailable");
+                setUnavailableFilter(null);
                 setPage(1);
               }}
               count={summary.unavailable}
             >
               Unavailable
             </FilterChip>
+            <span role="group" aria-label="Why versions are unavailable" className="flex flex-wrap items-center gap-2 border-l border-border pl-2">
+              {UNAVAILABLE_CATEGORIES.filter((category) => UNAVAILABLE_COUNTS[category]).map((category) => (
+                <FilterChip
+                  key={category}
+                  pressed={unavailableFilter === category}
+                  onClick={() => {
+                    setStateFilter("unavailable");
+                    setUnavailableFilter((current) => (current === category ? null : category));
+                    setPage(1);
+                  }}
+                  count={UNAVAILABLE_COUNTS[category]}
+                >
+                  {UNAVAILABLE_CATEGORY_LABELS[category]}
+                </FilterChip>
+              ))}
+            </span>
             <FilterChip
               pressed={milestonesOnly}
               onClick={() => {
@@ -505,9 +628,10 @@ export function VersionHistoryBrowser({
             >
               {PAGE_SIZES.map((sz) => (
                 <option key={sz} value={sz}>
-                  {sz === 60 ? "All (60)" : sz}
+                  {sz}
                 </option>
               ))}
+              <option value={ALL_PAGES}>All ({summary.total})</option>
             </select>
           </div>
         </div>
@@ -541,6 +665,13 @@ export function VersionHistoryBrowser({
                             {commit.milestone}
                           </span>
                         ) : null}
+                        {commit.unavailableCategory ? (
+                          <span className="ui-pill text-xs" style={toneOf(STATE_TONES.unavailable)}>
+                            <span className="sr-only">Unavailable because: </span>
+                            {UNAVAILABLE_CATEGORY_LABELS[commit.unavailableCategory]}
+                          </span>
+                        ) : null}
+                        {commit.scope ? <ScopeBadge scope={commit.scope} /> : null}
                         {commit.refs.map((ref) => (
                           <span key={ref} className="ui-pill font-mono font-medium">
                             <GitBranch aria-hidden className="size-2.5" />
@@ -574,6 +705,7 @@ export function VersionHistoryBrowser({
                       {commit.summary ? (
                         <p className="text-xs leading-5 text-muted-foreground">{commit.summary}</p>
                       ) : null}
+                      {commit.scope ? <ScopeDetails scope={commit.scope} playable={commit.state === "available"} className="text-xs leading-5 text-muted-foreground" /> : null}
                     </div>
 
                     {commit.releaseDescription ? (

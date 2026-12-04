@@ -1,0 +1,25 @@
+{
+  "sha": "75289f4d4ee406adac34fbb79bd70bbe946947de",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Arcade games",
+    "areas": [
+      "Game shops",
+      "Art styles"
+    ],
+    "limitations": [
+      "Art styles and cosmetics are bought with an account's Coins, so the demo shows each game's default look.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/flutter",
+    "/arcade/gem-chase",
+    "/arcade/paper-trails",
+    "/arcade/front-wars",
+    "/arcade/sumbreak",
+    "/arcade/the-ascent"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

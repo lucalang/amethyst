@@ -1,0 +1,20 @@
+{
+  "sha": "1a341ab41abd573d5c2756427d1977fe996191d0",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Collection Rewinds",
+      "Sound effects",
+      "Transitions"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover."
+    ]
+  },
+  "pages": 97,
+  "routeHandlers": 89,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

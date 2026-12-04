@@ -1,0 +1,24 @@
+{
+  "sha": "478654d9260e40bbac00972e7f20a860553218b2",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "app",
+    "label": "Rebrand (browser-ready areas)",
+    "areas": [
+      "Amethyst name and look",
+      "Collection covers",
+      "Customize Home",
+      "Contrast"
+    ],
+    "limitations": [
+      "The library, Home and settings need an account; the rebrand is shown on What's new and 2048 instead.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/whats-new",
+    "/whats-new/:release",
+    "/arcade/2048"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

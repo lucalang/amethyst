@@ -1,0 +1,30 @@
+{
+  "sha": "1077b653186eabb02157f3d7de3e41f9e1466910",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "app",
+    "label": "App-wide polish (browser-ready areas)",
+    "areas": [
+      "Buttons",
+      "Cards",
+      "Interactive states"
+    ],
+    "limitations": [
+      "The library, To Do and Home need an account; the change is shown on The Lab, Arcade games, Coin Slots, Version History and What's new instead.",
+      "Coin Slots plays with 300 demo coins kept only in this browser, drawn in your browser instead of on the server.",
+      "Demos listed on this historical page show as offline; open them from today's Version History instead.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/lab",
+    "/lab/:experiment",
+    "/arcade/snake",
+    "/arcade/2048",
+    "/arcade/slots",
+    "/version-history",
+    "/whats-new",
+    "/whats-new/:release"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

@@ -1,0 +1,19 @@
+{
+  "sha": "3442b0dc0471c123f6c6630a9f4a89b52f1cc072",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Adjusts the password reset flow, which works by email"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover.",
+      "Nothing visible changed in this version, so it looks like its neighbours."
+    ]
+  },
+  "pages": 98,
+  "routeHandlers": 90,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

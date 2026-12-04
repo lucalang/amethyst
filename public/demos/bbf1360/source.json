@@ -1,0 +1,23 @@
+{
+  "sha": "bbf13602310cfb68afaa8506e7c52d070dc4726c",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Arcade games",
+    "areas": [
+      "Daily Tournaments",
+      "Wagers",
+      "Arcade games"
+    ],
+    "limitations": [
+      "Tournaments and Wagers are played against other accounts for Coins, so they aren't part of the demo.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/snake",
+    "/arcade/2048",
+    "/arcade/zip"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

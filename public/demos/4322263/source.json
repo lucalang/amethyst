@@ -1,0 +1,18 @@
+{
+  "sha": "43222638cf9d29106132062edc22d3cee6c08ac6",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Private image storage"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover."
+    ]
+  },
+  "pages": 37,
+  "routeHandlers": 40,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

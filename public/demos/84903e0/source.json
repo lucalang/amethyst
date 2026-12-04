@@ -1,0 +1,26 @@
+{
+  "sha": "84903e06db2076f2ae970fa8f87aae3e648ef01b",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Puzzle games",
+    "areas": [
+      "Tango",
+      "Zip",
+      "Queens",
+      "Patches",
+      "Sumbreak"
+    ],
+    "limitations": [
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/tango",
+    "/arcade/zip",
+    "/arcade/queens",
+    "/arcade/patches",
+    "/arcade/sumbreak"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

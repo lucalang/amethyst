@@ -1,0 +1,18 @@
+{
+  "sha": "468e9f3277c72a4c6a4fbee738f9b0da74a8b836",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Who Am I?"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover."
+    ]
+  },
+  "pages": 98,
+  "routeHandlers": 90,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

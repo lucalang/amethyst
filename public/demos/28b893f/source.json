@@ -1,0 +1,19 @@
+{
+  "sha": "28b893f89d3b7602d16f134535a290478a9102e6",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "game",
+    "label": "Snake",
+    "areas": [
+      "Snake leaderboards"
+    ],
+    "limitations": [
+      "The fix only changes which runs reach the leaderboards, which need accounts; Snake itself plays as in this version.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/snake"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

@@ -1,0 +1,26 @@
+{
+  "sha": "b606a2eea3029dcf9b13013ece925271acd26701",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Arcade games",
+    "areas": [
+      "Guest mode",
+      "Quick navigation",
+      "Sound effects",
+      "Season Pass",
+      "Streak popup",
+      "Scrollbars"
+    ],
+    "limitations": [
+      "Guest mode, quick navigation and the Season Pass belong to the signed-in app shell, so the demo shows the games and their new sounds.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/snake",
+    "/arcade/2048",
+    "/arcade/gem-chase"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

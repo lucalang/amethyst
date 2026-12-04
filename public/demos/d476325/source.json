@@ -1,0 +1,22 @@
+{
+  "sha": "d4763250ffc159ebaba9432843dbadc2c785d6f6",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "feature",
+    "label": "What’s new",
+    "areas": [
+      "What’s new",
+      "Themes",
+      "Artwork frames",
+      "Workspace themes"
+    ],
+    "limitations": [
+      "Themes, frames and workspace themes are chosen in Settings and shown on an account's own library, so they aren't part of this demo."
+    ]
+  },
+  "routes": [
+    "/whats-new",
+    "/whats-new/:release"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

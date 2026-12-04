@@ -1,0 +1,20 @@
+{
+  "sha": "d9775bedb3f541f2d73dc591be6b3e62002cab01",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Collection Showcase",
+      "3D cards",
+      "Artwork frames"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover."
+    ]
+  },
+  "pages": 23,
+  "routeHandlers": 26,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

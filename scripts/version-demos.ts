@@ -795,6 +795,7 @@ function resolveSpecs(targetArg: string | undefined, extraFlags: Record<string, 
         defaultPath: extraFlags.defaultPath || "/",
         features: ["Custom prepared milestone demo"],
         containedIntegrations: ["Isolated local demo database and storage"],
+        scope: { kind: "app", label: "Whole app", areas: ["Custom prepared milestone"] },
       },
     ];
   }

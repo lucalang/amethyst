@@ -1,0 +1,25 @@
+{
+  "sha": "7b61f2c20b0a08001b6cfc808ad4bef82e35e3e9",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Arcade games",
+    "areas": [
+      "Achievements",
+      "Arcade games"
+    ],
+    "limitations": [
+      "Achievements track an account's progress, so the Achievements page and unlock notifications aren't part of the demo.",
+      "Sudoku is left out: its puzzles are generated and checked by the server.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/2048",
+    "/arcade/flutter",
+    "/arcade/snake",
+    "/arcade/fruit-slice",
+    "/arcade/stacker"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

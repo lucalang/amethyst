@@ -1,0 +1,29 @@
+{
+  "sha": "af84c1c2b5f556b999194d50abd568fc408bddb9",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Arcade launch games",
+    "areas": [
+      "2048",
+      "Flutter",
+      "Snake",
+      "Fruit Slice",
+      "Tower Stacker",
+      "Sudoku"
+    ],
+    "limitations": [
+      "Sudoku is left out: its puzzles are generated and checked by the server.",
+      "The Arcade hall page is replaced by a simple demo game picker.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/2048",
+    "/arcade/flutter",
+    "/arcade/snake",
+    "/arcade/fruit-slice",
+    "/arcade/stacker"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

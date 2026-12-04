@@ -1,0 +1,18 @@
+{
+  "sha": "c069f7ac6aefc6ef62743c0c5a7d49c7231caf6e",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "game",
+    "label": "The Descent",
+    "areas": [
+      "The Descent"
+    ],
+    "limitations": [
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/blank-atlas"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

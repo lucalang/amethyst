@@ -51,6 +51,50 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-03-focused-version-demos",
+    date: "2026-12-03",
+    title: "171 versions you can play, right in your browser",
+    intro: "Version History now covers all 177 commits, and 171 of them open as demos that run entirely in your browser. Versions that changed one game or feature open just that part; versions that changed the whole app open the whole app, with its own database and a sample account you can change freely.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "new", feature: "Whole-app demos with sample data", text: "Home, collections, entries, To Do, settings, shops and admin tools from any version run with that version's own database, signed in as a demo visitor with sample collections, entries and tasks." },
+      { kind: "new", feature: "Focused game and feature demos", text: "Versions that changed a minigame, The Lab, The Tour, the Vault or Coin Slots open straight into that part." },
+      { kind: "new", feature: "Always available", text: "Every demo runs in your browser, so none of them depend on a demo server being online." },
+      { kind: "improved", feature: "Clearer history", text: "Each version shows its demo scope, long commit titles stay readable, and the six versions that can't run say why, grouped by reason." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Whole-app demos with sample data",
+          body: "When a version changed the app as a whole, its demo is the whole app: that version's own pages and server code, and its own database built from that version's migrations, all running in your browser. You're signed in as a demo visitor with sample collections, entries, notes, checklists, tasks and Coins.",
+          points: [
+            "Create, edit, tick, reorder and delete as you like. Changes stay in your browser until you press Reset Demo, and each version keeps its own copy.",
+            "Versions that changed the admin tools sign you in as an admin of the demo's own sample database, so those tools can be tried without reaching any real account.",
+            "Email, uploads to storage, other accounts and outside services aren't part of a demo; artwork shows a sample cover.",
+          ],
+          where: "Version History → Playable historical milestones",
+          link: { href: "/version-history", label: "Open Version History" },
+        },
+        {
+          title: "Focused game and feature demos",
+          body: "A version that changed one minigame opens straight into that game, a version that changed several games offers just those games, and feature updates open only the feature, all from that version's own code.",
+          points: [
+            "Arcade: every Snake, 2048, Flutter, Fruit Slice, Tower Stacker, puzzle, Front Wars, Sumbreak, Descent, Ascent and Paper Trails version, plus the cosmetics updates.",
+            "Features: The Lab, The Tour, every Vault redesign, both Coin Slots machines, Version History and What’s new as they were.",
+          ],
+          link: { href: "/demos/af84c1c", label: "Play the original Arcade games" },
+        },
+      ],
+      improved: [
+        {
+          title: "Scopes, reasons and readable titles",
+          body: "Each version shows whether its demo covers a single game, several Arcade games, one feature or the whole app, what it changed and anything the demo leaves out. The six versions that can't run are grouped by reason next to the Unavailable filter: five early prototypes depended on retired external services, and one commit never worked. Very long commit messages now show a short title with the rest in the description.",
+          link: { href: "/version-history", label: "Browse the full history" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-03-personalization-expansion",
     date: "2026-12-03",
     title: "Make Amethyst yours: profiles, favorites, widgets, scenes and more",

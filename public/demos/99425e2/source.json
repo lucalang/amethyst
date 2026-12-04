@@ -1,0 +1,18 @@
+{
+  "sha": "99425e2ec5ada5b5d9000a32839877fcc9227d8d",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "feature",
+    "label": "The Tour",
+    "areas": [
+      "The Tour"
+    ],
+    "limitations": [
+      "Sign-in and sign-up links lead nowhere in the demo."
+    ]
+  },
+  "routes": [
+    "/tour"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

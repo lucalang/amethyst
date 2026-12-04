@@ -1,0 +1,16 @@
+{
+  "sha": "316f1b02723b8e9a168e32ac209b7b4360f87ca6",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "feature",
+    "label": "The Lab",
+    "areas": [
+      "The Lab"
+    ]
+  },
+  "routes": [
+    "/lab",
+    "/lab/:experiment"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

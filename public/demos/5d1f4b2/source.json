@@ -1,0 +1,18 @@
+{
+  "sha": "5d1f4b24afb7986bcb4adb868b8dea6fff4cfc34",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "game",
+    "label": "Snake",
+    "areas": [
+      "Snake"
+    ],
+    "limitations": [
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/snake"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

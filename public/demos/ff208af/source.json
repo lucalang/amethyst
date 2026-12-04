@@ -1,0 +1,28 @@
+{
+  "sha": "ff208aff7803ec77b9792b09299fdf6ebce54881",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Six new minigames",
+    "areas": [
+      "Gem Chase",
+      "Space Blaster",
+      "Zip",
+      "Patches",
+      "Tango",
+      "Queens"
+    ],
+    "limitations": [
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/gem-chase",
+    "/arcade/space-blaster",
+    "/arcade/zip",
+    "/arcade/patches",
+    "/arcade/tango",
+    "/arcade/queens"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

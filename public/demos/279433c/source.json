@@ -1,0 +1,28 @@
+{
+  "sha": "279433c379a4c6ded7dc15f5c08d4d9416591f60",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Polished minigames",
+    "areas": [
+      "Space Blaster",
+      "Gem Chase",
+      "Zip",
+      "Tango",
+      "Queens",
+      "Patches"
+    ],
+    "limitations": [
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/space-blaster",
+    "/arcade/gem-chase",
+    "/arcade/zip",
+    "/arcade/tango",
+    "/arcade/queens",
+    "/arcade/patches"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

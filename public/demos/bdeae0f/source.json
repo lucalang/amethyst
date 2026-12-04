@@ -1,0 +1,25 @@
+{
+  "sha": "bdeae0fecc39126c705cf66b8fdb2e595e2bd173",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Games that fit the screen",
+    "areas": [
+      "Minigame placement",
+      "Collection video",
+      "Streak restore",
+      "Cosmetic filter"
+    ],
+    "limitations": [
+      "The collection video, streak restore and cosmetic filter need an account and aren't shown.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/snake",
+    "/arcade/2048",
+    "/arcade/space-blaster",
+    "/arcade/front-wars"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

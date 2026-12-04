@@ -1,0 +1,25 @@
+{
+  "sha": "8fe44381f1c1aa1bf60eda0d1a3dbb789f36830b",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "arcade",
+    "label": "Six minigames",
+    "areas": [
+      "Game shops",
+      "Game looks"
+    ],
+    "limitations": [
+      "Cosmetics are bought with an account's Coins, so the demo shows each game's default look.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/gem-chase",
+    "/arcade/space-blaster",
+    "/arcade/zip",
+    "/arcade/patches",
+    "/arcade/tango",
+    "/arcade/queens"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

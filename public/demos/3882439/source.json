@@ -1,0 +1,22 @@
+{
+  "sha": "38824391ee82b53f9016a38ad5ad3385f44e094c",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Readable URLs",
+      "Collection layouts",
+      "Showcase",
+      "Achievements",
+      "Arcade"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover."
+    ]
+  },
+  "pages": 37,
+  "routeHandlers": 38,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

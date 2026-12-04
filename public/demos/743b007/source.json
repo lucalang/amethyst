@@ -1,0 +1,19 @@
+{
+  "sha": "743b007654975b71f3a49ac3c09516bc0afecd7b",
+  "mode": "whole-app-sample-data",
+  "scope": {
+    "kind": "app",
+    "label": "Whole app (sample data)",
+    "areas": [
+      "Rework the Vault experience and support human-readable secret codes"
+    ],
+    "limitations": [
+      "Runs this version's own app and database in your browser, signed in as a demo visitor with sample collections, entries and tasks. Changes stay in this browser until you press Reset Demo.",
+      "Email, uploads to storage, other accounts and outside services aren't part of the demo; artwork shows a sample cover.",
+      "This commit never reached production: mid-rework, the Vault page and its 3D chamber were out of sync and failed to compile, so the Vault shows without its 3D chamber."
+    ]
+  },
+  "pages": 54,
+  "routeHandlers": 59,
+  "entry": "src/components/version-history/launch-preview/app-runtime/app.tsx"
+}

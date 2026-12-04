@@ -1,0 +1,20 @@
+{
+  "sha": "b6f59486b3860983e3a3744ff009f2c7672e5b3f",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "feature",
+    "label": "The Vault",
+    "areas": [
+      "Admin Panel",
+      "The Vault"
+    ],
+    "limitations": [
+      "This update changed the Admin Panel, which is for admins only. The demo shows the Vault as it was in this version.",
+      "The demo holds no Vault codes, so the Vault stays sealed with its original reply and try limits; the unlock sequence and its rewards can't be shown."
+    ]
+  },
+  "routes": [
+    "/vault"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}

@@ -1,5 +1,6 @@
 import catalogData from "./version-history-catalog.json";
-import { findBrowserDemoSpec } from "./browser-version-demos";
+import { findBrowserDemoSpec, type BrowserDemoSpec } from "./browser-version-demos";
+import type { VersionScope } from "./version-scopes";
 
 export type DemoAvailabilityState = "available" | "not_prepared" | "unavailable";
 
@@ -16,6 +17,7 @@ export type EnabledDemoSpec = {
   defaultPath: string;
   features: readonly string[];
   containedIntegrations: readonly string[];
+  scope: VersionScope;
 };
 
 export type VersionCommitEntry = {
@@ -51,6 +53,10 @@ export type VersionCommitEntry = {
   state: DemoAvailabilityState;
   /** Concise, truthful explanation of the commit's demo availability state. */
   stateReason: string;
+  /** What the version changed and what its demo focuses on; null for uncurated commits. */
+  scope: VersionScope | null;
+  /** For unavailable versions, the kind of reason they can't be reproduced. */
+  unavailableCategory: UnavailableCategory | null;
   /** Gateway configuration, or null for a browser-only preview. */
   demo: {
     port: number;
@@ -62,7 +68,27 @@ export type VersionCommitEntry = {
   } | null;
 };
 
+/** A catalog record as stored in version-history-catalog.json; scopes are attached at runtime. */
+export type CatalogRecord = Omit<VersionCommitEntry, "scope" | "unavailableCategory">;
+
 export const DEMO_RETENTION_HOURS = 24;
+
+const GATEWAY_APP_SCOPE = (areas: readonly string[]): VersionScope => ({
+  kind: "app",
+  label: "Whole app",
+  areas,
+  limitations: ["Runs only while its isolated demo server is online; real email, storage and sync are replaced by local stand-ins."],
+});
+
+/** Why a browser-only demo is available, in one sentence plus the demo's own summary. */
+export function browserDemoStateReason(spec: BrowserDemoSpec) {
+  if (spec.surface === "app") {
+    return `Available: The whole app as it was at this commit, running in your browser with its own database and a signed-in demo account with sample data. Nothing reaches a server. ${spec.summary}`;
+  }
+  return spec.surface === "focus"
+    ? `Available: Browser-only demo focused on ${spec.scope.label}, built from this commit's own code with nothing sent to a server. ${spec.summary}`
+    : `Available: Public browser-only preview with fixed samples and commit-local edits. ${spec.summary}`;
+}
 
 export function configuredDemoOrigin(spec: EnabledDemoSpec): URL | null {
   const configured = process.env[`VERSION_DEMO_URL_${spec.shortSha.toUpperCase()}`];
@@ -106,6 +132,7 @@ export const ENABLED_DEMO_SPECS: readonly EnabledDemoSpec[] = [
       "Remote cover URLs are rendered via an isolated local SVG artwork generator with no outbound internet requests",
       "Account emails (sign-up, OTP, password reset) are simulated locally without sending real email",
     ],
+    scope: GATEWAY_APP_SCOPE(["Libraries", "Entry workspaces", "Markdown notes", "Checklists"]),
   },
   {
     sha: "7ec9aa4310412268843a6bd5db9da4f277405dd3",
@@ -128,6 +155,7 @@ export const ENABLED_DEMO_SPECS: readonly EnabledDemoSpec[] = [
       "Device uploads are stored in an isolated per-visitor local bucket with a 5-file / 5 MB quota",
       "Remote image proxy requests return deterministic local SVG artwork with no external network calls",
     ],
+    scope: GATEWAY_APP_SCOPE(["Collections", "Labels", "Artwork uploads", "Notes"]),
   },
   {
     sha: "03070fca5ce3cf9635a182d93932f81623db2176",
@@ -150,6 +178,7 @@ export const ENABLED_DEMO_SPECS: readonly EnabledDemoSpec[] = [
       "Uploads and remote artwork are served from isolated demo storage and safe SVG replacements",
       "All account and email actions remain strictly local to the visitor's demo workspace",
     ],
+    scope: GATEWAY_APP_SCOPE(["Home", "Themes", "Settings", "Workspace templates", "Update log"]),
   },
   {
     sha: "38824391ee82b53f9016a38ad5ad3385f44e094c",
@@ -172,6 +201,7 @@ export const ENABLED_DEMO_SPECS: readonly EnabledDemoSpec[] = [
       "Arcade coins and cosmetic purchases exist solely inside your isolated demo database and never touch the real coin economy",
       "Remote artwork and uploads use isolated demo storage and safe SVG replacements",
     ],
+    scope: GATEWAY_APP_SCOPE(["Readable URLs", "Collection layouts", "Showcase", "Achievements", "Arcade"]),
   },
   {
     sha: "688565d1429381610f4ec0810348d66850031a3a",
@@ -194,66 +224,80 @@ export const ENABLED_DEMO_SPECS: readonly EnabledDemoSpec[] = [
       "ATTACHMENT_STORAGE is locked to isolated local demo storage (Cloudflare R2 is disabled)",
       "Realtime task sync falls back to local polling/optimistic updates within your isolated demo session",
     ],
+    scope: GATEWAY_APP_SCOPE(["Tasks", "Archive | Tasks switch", "Settings", "Customization"]),
   },
 ] as const;
 
 export type UnavailableCommitReason = {
   sha: string;
   reason: string;
+  category: UnavailableCategory;
   milestone?: string;
+};
+
+/** Why a version can't be reproduced safely, grouped for the Version History filters. */
+export type UnavailableCategory = "retired-services" | "server-rounds" | "broken-build" | "production-services";
+
+export const UNAVAILABLE_CATEGORY_LABELS: Readonly<Record<UnavailableCategory, string>> = {
+  "retired-services": "Retired external services",
+  "server-rounds": "Server-generated rounds",
+  "broken-build": "Doesn’t build",
+  "production-services": "Needs production services",
 };
 
 /**
  * Commits that cannot run faithfully or safely as standalone demos, with exact technical reasons.
  */
-export const UNAVAILABLE_COMMIT_REASONS: Readonly<Record<string, { reason: string; milestone?: string }>> = {
+export const UNAVAILABLE_COMMIT_REASONS: Readonly<Record<string, { reason: string; category: UnavailableCategory; milestone?: string }>> = {
   "40299ceca6abeea9783ab6b0fc46337342042f64": {
+    category: "retired-services",
     milestone: "Pre-Archive Prototype (Phase 1)",
     reason:
       "Unavailable: Initial prototype built around retired MyAnimeList/Jikan catalog tables and invite-only accounts; lacks standalone workspace creation.",
   },
   "bd01e8803519e1b20259eb92844eddaf489a9930": {
+    category: "retired-services",
     milestone: "Pre-Archive Prototype (Phases 1–3)",
     reason:
       "Unavailable: Depends on external MyAnimeList OAuth, live Jikan API imports and retired Edge Function background workers that are disabled for security.",
   },
   "34dd75c715f5514554030b243df5868fc666b52c": {
+    category: "retired-services",
     milestone: "Pre-Archive Prototype (Phases 4–7)",
     reason:
       "Unavailable: Depends on retired MyAnimeList OAuth credentials, live Jikan catalog sync jobs and pg_cron/pg_net Edge Function workers.",
   },
   "4baae8e46d43c1434009f95abd75cbe77dc56d1e": {
+    category: "retired-services",
     milestone: "Pre-Squash Beta (MAL Sync)",
     reason:
       "Unavailable: Pre-workspace beta on backup/pre-squash; requires external MyAnimeList OAuth, Jikan API access and the retired sync-worker Edge Function.",
   },
   "38b204ae34eb9e2c48923624fd5081ef9f129e33": {
+    category: "retired-services",
     milestone: "Squashed Beta (MAL Sync)",
     reason:
       "Unavailable: Pre-workspace beta; requires external MyAnimeList OAuth, Jikan API imports and the retired sync-worker Edge Function.",
   },
-  "247e4f1845a0a8e54b57b1b6d77f341b6a364144": {
+  "468767feb5c90a65064066b292fb4610dac8c73d": {
+    category: "broken-build",
     reason:
-      "Unavailable: Production build fails TypeScript validation on legacy test fixtures prior to 7ec9aa4 (fixed 4 hours later on the same day in 7ec9aa4, which is enabled as a playable demo).",
+      "Unavailable: The achievement rewards in this commit read settings from a context that didn't provide them, which broke every signed-in page and failed the production build. The next commit, 22d113b, fixed it and is playable.",
   },
-  "d295b55e6d254afdc4411fd36148c484b8cd0c49": {
-    reason:
-      "Unavailable: Production build fails TypeScript validation on legacy test fixtures prior to 7ec9aa4 (use enabled demo 7ec9aa4 from 8 minutes later).",
-  },
-  "d8b23c2f67b63356fbd0e51ed59fb0604e97e448": {
-    reason:
-      "Unavailable: serverEnv() unconditionally required live Cloudflare R2 credentials on all write routes and Arcade lazy.tsx had an incomplete type signature (fixed in 2c844bb).",
-  },
-  "851d01f69186bd40fcba21288dd445b48908eec3": {
-    milestone: "Per-Game Cosmetic Shops",
-    reason:
-      "Unavailable: Inherited d8b23c2's global serverEnv() R2 credential check, which rejected write routes whenever production R2 variables were omitted (fixed 27 minutes later in 2c844bb).",
-  },
-  "743b007654975b71f3a49ac3c09516bc0afecd7b": {
-    reason:
-      "Unavailable: Mid-rework commit where /vault and its 3D chamber components were out of sync and failed compilation (wired together 41 minutes later in c5de608).",
-  },
+
 };
+
+
+/**
+ * Scopes for notable versions without a browser-only demo, so Version History can still say what
+ * changed and what a demo would cover. Browser demos and gateway demos carry their own scope.
+ */
+const VERSION_SCOPES: Readonly<Record<string, VersionScope>> = {
+};
+
+export function findVersionScope(sha: string): VersionScope | null {
+  return findBrowserDemoSpec(sha)?.scope ?? ENABLED_DEMO_SPECS.find((spec) => spec.sha === sha)?.scope ?? VERSION_SCOPES[sha] ?? null;
+}
 
 /**
  * Redacts any accidental credentials, tokens, emails, or secret values from commit metadata.
@@ -267,14 +311,17 @@ export function redactSensitiveText(input: string): string {
     .replace(/(--code\s+["'])([^"']+)(["'])/gi, "$1[REDACTED_CODE]$3");
 }
 
-export const VERSION_HISTORY_CATALOG: readonly VersionCommitEntry[] = (catalogData as readonly VersionCommitEntry[]).map((entry) => {
+export const VERSION_HISTORY_CATALOG: readonly VersionCommitEntry[] = (catalogData as readonly CatalogRecord[]).map((entry) => {
   const preview = findBrowserDemoSpec(entry.sha);
+  const scope = findVersionScope(entry.sha);
   return preview ? {
     ...entry,
+    scope,
+    unavailableCategory: null,
     state: "available",
-    stateReason: `Available: Public browser-only preview with fixed samples and commit-local edits. ${preview.summary}`,
+    stateReason: browserDemoStateReason(preview),
     demo: null,
-  } : entry;
+  } : { ...entry, scope, unavailableCategory: entry.state === "unavailable" ? (UNAVAILABLE_COMMIT_REASONS[entry.sha]?.category ?? null) : null };
 });
 
 export function findCommitBySha(sha: string): VersionCommitEntry | null {

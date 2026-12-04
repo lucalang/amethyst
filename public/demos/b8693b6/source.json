@@ -1,0 +1,20 @@
+{
+  "sha": "b8693b6e66de98764e6533db008c66d85bd0a6b7",
+  "mode": "focused-static",
+  "scope": {
+    "kind": "game",
+    "label": "Sumbreak",
+    "areas": [
+      "Sumbreak shop",
+      "Sumbreak looks"
+    ],
+    "limitations": [
+      "Cosmetics are bought with an account's Coins, so the demo shows the default look.",
+      "Coins, streaks, leaderboards and achievements need a real account, so they stay off. Personal bests are kept only in this browser."
+    ]
+  },
+  "routes": [
+    "/arcade/sumbreak"
+  ],
+  "entry": "src/components/version-history/launch-preview/focus.tsx"
+}
