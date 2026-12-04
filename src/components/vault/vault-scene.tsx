@@ -1011,9 +1011,14 @@ function createVaultEngine(host: HTMLDivElement, refs: SceneRefs, init: Init, cb
   let W = 0;
   let H = 0;
   let composerDpr = dpr;
-  const governor = createFrameGovernor(() => {
-    if (W > 0 && H > 0) resize();
-  });
+  const governor = createFrameGovernor(
+    () => {
+      if (W > 0 && H > 0) resize();
+    },
+    () => {
+      if (!disposed) cb.fail();
+    },
+  );
   let f = 1;
   let k = 0.01;
   let hostHeight = 0;

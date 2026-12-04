@@ -789,7 +789,12 @@ export function createSanctum(options: SanctumOptions): Sanctum {
   let s = 1;
   let sizeKey = "";
   let composerDpr = renderer.getPixelRatio();
-  const governor = createFrameGovernor(() => resize());
+  const governor = createFrameGovernor(
+    () => resize(),
+    () => {
+      if (!disposed) hooks.fail();
+    },
+  );
   function resize() {
     W = Math.max(1, viewport.clientWidth);
     H = Math.max(1, viewport.clientHeight);

@@ -590,7 +590,12 @@ export function createChrono(options: ChronoOptions): Chrono {
 
   let sizeKey = "";
   let composerDpr = renderer.getPixelRatio();
-  const governor = createFrameGovernor(() => resize());
+  const governor = createFrameGovernor(
+    () => resize(),
+    () => {
+      if (!disposed) onFail();
+    },
+  );
   function resize() {
     W = Math.max(1, host.clientWidth);
     H = Math.max(1, host.clientHeight);

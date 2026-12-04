@@ -9,19 +9,45 @@ export function renderPixelRatio(width: number, height: number, devicePixelRatio
 }
 
 const SCALES = [1, 0.85, 0.72, 0.6];
+const LOWEST = SCALES.length - 1;
+const STALL_MS = 250;
+/** Consecutive stalled frames that mean the device cannot keep up, rather than a one-off pause. */
+const STALLS_IN_A_ROW = 3;
+/** Median frame time (under ~20 fps) that is still too slow at the lowest scale. */
+const GIVE_UP_MS = 50;
+const SLOW_WINDOWS_TO_GIVE_UP = 2;
 
 /**
  * Lowers a scene's render scale only while its frames run slow (median under ~45 fps) and restores it
  * once they are fast again, so capable devices keep full resolution. Call `tick` on every rAF callback.
+ *
+ * If frames stay too slow even at the lowest scale (a weak GPU, or the browser rendering WebGL in
+ * software), `onGiveUp` is called once, after the current frame, so the scene can fall back to its
+ * flat layout instead of blocking the page and delaying every click.
  */
-export function createFrameGovernor(onChange: () => void) {
+export function createFrameGovernor(onChange: () => void, onGiveUp?: () => void) {
   let step = 0;
   let prev = 0;
   let windowStart = 0;
   let upAt = 0;
   let raisedAt = -Infinity;
   let backoff = 8000;
+  let stalls = 0;
+  let slowWindows = 0;
+  let gaveUp = false;
   const gaps: number[] = [];
+  const lower = (now: number, to = step + 1) => {
+    // Slow right after going back up: wait longer before the next try.
+    backoff = now - raisedAt < 4000 ? Math.min(backoff * 2, 120_000) : 8000;
+    step = to;
+    upAt = now + backoff;
+    onChange();
+  };
+  const giveUp = () => {
+    if (gaveUp || !onGiveUp) return;
+    gaveUp = true;
+    setTimeout(onGiveUp, 0);
+  };
   return {
     get scale() {
       return SCALES[step];
@@ -29,12 +55,19 @@ export function createFrameGovernor(onChange: () => void) {
     tick(now: number) {
       const gap = prev ? now - prev : 0;
       prev = now;
-      // Pauses (sleeping loop, hidden tab) and one-off stalls such as shader compiles say nothing about steady speed.
-      if (!gap || gap > 250) {
+      if (!gap || gap > STALL_MS) {
         windowStart = 0;
         gaps.length = 0;
+        // A single pause (sleeping loop, hidden tab) or stall (shader compile) says nothing about steady
+        // speed, but several in a row is a scene running at a few frames per second: stepping down one
+        // notch at a time would keep the page blocked for many seconds, so go straight to the lowest scale.
+        if (!gap || ++stalls < STALLS_IN_A_ROW) return;
+        stalls = 0;
+        if (step < LOWEST) lower(now, LOWEST);
+        else giveUp();
         return;
       }
+      stalls = 0;
       if (!windowStart) windowStart = now;
       gaps.push(gap);
       if (now - windowStart < 1500 || gaps.length < 20) return;
@@ -42,13 +75,10 @@ export function createFrameGovernor(onChange: () => void) {
       const median = gaps[gaps.length >> 1];
       gaps.length = 0;
       windowStart = now;
-      if (median > 22 && step < SCALES.length - 1) {
-        // Slow right after going back up: wait longer before the next try.
-        backoff = now - raisedAt < 4000 ? Math.min(backoff * 2, 120_000) : 8000;
-        step++;
-        upAt = now + backoff;
-        onChange();
-      } else if (median < 18 && step > 0 && now >= upAt) {
+      slowWindows = step === LOWEST && median > GIVE_UP_MS ? slowWindows + 1 : 0;
+      if (slowWindows >= SLOW_WINDOWS_TO_GIVE_UP) giveUp();
+      else if (median > 22 && step < LOWEST) lower(now);
+      else if (median < 18 && step > 0 && now >= upAt) {
         step--;
         raisedAt = now;
         upAt = now + 4000;

@@ -21,13 +21,27 @@ export function useMotionLevel(): MotionLevel {
 
 let webgl: boolean | undefined;
 
-/** Whether this browser can create a WebGL context (checked once, then the probe context is released). */
+// CPU rasterizers (Chrome's fallback, Mesa, Windows' basic driver) take seconds per 3D frame and block the page.
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+
+function rendererName(context: WebGLRenderingContext | WebGL2RenderingContext) {
+  const name = String(context.getParameter(context.RENDERER) ?? "");
+  if (name && name !== "WebKit WebGL") return name;
+  const info = context.getExtension("WEBGL_debug_renderer_info");
+  return info ? String(context.getParameter(info.UNMASKED_RENDERER_WEBGL) ?? "") : name;
+}
+
+/**
+ * Whether this browser can create a hardware-accelerated WebGL context (checked once, then the probe
+ * context is released). Software rendering counts as unavailable, so scenes show their flat layouts.
+ */
 export function webglAvailable(): boolean {
   if (webgl !== undefined) return webgl;
   try {
     const canvas = document.createElement("canvas");
-    const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    webgl = Boolean(context);
+    const options: WebGLContextAttributes = { failIfMajorPerformanceCaveat: true };
+    const context = canvas.getContext("webgl2", options) ?? canvas.getContext("webgl", options);
+    webgl = Boolean(context) && !SOFTWARE_RENDERER.test(rendererName(context!));
     context?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     webgl = false;

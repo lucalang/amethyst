@@ -225,10 +225,15 @@ export function createPedestal(
 
   let width = 0;
   let height = 0;
-  const governor = createFrameGovernor(() => {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * governor.scale);
-    if (width && height) renderer.setSize(width, height, false);
-  });
+  const governor = createFrameGovernor(
+    () => {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * governor.scale);
+      if (width && height) renderer.setSize(width, height, false);
+    },
+    () => {
+      if (!disposed) options.onFail();
+    },
+  );
   function resize() {
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
