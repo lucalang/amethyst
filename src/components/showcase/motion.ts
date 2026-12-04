@@ -20,9 +20,12 @@ export function useMotionLevel(): MotionLevel {
 }
 
 let webgl: boolean | undefined;
+let renderer = "";
 
 // CPU rasterizers (Chrome's fallback, Mesa, Windows' basic driver) take seconds per 3D frame and block the page.
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+// Integrated and mobile GPUs: fine for the page, but short on fill rate for full-screen effects on dense displays.
+const INTEGRATED_RENDERER = /intel(?!.*\barc\b)|mali|adreno|powervr|videocore/i;
 
 function rendererName(context: WebGLRenderingContext | WebGL2RenderingContext) {
   const name = String(context.getParameter(context.RENDERER) ?? "");
@@ -41,10 +44,16 @@ export function webglAvailable(): boolean {
     const canvas = document.createElement("canvas");
     const options: WebGLContextAttributes = { failIfMajorPerformanceCaveat: true };
     const context = canvas.getContext("webgl2", options) ?? canvas.getContext("webgl", options);
-    webgl = Boolean(context) && !SOFTWARE_RENDERER.test(rendererName(context!));
+    renderer = context ? rendererName(context) : "";
+    webgl = Boolean(context) && !SOFTWARE_RENDERER.test(renderer);
     context?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     webgl = false;
   }
   return webgl;
+}
+
+/** Whether the browser renders on an integrated or mobile GPU, so heavy scenes should start a tier lower. */
+export function integratedGpu(): boolean {
+  return webglAvailable() && INTEGRATED_RENDERER.test(renderer);
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFrameGovernor } from "@/lib/render-budget";
+import { createFrameGovernor, createSlowFrameWatch } from "@/lib/render-budget";
 
 /** Ticks the governor at a fixed frame time and returns the time after the last frame. */
 function run(governor: ReturnType<typeof createFrameGovernor>, start: number, frameMs: number, frames: number) {
@@ -62,5 +62,24 @@ describe("createFrameGovernor", () => {
     vi.runAllTimers();
     expect(governor.scale).toBeLessThan(1);
     expect(onGiveUp).not.toHaveBeenCalled();
+  });
+});
+
+describe("createSlowFrameWatch", () => {
+  it("reports once when frames stay under ~30 fps for two windows", () => {
+    const onSlow = vi.fn();
+    const watch = createSlowFrameWatch(onSlow);
+    let now = 0;
+    for (let i = 0; i < 200; i++) watch.tick((now += 45));
+    expect(onSlow).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet for smooth frames with occasional hitches and pauses", () => {
+    const onSlow = vi.fn();
+    const watch = createSlowFrameWatch(onSlow);
+    let now = 0;
+    for (let i = 0; i < 600; i++) watch.tick((now += i % 200 === 0 ? 3000 : i % 10 === 0 ? 120 : 16.7));
+    expect(onSlow).not.toHaveBeenCalled();
+    expect(watch.fastWindows).toBeGreaterThan(0);
   });
 });

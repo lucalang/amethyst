@@ -87,3 +87,51 @@ export function createFrameGovernor(onChange: () => void, onGiveUp?: () => void)
     },
   };
 }
+const WATCH_WINDOW_MS = 1500;
+const WATCH_PAUSE_MS = 1000;
+
+/**
+ * For decorative CSS motion: calls `onSlow` once when frames stay slower than `slowMs` (default under
+ * ~30 fps) for two windows in a row, e.g. a browser compositing without the GPU. Call `tick` on every
+ * rAF callback; gaps over a second (hidden tab, paused loop) are ignored.
+ */
+export function createSlowFrameWatch(onSlow: () => void, slowMs = 33) {
+  let prev = 0;
+  let windowStart = 0;
+  let slowWindows = 0;
+  let fastWindows = 0;
+  let done = false;
+  const gaps: number[] = [];
+  return {
+    /** Whole windows measured so far that were fast enough. */
+    get fastWindows() {
+      return fastWindows;
+    },
+    tick(now: number) {
+      if (done) return;
+      const gap = prev ? now - prev : 0;
+      prev = now;
+      if (!gap || gap > WATCH_PAUSE_MS) {
+        windowStart = 0;
+        gaps.length = 0;
+        return;
+      }
+      if (!windowStart) windowStart = now - gap;
+      gaps.push(gap);
+      if (now - windowStart < WATCH_WINDOW_MS) return;
+      gaps.sort((a, b) => a - b);
+      const median = gaps[gaps.length >> 1];
+      gaps.length = 0;
+      windowStart = now;
+      if (median > slowMs) slowWindows++;
+      else {
+        slowWindows = 0;
+        fastWindows++;
+      }
+      if (slowWindows >= 2) {
+        done = true;
+        onSlow();
+      }
+    },
+  };
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref, type RefObject } from "react";
+import { integratedGpu } from "@/components/showcase/motion";
 import { createFrameGovernor, renderPixelRatio } from "@/lib/render-budget";
 import {
   AdditiveBlending,
@@ -525,7 +526,9 @@ function createVaultEngine(host: HTMLDivElement, refs: SceneRefs, init: Init, cb
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   const compact = !fine || window.innerWidth < 720;
   const cores = navigator.hardwareConcurrency || 8;
-  const tier = cores <= 4 ? 1 : 0;
+  // Core count alone overrates laptops: a many-core CPU often drives the display from its integrated GPU.
+  const integrated = integratedGpu();
+  const tier = cores <= 4 || integrated ? 1 : 0;
   let dpr = renderPixelRatio(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1, [1.75, 1.5][tier]);
 
   // Opaque: the chamber, its haze and the bloom are all drawn here, then finished like a lens.
@@ -554,7 +557,7 @@ function createVaultEngine(host: HTMLDivElement, refs: SceneRefs, init: Init, cb
   let environmentLook = vaultLook(init.look).base;
   scene.environment = environmentFor(environmentLook);
 
-  const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: [4, 2, 0][tier] }));
+  const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: integrated ? 0 : [4, 2, 0][tier] }));
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.8, 0.18, 0.65);
   composer.addPass(bloom);

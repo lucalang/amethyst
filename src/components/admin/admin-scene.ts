@@ -1,3 +1,4 @@
+import { integratedGpu } from "@/components/showcase/motion";
 import { createFrameGovernor, renderPixelRatio } from "@/lib/render-budget";
 import {
   AdditiveBlending,
@@ -185,7 +186,8 @@ function initialTier() {
   const cores = navigator.hardwareConcurrency || 8;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
   if (memory <= 2 || cores <= 2) return 2;
-  if (cores <= 4 || memory <= 4) return 1;
+  // Core count alone overrates laptops: a many-core CPU often drives the display from its integrated GPU.
+  if (cores <= 4 || memory <= 4 || integratedGpu()) return 1;
   return 0;
 }
 
