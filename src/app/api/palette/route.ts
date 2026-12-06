@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, dbError, jsonResponse, requireApiUser } from "@/lib/http";
+import { apiError, dbError, jsonResponse, rejectCrossOrigin, requireApiUser } from "@/lib/http";
 import type { PaletteResults } from "@/lib/palette";
 
 const querySchema = z.string().trim().max(100);
@@ -90,4 +90,15 @@ export async function GET(request: Request) {
     })),
   };
   return jsonResponse(result);
+}
+
+/** Counts one command palette use toward Settings → Stats. */
+export async function POST(request: Request) {
+  const rejected = rejectCrossOrigin(request);
+  if (rejected) return rejected;
+  const ctx = await requireApiUser();
+  if (ctx instanceof Response) return ctx;
+  const { error } = await ctx.supabase.rpc("record_command_palette_use");
+  if (error) return dbError(error);
+  return new Response(null, { status: 204 });
 }

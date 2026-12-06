@@ -1,12 +1,14 @@
-import { Award, BookOpenCheck, CalendarCheck, CalendarDays, Coins, Dices, Flame, FolderOpen, Gamepad2, Gem, LibraryBig, ListChecks, ListTodo, Package, Puzzle, ScrollText, Swords, Target, Trophy } from "lucide-react";
+import { Award, BookOpenCheck, CalendarCheck, CalendarDays, Coins, Command, Dices, Flame, FolderOpen, Gamepad2, Gem, HardDrive, LibraryBig, ListChecks, ListTodo, ListTree, Package, ScrollText, Swords, Target, Timer, TrendingUp, Trophy } from "lucide-react";
+import { formatBytes, formatDuration } from "../stats-format";
 import { Bar, day, fmt, Group, Stat } from "../stats-ui";
 
 export type MyStats = {
   memberSince: string | null;
   library: { collections: number; entries: number; added30d: number; completed: number; inProgress: number; pinned: number; progressDone: number; progressTotal: number };
   workspace: { notes: number; checklists: number; quickNotes: number; items: number; itemsDone: number; starredOpen: number };
-  todo: { total: number; completed: number; completed7d: number; importantOpen: number };
-  arcade: { balance: number; coinsIn: number; coinsOut: number; runs: number; favoriteGame: string | null; records: number; dailySudokus: number; slotSpins: number; slotBest: number };
+  todo: { total: number; completed: number; completed7d: number; importantOpen: number; steps: number; stepsDone: number };
+  tools: { storageBytes: number; storageFiles: number; paletteUses: number; paletteUses7d: number };
+  arcade: { balance: number; coinsIn: number; coinsOut: number; runs: number; seconds: number; favoriteGame: string | null; records: number; slotSpins: number; slotBest: number; slotBet: number; slotPayout: number; slotNet: number };
   rewards: { achievements: number; achievementsTotal: number; cosmetics: number; codes: number };
   play: {
     arcadeDays: number;
@@ -24,13 +26,14 @@ export type MyStats = {
 
 const percent = (done: number, total: number) => (total > 0 ? `${Math.round((done / total) * 100)}%` : "—");
 const plural = (count: number, one: string, many = `${one}s`) => `${fmt(count)} ${count === 1 ? one : many}`;
+const signed = (value: number) => (value > 0 ? `+${fmt(value)}` : value < 0 ? `−${fmt(-value)}` : "0");
 const FILL = "bg-[var(--ca,var(--amethyst))]";
 const SOFT = "bg-[var(--ca,var(--amethyst))] opacity-45";
 const REST = "bg-transparent";
 
 /** The signed-in account's own totals, computed from what is saved now. */
 export function MyStatsView({ stats }: { stats: MyStats }) {
-  const { library, workspace, todo, arcade, rewards, play } = stats;
+  const { library, workspace, todo, tools, arcade, rewards, play } = stats;
   const notStarted = library.entries - library.completed - library.inProgress;
   return (
     <>
@@ -66,7 +69,7 @@ export function MyStatsView({ stats }: { stats: MyStats }) {
         />
       </Group>
 
-      <Group id="tasks" title="Tasks">
+      <Group id="tasks" title="Tasks" wide>
         <Stat
           icon={ListChecks}
           historyKey="checklist_done" totalKey="checklist_items"
@@ -85,6 +88,33 @@ export function MyStatsView({ stats }: { stats: MyStats }) {
         >
           <Bar label={`${todo.completed} of ${todo.total} completed`} parts={[{ value: todo.completed, className: FILL }, { value: todo.total - todo.completed, className: REST }]} />
         </Stat>
+        <Stat
+          icon={ListTree}
+          historyKey="steps_done" totalKey="steps_total"
+          label="To Do steps done"
+          value={todo.steps ? `${fmt(todo.stepsDone)}/${fmt(todo.steps)}` : 0}
+          definition={todo.steps ? `Steps inside your To Do tasks · ${percent(todo.stepsDone, todo.steps)} ticked off. Deleted tasks take their steps with them.` : "Break a To Do task into steps and they appear here."}
+        >
+          <Bar label={`${todo.stepsDone} of ${todo.steps} done`} parts={[{ value: todo.stepsDone, className: FILL }, { value: todo.steps - todo.stepsDone, className: REST }]} />
+        </Stat>
+      </Group>
+
+      <Group id="tools" title="Storage & shortcuts">
+        <Stat
+          historyKey="storage_bytes"
+          unit="bytes"
+          icon={HardDrive}
+          label="Storage used"
+          value={formatBytes(tools.storageBytes)}
+          definition={`${plural(tools.storageFiles, "image")} you uploaded for artwork and notes. Uploaded images stay stored after you remove them from an entry or note.`}
+        />
+        <Stat
+          historyKey="palette_uses"
+          icon={Command}
+          label="Command palette uses"
+          value={tools.paletteUses}
+          definition={`Results and commands you opened from the command palette · ${fmt(tools.paletteUses7d)} in the last 7 days. Counted since this stat was added.`}
+        />
       </Group>
 
       <Group id="arcade" title="Arcade & rewards" wide>
@@ -94,10 +124,24 @@ export function MyStatsView({ stats }: { stats: MyStats }) {
           historyKey="runs"
           label="Arcade games played"
           value={arcade.runs}
-          definition={<>{arcade.favoriteGame ? <>Most played: {arcade.favoriteGame}. </> : null}{plural(arcade.records, "personal record")} across games and modes. Sudoku is counted separately.</>}
+          definition={<>{arcade.favoriteGame ? <>Most played: {arcade.favoriteGame}. </> : null}{plural(arcade.records, "personal record")} across games and modes. Sudoku completions are included.</>}
         />
-        <Stat historyKey="daily_sudokus" icon={Puzzle} label="Daily Sudokus solved" value={arcade.dailySudokus} definition="Daily puzzles you finished on their day." />
+        <Stat
+          historyKey="arcade_seconds"
+          unit="duration"
+          icon={Timer}
+          label="Time played"
+          value={formatDuration(arcade.seconds)}
+          definition="Across every finished Arcade round. Sudoku counts its in-game timer; other rounds count from start to finish, at most 6 hours each."
+        />
         <Stat historyKey="slot_spins" icon={Dices} label="Slot spins" value={arcade.slotSpins} definition={arcade.slotBest ? `Biggest single payout: ${plural(arcade.slotBest, "coin")}.` : "No winning spin yet."} />
+        <Stat
+          historyKey="slot_net"
+          icon={TrendingUp}
+          label="Slots result"
+          value={signed(arcade.slotNet)}
+          definition={arcade.slotSpins ? `${plural(arcade.slotBet, "coin")} bet and ${fmt(arcade.slotPayout)} paid back · ${percent(arcade.slotPayout, arcade.slotBet)} returned.` : "Coins won minus coins bet on Slots."}
+        />
         <Stat historyKey="achievements" icon={Award} label="Achievements earned" value={`${fmt(rewards.achievements)}/${fmt(rewards.achievementsTotal)}`} definition="Earned achievements out of all achievements, including hidden ones." />
         <Stat historyKey="cosmetics" icon={Gem} label="Cosmetics owned" value={rewards.cosmetics} definition={`Frames, decorations, badges, titles and game looks you own. ${plural(rewards.codes, "Vault code")} redeemed.`} />
         <Stat historyKey="cases_opened" icon={Package} label="Cases opened" value={play.casesOpened} definition="Every case you opened, counting each case in a multi-open." />

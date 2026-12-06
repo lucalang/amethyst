@@ -329,6 +329,14 @@ export type Database = {
                 { foreignKeyName: "entry_pins_user_id_entry_id_fkey"; columns: ["user_id", "entry_id"]; isOneToOne: false; referencedRelation: "entries"; referencedColumns: ["user_id", "id"] },
               ]
             },
+            "command_palette_uses": {
+              Row: { user_id: string; day: string; uses: number }
+              Insert: { user_id: string; day: string; uses?: number }
+              Update: { user_id?: string; day?: string; uses?: number }
+              Relationships: [
+                { foreignKeyName: "command_palette_uses_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
+              ]
+            },
             "categories": {
                   Row: {
                     "collection_id": string,"created_at": string,"id": string,"kind": string | null,"name": string,"updated_at": string,"user_id": string
@@ -582,6 +590,7 @@ isOneToOne: false
             "stats_recorded_history": { Args: { p_scope: "amethyst" | "personal" }; Returns: Json }
             "amethyst_stats": { Args: Record<PropertyKey, never>; Returns: Json }
             "my_stats": { Args: Record<PropertyKey, never>; Returns: Json }
+            "record_command_palette_use": { Args: Record<PropertyKey, never>; Returns: undefined }
             "member_profile": {
               Args: { p_user: string }
               Returns: {

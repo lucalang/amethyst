@@ -4,6 +4,7 @@ import { createContext, useContext, useId, useState, type ReactNode } from "reac
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { formatUnit, type StatUnit } from "./stats-format";
 
 export type StatsSnapshot = { date: string; values: Record<string, unknown> };
 export type HistoryPoint = { date: string; value: number; total?: number; source?: "records" | "snapshot" | "git" };
@@ -11,16 +12,18 @@ const HistoryContext = createContext<{ history: StatsSnapshot[]; reconstructed: 
 const dateFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const numberFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const formatDate = (date: string) => dateFormat.format(new Date(date));
-const formatValue = (point: HistoryPoint, percent: boolean) => point.total !== undefined
-  ? `${numberFormat.format(point.value)} / ${numberFormat.format(point.total)}`
-  : `${numberFormat.format(point.value)}${percent ? "%" : ""}`;
+const formatValue = (point: HistoryPoint, percent: boolean, unit?: StatUnit) => unit
+  ? formatUnit(point.value, unit)
+  : point.total !== undefined
+    ? `${numberFormat.format(point.value)} / ${numberFormat.format(point.total)}`
+    : `${numberFormat.format(point.value)}${percent ? "%" : ""}`;
 const sourceLabel = (source: HistoryPoint["source"]) => source === "records" ? "Retained records" : source === "git" ? "Git" : "Snapshot";
 
 export function StatsHistoryProvider({ history, reconstructed = [], children }: { history: StatsSnapshot[]; reconstructed?: StatsSnapshot[]; children: ReactNode }) {
   return <HistoryContext.Provider value={{ history, reconstructed }}>{children}</HistoryContext.Provider>;
 }
 
-function EvolutionGraph({ points, label, percent = false, previousPoint }: { points: HistoryPoint[]; label: string; percent?: boolean; previousPoint?: HistoryPoint }) {
+function EvolutionGraph({ points, label, percent = false, unit, previousPoint }: { points: HistoryPoint[]; label: string; percent?: boolean; unit?: StatUnit; previousPoint?: HistoryPoint }) {
   const [active, setActive] = useState<number | null>(null);
   const readoutId = useId();
   if (!points.length) return <p className="py-5 text-xs text-muted-foreground">No observations yet.</p>;
@@ -48,7 +51,7 @@ function EvolutionGraph({ points, label, percent = false, previousPoint }: { poi
         {markers.map(({ point, index }, markerIndex) => (
           <button data-shape="keep" key={point.date} type="button" className="absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-amethyst focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             style={{ left: `${coordinates[index].x}%`, top: `${coordinates[index].y}%` }}
-            aria-label={`${label}: ${formatDate(point.date)}, ${formatValue(point, percent)}, ${sourceLabel(point.source)}`} aria-describedby={readoutId}
+            aria-label={`${label}: ${formatDate(point.date)}, ${formatValue(point, percent, unit)}, ${sourceLabel(point.source)}`} aria-describedby={readoutId}
             onPointerEnter={() => setActive(index)} onPointerLeave={() => setActive(null)} onFocus={() => setActive(index)} onBlur={() => setActive(null)} onClick={() => setActive(index)}
             onKeyDown={(event) => {
               const next = event.key === "ArrowRight" ? markerIndex + 1 : event.key === "ArrowLeft" ? markerIndex - 1 : event.key === "Home" ? 0 : event.key === "End" ? markers.length - 1 : null;
@@ -62,13 +65,13 @@ function EvolutionGraph({ points, label, percent = false, previousPoint }: { poi
         ))}
       </div>
       <div aria-hidden="true" className="flex justify-between gap-3 text-[10px] text-muted-foreground"><span>{formatDate(points[0].date)}</span><span>{points.length > 1 ? formatDate(points[points.length - 1].date) : ""}</span></div>
-      <p id={readoutId} aria-live="polite" className="mt-2 min-h-8 text-xs text-muted-foreground">{formatDate(selected.date)} · <strong className="text-foreground tabular-nums">{formatValue(selected, percent)}</strong><span className="block text-[10px]">{sourceLabel(selected.source)}</span></p>
+      <p id={readoutId} aria-live="polite" className="mt-2 min-h-8 text-xs text-muted-foreground">{formatDate(selected.date)} · <strong className="text-foreground tabular-nums">{formatValue(selected, percent, unit)}</strong><span className="block text-[10px]">{sourceLabel(selected.source)}</span></p>
       {points.length === 1 ? <p className="text-xs text-muted-foreground">One recorded date. A trend needs at least two.</p> : null}
     </div>
   );
 }
 
-export function StatHistory({ label, keys, totalKey, percent = false, points: supplied }: { label: string; keys: string[]; totalKey?: string; percent?: boolean; points?: HistoryPoint[] }) {
+export function StatHistory({ label, keys, totalKey, percent = false, unit, points: supplied }: { label: string; keys: string[]; totalKey?: string; percent?: boolean; unit?: StatUnit; points?: HistoryPoint[] }) {
   const { history, reconstructed } = useContext(HistoryContext);
   const extract = (snapshots: StatsSnapshot[], source: HistoryPoint["source"]) => snapshots.flatMap((snapshot) => {
     if (keys.some((key) => typeof snapshot.values[key] !== "number")) return [];
@@ -85,13 +88,13 @@ export function StatHistory({ label, keys, totalKey, percent = false, points: su
   const hasReconstructed = !supplied && older.length > 0;
   return (
     <div className="mt-auto pt-2">
-      <EvolutionGraph points={points.slice(-30)} label={label} percent={percent} previousPoint={points.length > 30 ? points[points.length - 31] : undefined} />
+      <EvolutionGraph points={points.slice(-30)} label={label} percent={percent} unit={unit} previousPoint={points.length > 30 ? points[points.length - 31] : undefined} />
       <Dialog>
         <DialogTrigger asChild><Button variant="ghost" size="sm" className="mt-2" aria-label={`View more: ${label}`}><ArrowUpRight aria-hidden="true" className="size-3.5" />View more</Button></DialogTrigger>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader><DialogTitle>{label}</DialogTitle><DialogDescription>{supplied ? "Source totals at the last recorded commit on each UTC date." : hasReconstructed ? "Older totals are reconstructed from retained dated records, not exact past live totals. Deleted records/accounts and earlier status changes cannot be recovered. Later snapshots are observed totals. Dates are UTC; dashed lines mark gaps or source changes." : "Latest observed totals on each recorded UTC date. Missing dates are not filled in; dashed lines span gaps."}</DialogDescription></DialogHeader>
-          <EvolutionGraph points={points} label={label} percent={percent} />
-          {points.length ? <div className="max-h-64 overflow-y-auto"><table className="w-full text-left text-xs"><caption className="sr-only">{label} history</caption><thead><tr><th scope="col" className="py-2">Date (UTC)</th><th scope="col" className="px-2 py-2">Source</th><th scope="col" className="py-2 text-right">Value{percent ? " (%)" : ""}</th></tr></thead><tbody>{points.toReversed().map((point) => <tr key={point.date} className="border-t border-foreground/10"><th scope="row" className="py-2 font-normal"><time dateTime={point.date}>{formatDate(point.date)}</time></th><td className="px-2 py-2 text-muted-foreground">{sourceLabel(point.source)}</td><td className="py-2 text-right tabular-nums">{formatValue(point, percent)}</td></tr>)}</tbody></table></div> : null}
+          <EvolutionGraph points={points} label={label} percent={percent} unit={unit} />
+          {points.length ? <div className="max-h-64 overflow-y-auto"><table className="w-full text-left text-xs"><caption className="sr-only">{label} history</caption><thead><tr><th scope="col" className="py-2">Date (UTC)</th><th scope="col" className="px-2 py-2">Source</th><th scope="col" className="py-2 text-right">Value{percent ? " (%)" : ""}</th></tr></thead><tbody>{points.toReversed().map((point) => <tr key={point.date} className="border-t border-foreground/10"><th scope="row" className="py-2 font-normal"><time dateTime={point.date}>{formatDate(point.date)}</time></th><td className="px-2 py-2 text-muted-foreground">{sourceLabel(point.source)}</td><td className="py-2 text-right tabular-nums">{formatValue(point, percent, unit)}</td></tr>)}</tbody></table></div> : null}
         </DialogContent>
       </Dialog>
     </div>

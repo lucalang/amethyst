@@ -1,10 +1,23 @@
 {
-  "generatedAt": "2026-11-20T15:14:42.000Z",
-  "commit": "15cff76",
-  "files": 832,
-  "lines": 183551,
-  "characters": 7778721,
-  "commits": 146,
+  "generatedAt": "2026-12-06T11:21:17.000Z",
+  "commit": "4b99329",
+  "files": 1062,
+  "lines": 253797,
+  "characters": 11079053,
+  "commits": 178,
+  "migrations": 130,
+  "components": 477,
+  "tests": 18,
+  "languages": {
+    "typescript": 179241,
+    "javascript": 118,
+    "css": 51045,
+    "sql": 23393
+  },
+  "largest": {
+    "path": "src/app/globals.css",
+    "lines": 7992
+  },
   "history": [
     {
       "date": "2026-09-30",
@@ -12,7 +25,16 @@
       "files": 139,
       "lines": 13788,
       "characters": 579658,
-      "commits": 3
+      "commits": 3,
+      "migrations": 10,
+      "components": 69,
+      "tests": 10,
+      "languages": {
+        "typescript": 10479,
+        "javascript": 29,
+        "css": 334,
+        "sql": 2946
+      }
     },
     {
       "date": "2026-10-01",
@@ -20,7 +42,16 @@
       "files": 156,
       "lines": 16435,
       "characters": 704027,
-      "commits": 12
+      "commits": 12,
+      "migrations": 12,
+      "components": 72,
+      "tests": 13,
+      "languages": {
+        "typescript": 12556,
+        "javascript": 29,
+        "css": 770,
+        "sql": 3080
+      }
     },
     {
       "date": "2026-10-02",
@@ -28,7 +59,16 @@
       "files": 158,
       "lines": 16594,
       "characters": 711230,
-      "commits": 13
+      "commits": 13,
+      "migrations": 13,
+      "components": 72,
+      "tests": 13,
+      "languages": {
+        "typescript": 12706,
+        "javascript": 29,
+        "css": 770,
+        "sql": 3089
+      }
     },
     {
       "date": "2026-10-03",
@@ -36,7 +76,16 @@
       "files": 158,
       "lines": 16558,
       "characters": 709626,
-      "commits": 14
+      "commits": 14,
+      "migrations": 13,
+      "components": 72,
+      "tests": 13,
+      "languages": {
+        "typescript": 12670,
+        "javascript": 29,
+        "css": 770,
+        "sql": 3089
+      }
     },
     {
       "date": "2026-10-08",
@@ -44,7 +93,16 @@
       "files": 162,
       "lines": 17074,
       "characters": 736074,
-      "commits": 16
+      "commits": 16,
+      "migrations": 15,
+      "components": 73,
+      "tests": 13,
+      "languages": {
+        "typescript": 12961,
+        "javascript": 29,
+        "css": 818,
+        "sql": 3266
+      }
     },
     {
       "date": "2026-10-19",
@@ -52,7 +110,16 @@
       "files": 167,
       "lines": 17472,
       "characters": 764313,
-      "commits": 19
+      "commits": 19,
+      "migrations": 16,
+      "components": 74,
+      "tests": 13,
+      "languages": {
+        "typescript": 13208,
+        "javascript": 29,
+        "css": 824,
+        "sql": 3411
+      }
     },
     {
       "date": "2026-10-22",
@@ -60,7 +127,16 @@
       "files": 171,
       "lines": 17627,
       "characters": 770959,
-      "commits": 20
+      "commits": 20,
+      "migrations": 17,
+      "components": 75,
+      "tests": 13,
+      "languages": {
+        "typescript": 13351,
+        "javascript": 29,
+        "css": 824,
+        "sql": 3423
+      }
     },
     {
       "date": "2026-10-23",
@@ -68,7 +144,16 @@
       "files": 275,
       "lines": 33362,
       "characters": 1434585,
-      "commits": 28
+      "commits": 28,
+      "migrations": 24,
+      "components": 141,
+      "tests": 13,
+      "languages": {
+        "typescript": 27197,
+        "javascript": 29,
+        "css": 2072,
+        "sql": 4064
+      }
     },
     {
       "date": "2026-10-24",
@@ -76,7 +161,16 @@
       "files": 324,
       "lines": 42248,
       "characters": 1834527,
-      "commits": 35
+      "commits": 35,
+      "migrations": 30,
+      "components": 164,
+      "tests": 13,
+      "languages": {
+        "typescript": 33439,
+        "javascript": 29,
+        "css": 3483,
+        "sql": 5297
+      }
     },
     {
       "date": "2026-10-27",
@@ -84,7 +178,16 @@
       "files": 369,
       "lines": 49196,
       "characters": 2143926,
-      "commits": 39
+      "commits": 39,
+      "migrations": 33,
+      "components": 186,
+      "tests": 13,
+      "languages": {
+        "typescript": 39178,
+        "javascript": 29,
+        "css": 3787,
+        "sql": 6202
+      }
     },
     {
       "date": "2026-10-29",
@@ -92,7 +195,16 @@
       "files": 410,
       "lines": 63514,
       "characters": 2721030,
-      "commits": 50
+      "commits": 50,
+      "migrations": 42,
+      "components": 200,
+      "tests": 13,
+      "languages": {
+        "typescript": 51539,
+        "javascript": 29,
+        "css": 5014,
+        "sql": 6932
+      }
     },
     {
       "date": "2026-10-30",
@@ -100,7 +212,16 @@
       "files": 486,
       "lines": 87614,
       "characters": 3684837,
-      "commits": 62
+      "commits": 62,
+      "migrations": 49,
+      "components": 238,
+      "tests": 13,
+      "languages": {
+        "typescript": 69185,
+        "javascript": 29,
+        "css": 9047,
+        "sql": 9353
+      }
     },
     {
       "date": "2026-10-31",
@@ -108,7 +229,16 @@
       "files": 492,
       "lines": 90609,
       "characters": 3800639,
-      "commits": 67
+      "commits": 67,
+      "migrations": 50,
+      "components": 237,
+      "tests": 13,
+      "languages": {
+        "typescript": 71693,
+        "javascript": 29,
+        "css": 9271,
+        "sql": 9616
+      }
     },
     {
       "date": "2026-11-02",
@@ -116,7 +246,16 @@
       "files": 502,
       "lines": 95446,
       "characters": 4000759,
-      "commits": 71
+      "commits": 71,
+      "migrations": 50,
+      "components": 239,
+      "tests": 13,
+      "languages": {
+        "typescript": 75729,
+        "javascript": 29,
+        "css": 10072,
+        "sql": 9616
+      }
     },
     {
       "date": "2026-11-03",
@@ -124,7 +263,16 @@
       "files": 507,
       "lines": 97561,
       "characters": 4091022,
-      "commits": 72
+      "commits": 72,
+      "migrations": 52,
+      "components": 241,
+      "tests": 13,
+      "languages": {
+        "typescript": 76935,
+        "javascript": 29,
+        "css": 10965,
+        "sql": 9632
+      }
     },
     {
       "date": "2026-11-04",
@@ -132,7 +280,16 @@
       "files": 511,
       "lines": 100237,
       "characters": 4226869,
-      "commits": 75
+      "commits": 75,
+      "migrations": 53,
+      "components": 242,
+      "tests": 13,
+      "languages": {
+        "typescript": 79095,
+        "javascript": 29,
+        "css": 11468,
+        "sql": 9645
+      }
     },
     {
       "date": "2026-11-05",
@@ -140,7 +297,16 @@
       "files": 574,
       "lines": 112509,
       "characters": 4720108,
-      "commits": 86
+      "commits": 86,
+      "migrations": 64,
+      "components": 267,
+      "tests": 13,
+      "languages": {
+        "typescript": 86072,
+        "javascript": 37,
+        "css": 15527,
+        "sql": 10873
+      }
     },
     {
       "date": "2026-11-06",
@@ -148,7 +314,16 @@
       "files": 704,
       "lines": 145007,
       "characters": 6072958,
-      "commits": 106
+      "commits": 106,
+      "migrations": 88,
+      "components": 324,
+      "tests": 13,
+      "languages": {
+        "typescript": 106864,
+        "javascript": 37,
+        "css": 22664,
+        "sql": 15442
+      }
     },
     {
       "date": "2026-11-07",
@@ -156,7 +331,16 @@
       "files": 706,
       "lines": 146230,
       "characters": 6113501,
-      "commits": 107
+      "commits": 107,
+      "migrations": 88,
+      "components": 325,
+      "tests": 13,
+      "languages": {
+        "typescript": 107321,
+        "javascript": 37,
+        "css": 23430,
+        "sql": 15442
+      }
     },
     {
       "date": "2026-11-08",
@@ -164,7 +348,16 @@
       "files": 711,
       "lines": 147347,
       "characters": 6162672,
-      "commits": 109
+      "commits": 109,
+      "migrations": 88,
+      "components": 328,
+      "tests": 13,
+      "languages": {
+        "typescript": 108093,
+        "javascript": 37,
+        "css": 23775,
+        "sql": 15442
+      }
     },
     {
       "date": "2026-11-10",
@@ -172,7 +365,16 @@
       "files": 734,
       "lines": 152107,
       "characters": 6432189,
-      "commits": 114
+      "commits": 114,
+      "migrations": 90,
+      "components": 339,
+      "tests": 13,
+      "languages": {
+        "typescript": 110698,
+        "javascript": 117,
+        "css": 24567,
+        "sql": 16725
+      }
     },
     {
       "date": "2026-11-12",
@@ -180,7 +382,16 @@
       "files": 751,
       "lines": 156269,
       "characters": 6593730,
-      "commits": 119
+      "commits": 119,
+      "migrations": 92,
+      "components": 344,
+      "tests": 13,
+      "languages": {
+        "typescript": 112569,
+        "javascript": 117,
+        "css": 25978,
+        "sql": 17605
+      }
     },
     {
       "date": "2026-11-15",
@@ -188,7 +399,16 @@
       "files": 751,
       "lines": 156288,
       "characters": 6595242,
-      "commits": 120
+      "commits": 120,
+      "migrations": 92,
+      "components": 344,
+      "tests": 13,
+      "languages": {
+        "typescript": 112588,
+        "javascript": 117,
+        "css": 25978,
+        "sql": 17605
+      }
     },
     {
       "date": "2026-11-18",
@@ -196,7 +416,16 @@
       "files": 768,
       "lines": 165004,
       "characters": 6932900,
-      "commits": 128
+      "commits": 128,
+      "migrations": 94,
+      "components": 349,
+      "tests": 13,
+      "languages": {
+        "typescript": 117418,
+        "javascript": 117,
+        "css": 29443,
+        "sql": 18026
+      }
     },
     {
       "date": "2026-11-19",
@@ -204,15 +433,135 @@
       "files": 817,
       "lines": 176283,
       "characters": 7442115,
-      "commits": 139
+      "commits": 139,
+      "migrations": 98,
+      "components": 379,
+      "tests": 13,
+      "languages": {
+        "typescript": 125130,
+        "javascript": 117,
+        "css": 31834,
+        "sql": 19202
+      }
     },
     {
       "date": "2026-11-20",
-      "commit": "15cff76",
-      "files": 832,
-      "lines": 183551,
-      "characters": 7778721,
-      "commits": 146
+      "commit": "695b33d",
+      "files": 882,
+      "lines": 205460,
+      "characters": 8617431,
+      "commits": 159,
+      "migrations": 111,
+      "components": 409,
+      "tests": 13,
+      "languages": {
+        "typescript": 146206,
+        "javascript": 117,
+        "css": 39163,
+        "sql": 19974
+      }
+    },
+    {
+      "date": "2026-11-21",
+      "commit": "1cfb273",
+      "files": 909,
+      "lines": 222353,
+      "characters": 9600628,
+      "commits": 164,
+      "migrations": 115,
+      "components": 424,
+      "tests": 13,
+      "languages": {
+        "typescript": 155218,
+        "javascript": 117,
+        "css": 46559,
+        "sql": 20459
+      }
+    },
+    {
+      "date": "2026-11-27",
+      "commit": "6cd17b4",
+      "files": 919,
+      "lines": 224091,
+      "characters": 9682054,
+      "commits": 165,
+      "migrations": 118,
+      "components": 424,
+      "tests": 16,
+      "languages": {
+        "typescript": 156556,
+        "javascript": 117,
+        "css": 46635,
+        "sql": 20783
+      }
+    },
+    {
+      "date": "2026-12-02",
+      "commit": "1a9d593",
+      "files": 934,
+      "lines": 231179,
+      "characters": 9954305,
+      "commits": 167,
+      "migrations": 121,
+      "components": 431,
+      "tests": 16,
+      "languages": {
+        "typescript": 159849,
+        "javascript": 117,
+        "css": 50117,
+        "sql": 21096
+      }
+    },
+    {
+      "date": "2026-12-03",
+      "commit": "d4d62d7",
+      "files": 967,
+      "lines": 237458,
+      "characters": 10272646,
+      "commits": 173,
+      "migrations": 124,
+      "components": 445,
+      "tests": 16,
+      "languages": {
+        "typescript": 164747,
+        "javascript": 117,
+        "css": 50978,
+        "sql": 21616
+      }
+    },
+    {
+      "date": "2026-12-04",
+      "commit": "de64f64",
+      "files": 997,
+      "lines": 243459,
+      "characters": 10572243,
+      "commits": 177,
+      "migrations": 124,
+      "components": 456,
+      "tests": 18,
+      "languages": {
+        "typescript": 170649,
+        "javascript": 118,
+        "css": 50978,
+        "sql": 21714
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "commit": "4b99329",
+      "files": 1062,
+      "lines": 253797,
+      "characters": 11079053,
+      "commits": 178,
+      "migrations": 130,
+      "components": 477,
+      "tests": 18,
+      "languages": {
+        "typescript": 179241,
+        "javascript": 118,
+        "css": 51045,
+        "sql": 23393
+      }
     }
   ]
 }

@@ -164,6 +164,8 @@ export default function PaletteBody({ collections, admin, onClose }: { collectio
 
   function go(item: Item) {
     onClose();
+    // Counted for Settings → Stats; a failed count never blocks the command.
+    void apiFetch("/api/palette", { method: "POST", keepalive: true }).catch(() => undefined);
     // After the palette has closed, so focus moves into what the command opens.
     if (item.run) requestAnimationFrame(item.run);
     else router.push(item.href);

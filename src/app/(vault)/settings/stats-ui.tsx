@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { StatUnit } from "./stats-format";
 import { StatHistory, type HistoryPoint } from "./stats-history";
 
 export const fmt = (value: number) => value.toLocaleString("en");
 export const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export function Stat({ icon: Icon, label, value, definition, className, children, historyKey, totalKey, percent, history }: { icon: LucideIcon; label: string; value: number | string; definition: ReactNode; className?: string; children?: ReactNode; historyKey?: string | string[]; totalKey?: string; percent?: boolean; history?: HistoryPoint[] }) {
+export function Stat({ icon: Icon, label, value, definition, className, children, historyKey, totalKey, percent, unit, history }: { icon: LucideIcon; label: string; value: number | string; definition: ReactNode; className?: string; children?: ReactNode; historyKey?: string | string[]; totalKey?: string; percent?: boolean; unit?: StatUnit; history?: HistoryPoint[] }) {
   return (
     <div className={cn("ui-panel flex min-w-0 flex-col p-4 md:p-5", className)} data-glow>
       <dt className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
@@ -19,7 +20,7 @@ export function Stat({ icon: Icon, label, value, definition, className, children
         <span className="mt-3.5 truncate text-3xl leading-none font-bold tracking-tight text-foreground tabular-nums">{typeof value === "number" ? fmt(value) : value}</span>
         {children}
         <span className="mt-2 text-xs leading-5 text-muted-foreground">{definition}</span>
-        {historyKey ? <StatHistory label={label} keys={typeof historyKey === "string" ? [historyKey] : historyKey} totalKey={totalKey} percent={percent} points={history} /> : null}
+        {historyKey ? <StatHistory label={label} keys={typeof historyKey === "string" ? [historyKey] : historyKey} totalKey={totalKey} percent={percent} unit={unit} points={history} /> : null}
       </dd>
     </div>
   );

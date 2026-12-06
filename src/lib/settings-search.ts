@@ -113,10 +113,10 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SearchSection[] = [
     area: "Settings", section: "Labels", path: "/settings/labels", keywords: "tags categories rename merge delete create", settings: [],
   },
   {
-    area: "Settings", section: "Stats", path: "/settings/stats", keywords: "my statistics totals progress entries completed tasks coins games achievements", settings: [],
+    area: "Settings", section: "Stats", path: "/settings/stats", keywords: "my statistics totals progress entries completed tasks steps storage command palette time played slots coins games achievements", settings: [],
   },
   {
-    area: "Settings", section: "Amethyst Stats", path: "/settings/amethyst-stats", keywords: "statistics totals platform coins redemptions cosmetics lines of code commits codebase", settings: [],
+    area: "Settings", section: "Amethyst Stats", path: "/settings/amethyst-stats", keywords: "statistics totals platform storage coins economy circulation slots most played game redemptions cosmetics lines of code languages largest file migrations components tests commits codebase", settings: [],
   },
   {
     area: "Settings", section: "Other", path: "/settings/other", keywords: "old versions archive legacy classic replay cutscenes pulls rarities preview", settings: [],
