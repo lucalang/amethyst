@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { ArrowDownWideNarrow, ListFilter, Loader2, Search, X } from "lucide-react";
 import { CategoryChip, CategoryFilter } from "@/components/categories/category-picker";
 import { LayoutSwitcher } from "@/components/media/collection-layout";
 import { MAX_QUERY_LENGTH, useLibrary, useLibrarySearch } from "@/components/media/library-view";
+import { SavedFilters } from "@/components/media/saved-filters";
+import { SelectionToggle } from "@/components/media/library-selection";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CATEGORY_PARAM, type Category } from "@/lib/categories";
+import { explicitViewParams, hasViewParams, viewHref, type DefaultView } from "@/lib/default-view";
 import type { LibrarySearch } from "@/lib/progress/library";
+import type { SavedFilter } from "@/lib/saved-filters";
 import { FOCUS_SEARCH_KEY } from "@/lib/shortcuts";
 
 export function LibraryControls({
@@ -18,14 +22,27 @@ export function LibraryControls({
   label,
   collectionId,
   categories,
+  savedFilters,
+  defaultView,
 }: {
   search: LibrarySearch;
   label: string;
   collectionId: string;
   categories: Category[];
+  savedFilters: SavedFilter[];
+  /** What the collection opens with when the address has no filters. */
+  defaultView: DefaultView | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [view, setView] = useState(defaultView);
+  const [serverView, setServerView] = useState(defaultView);
+  if (serverView !== defaultView) {
+    setServerView(defaultView);
+    setView(defaultView);
+  }
+  const showingDefault = view !== null && !hasViewParams(searchParams);
   const [pending, startTransition] = useTransition();
   const [selectedCategories, setSelectedCategories] = useOptimistic(search.categories);
   const { query, setQuery, flushQuery } = useLibrarySearch();
@@ -42,17 +59,17 @@ export function LibraryControls({
   }, []);
 
   // Typed queries reach the URL after a short pause; write any pending one first so it is kept.
-  function currentParams() {
+  // A default view shown implicitly is spelled out, so changing one filter keeps the others.
+  function currentParams(defaults = view) {
     flushQuery();
-    return new URLSearchParams(window.location.search);
+    return explicitViewParams(new URLSearchParams(window.location.search), defaults);
   }
 
   function update(key: string, value: string, defaultValue: string) {
     const next = currentParams();
     if (value === defaultValue) next.delete(key);
     else next.set(key, value);
-    const query = next.toString();
-    startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }));
+    startTransition(() => router.replace(viewHref(pathname, next, view), { scroll: false }));
   }
 
   function updateCategories(ids: string[]) {
@@ -61,8 +78,17 @@ export function LibraryControls({
       setSelectedCategories(ids);
       if (ids.length) next.set(CATEGORY_PARAM, ids.join(","));
       else next.delete(CATEGORY_PARAM);
-      const query = next.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      router.replace(viewHref(pathname, next, view), { scroll: false });
+    });
+  }
+
+  /** After the default changes, keep showing what is on screen and pick up the saved value. */
+  function defaultChanged(next: DefaultView | null) {
+    const params = currentParams();
+    setView(next);
+    startTransition(() => {
+      router.replace(viewHref(pathname, params, next), { scroll: false });
+      router.refresh();
     });
   }
 
@@ -135,16 +161,34 @@ export function LibraryControls({
           <SelectItem value="progress">Most progress</SelectItem>
         </SelectContent>
       </Select>
+      <SavedFilters
+        collectionId={collectionId}
+        initialFilters={savedFilters}
+        search={search}
+        categoryIds={activeCategories.map((category) => category.id)}
+        categories={categories}
+        defaultView={view}
+        showingDefault={showingDefault}
+        onDefaultChange={defaultChanged}
+        onApply={(href) => {
+          flushQuery();
+          startTransition(() => router.replace(href, { scroll: false }));
+        }}
+      />
       {filtered ? (
         <Button asChild variant="outline" size="icon-lg" className="size-10 bg-surface" aria-label="Clear filters" title="Clear filters">
-          <Link href={pathname} replace scroll={false}>
+          <Link href={viewHref(pathname, new URLSearchParams(), view)} replace scroll={false}>
             <X aria-hidden />
           </Link>
         </Button>
       ) : null}
       <span role="status" className="sr-only">{pending ? "Updating library" : ""}</span>
-      <LayoutSwitcher className="ml-auto" />
+      <div className="ml-auto flex items-center gap-2">
+        <SelectionToggle />
+        <LayoutSwitcher />
+      </div>
     </div>
+
     {activeCategories.length ? (
       <div className="flex flex-wrap items-center gap-1.5" aria-label="Active label filters" role="group">
         <span className="mr-1 text-xs text-muted-foreground">{activeCategories.length === 1 ? "Label" : "All of"}</span>

@@ -93,6 +93,12 @@ const HINTED: Record<string, number> = {
   override_invalid: 422,
   override_not_found: 404,
   override_used: 409,
+  not_found: 404,
+  deleted_item_missing: 404,
+  collection_missing: 409,
+  list_missing: 409,
+  parent_missing: 409,
+  saved_filter_limit: 409,
 };
 
 /** Map a PostgREST/Postgres error to a safe client response without leaking internals. */

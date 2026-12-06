@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
@@ -24,13 +25,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSettings } from "@/components/layout/settings-context";
+import { offerUndo } from "@/components/layout/undo";
+import { offerRestore } from "@/components/trash/restore";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { apiFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { MAX_ITEMS_PER_REQUEST, itemLabelSchema, splitLines, type TaskInput } from "@/lib/validation/workspace";
 import type { ChecklistItem, ChecklistStep, NodeDetail } from "@/lib/workspace/tree";
-import { errorMessage, writeLocal } from "./client-utils";
+import { errorMessage, nodeQueryKey, writeLocal } from "./client-utils";
 import { describeDue, useToday } from "./due-date";
 import { RoundCheck } from "./round-check";
 import { SaveStatus, type SaveState } from "./save-status";
@@ -90,6 +93,7 @@ export function ChecklistEditor({
   const showCompleted = completedOverride ?? checklistMode !== "collapse";
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
   const [bulkOpen, setBulkOpen] = useState(false);
+  const queryClient = useQueryClient();
   const today = useToday();
 
   // Just-completed tasks linger in the active list until their completion feedback has played.
@@ -147,6 +151,18 @@ export function ChecklistEditor({
     return result.ok ? { ok: true } : result;
   }
 
+  /**
+   * Undo a change: queued behind pending saves; works after the editor closed too (the cached
+   * file is refreshed next time it opens).
+   */
+  async function undoRequest(request: () => Promise<unknown>, apply: () => void) {
+    const task = chainRef.current.then(request);
+    chainRef.current = task.catch(() => undefined);
+    await task;
+    apply();
+    void queryClient.invalidateQueries({ queryKey: nodeQueryKey(fileId) });
+  }
+
   function setSteps(itemId: string, change: (steps: ChecklistStep[]) => ChecklistStep[]) {
     updateLocal(itemId, (candidate) => ({ ...candidate, steps: change(candidate.steps) }));
   }
@@ -198,16 +214,33 @@ export function ChecklistEditor({
       setItems((current) => current.filter((candidate) => candidate.id !== item.id));
       void run(
         `“${item.label}” not deleted`,
-        () => apiFetch(`/api/items/${item.id}`, { method: "DELETE" }),
+        () => apiFetch<{ trashId: string | null }>(`/api/items/${item.id}`, { method: "DELETE" }),
         () => setItems((current) => byPosition([...current, item])),
       ).then((result) => {
-        if (result.ok) writeLocal(notesBackupKey(item.id), null);
+        if (!result.ok) return;
+        writeLocal(notesBackupKey(item.id), null);
+        offerRestore({
+          trashId: result.value.trashId,
+          message: `Deleted “${item.label}”`,
+          onRestored: () => undoRequest(() => Promise.resolve(), () => setItems((current) => byPosition([...current.filter((candidate) => candidate.id !== item.id), item]))),
+        });
       });
     },
   };
 
   function toggle(item: ChecklistItem, checked: boolean) {
-    void patchItem(item, { checked }, `“${item.label}” not saved`);
+    void patchItem(item, { checked }, `“${item.label}” not saved`).then((result) => {
+      if (!result.ok) return;
+      offerUndo({
+        message: checked ? `Completed “${item.label}”` : `Marked “${item.label}” as not completed`,
+        undoneMessage: checked ? "Marked as not completed again" : "Completed again",
+        undo: () =>
+          undoRequest(
+            () => apiFetch(`/api/items/${item.id}`, { method: "PATCH", json: { checked: !checked } }),
+            () => updateLocal(item.id, (candidate) => ({ ...candidate, checked: !checked })),
+          ),
+      });
+    });
     if (checked && !keepInPlace && motion !== "off" && !prefersReducedMotion()) addSettling([item.id], () => addFresh([item.id]));
     else addFresh([item.id]);
   }
@@ -216,8 +249,21 @@ export function ChecklistEditor({
     const changing = items.filter((item) => item.checked !== checked).length;
     if (changing === 0) return;
     if (!checked && doneCount > 3 && !window.confirm(`Mark all ${doneCount} completed tasks in “${name}” as not completed?`)) return;
+    const changed = items.filter((item) => item.checked !== checked).map((item) => item.id);
     setItems((current) => current.map((item) => ({ ...item, checked })));
-    void run("Checklist not saved", () => apiFetch(`/api/nodes/${fileId}/items`, { method: "PATCH", json: { checked } }), () => void resync());
+    void run("Checklist not saved", () => apiFetch(`/api/nodes/${fileId}/items`, { method: "PATCH", json: { checked } }), () => void resync()).then((result) => {
+      if (!result.ok) return;
+      const ids = new Set(changed);
+      offerUndo({
+        message: checked ? `Completed ${changed.length} ${changed.length === 1 ? "task" : "tasks"} in “${name}”` : `Marked ${changed.length} ${changed.length === 1 ? "task" : "tasks"} as not completed`,
+        undoneMessage: "Tasks restored to how they were",
+        undo: () =>
+          undoRequest(
+            () => apiFetch(`/api/nodes/${fileId}/items`, { method: "PATCH", json: { checked: !checked, itemIds: changed } }),
+            () => setItems((current) => current.map((item) => (ids.has(item.id) ? { ...item, checked: !checked } : item))),
+          ),
+      });
+    });
   }
 
   /** Move a task within its section (active or completed, or the whole list when tasks stay in place). */

@@ -4,8 +4,7 @@ import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, ArrowRight, FolderPlus, ImageIcon, Loader2, MoreHorizontal, Pencil, Trash2, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { AlertCircle, ArrowRight, FileJson, FileSpreadsheet, FileUp, FolderPlus, ImageIcon, Loader2, MoreHorizontal, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ImageUrlField } from "@/components/media/image-url-field";
 import { errorMessage } from "@/components/workspace/client-utils";
 import { apiFetch } from "@/lib/api-client";
+import { offerRestore } from "@/components/trash/restore";
+import { TRASH_DAYS } from "@/lib/trash";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/lib/categories";
 import { accentStyle, readCollectionIdentity } from "@/lib/collection-identity";
 import { collectionInputSchema, collectionPath, MAX_COLLECTION_DESCRIPTION_LENGTH, type LibraryCategory } from "@/lib/collections";
@@ -259,13 +260,20 @@ export function CollectionActions({ collection, entryCount, className }: { colle
     setPending(true);
     setError(null);
     try {
-      await apiFetch(`/api/collections/${collection.id}`, { method: "DELETE", json: { expectedEntries: entryCount } });
+      const { trashId } = await apiFetch<{ trashId: string | null }>(`/api/collections/${collection.id}`, { method: "DELETE", json: { expectedEntries: entryCount } });
       setStep(null);
       setTyped("");
-      toast.success(populated ? `Deleted “${collection.name}” and ${entriesLabel}` : `Deleted “${collection.name}”`);
       const current = collectionPath(collection);
       if (pathname === current || pathname.startsWith(`${current}/`)) router.push("/");
       router.refresh();
+      offerRestore({
+        trashId,
+        message: populated ? `Deleted “${collection.name}” and ${entriesLabel}` : `Deleted “${collection.name}”`,
+        onRestored: (restored) => {
+          if (restored.href) router.push(restored.href);
+          router.refresh();
+        },
+      });
     } catch (deleteError) {
       setError(errorMessage(deleteError));
       router.refresh();
@@ -282,6 +290,11 @@ export function CollectionActions({ collection, entryCount, className }: { colle
         <DropdownMenuSeparator className="mx-0 my-1 bg-white/[0.07]" />
         <DropdownMenuItem className="min-h-9 gap-2.5" onSelect={() => setRenaming(true)}><Pencil aria-hidden />Edit collection</DropdownMenuItem>
         <DropdownMenuItem className="min-h-9 gap-2.5" onSelect={() => setChoosingCovers(true)}><ImageIcon aria-hidden />Choose cover art</DropdownMenuItem>
+        <DropdownMenuSeparator className="mx-0 my-1 bg-white/[0.07]" />
+        <DropdownMenuItem asChild className="min-h-9 gap-2.5"><a href={`/api/export?collection=${collection.id}&format=json`} download><FileJson aria-hidden />Export (JSON)</a></DropdownMenuItem>
+        <DropdownMenuItem asChild className="min-h-9 gap-2.5"><a href={`/api/export?collection=${collection.id}&format=csv`} download><FileSpreadsheet aria-hidden />Export spreadsheet (CSV)</a></DropdownMenuItem>
+        <DropdownMenuItem asChild className="min-h-9 gap-2.5"><Link href={`/settings/data?collection=${collection.id}#import`}><FileUp aria-hidden />Import entries…</Link></DropdownMenuItem>
+        <DropdownMenuSeparator className="mx-0 my-1 bg-white/[0.07]" />
         <DropdownMenuItem className="min-h-9 gap-2.5" variant="destructive" onSelect={() => { setError(null); setTyped(""); setStep("confirm"); }}><Trash2 aria-hidden />Delete collection</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -292,9 +305,9 @@ export function CollectionActions({ collection, entryCount, className }: { colle
         {step === "final" ? <>
           <AlertDialogHeader className="text-left">
             <span aria-hidden style={DANGER} className="ui-hero-icon mb-2"><TriangleAlert className="size-5" /></span>
-            <AlertDialogTitle className="text-lg leading-7 font-semibold tracking-normal break-words">Permanently delete everything in &quot;{collection.name}&quot;?</AlertDialogTitle>
+            <AlertDialogTitle className="text-lg leading-7 font-semibold tracking-normal break-words">Delete everything in &quot;{collection.name}&quot;?</AlertDialogTitle>
             <AlertDialogDescription className="text-sm leading-6">
-              The collection, its {entriesLabel}, and all of their workspace content (folders, notes, checklists and tasks) will be permanently deleted. This cannot be undone.
+              The collection, its {entriesLabel}, and all of their workspace content (folders, notes, checklists and tasks) move to Recently deleted. You can restore everything from there for {TRASH_DAYS} days.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-xl border border-destructive/25 bg-destructive/[0.06] px-3.5 py-3 text-xs">
@@ -332,7 +345,7 @@ export function CollectionActions({ collection, entryCount, className }: { colle
             <AlertDialogDescription className="text-sm leading-6">
               {populated
                 ? <>This collection contains <span className="font-medium text-foreground">{entriesLabel}</span>. Deleting it also deletes those entries and their workspaces. To keep them, move them to another collection first.</>
-                : "This empty collection will be permanently deleted."}
+                : `This empty collection moves to Recently deleted, where you can restore it for ${TRASH_DAYS} days.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {errorBox}

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { ArtworkFrame } from "./artwork-frame";
 import { MediaImage } from "./media-image";
 import { PinButton, PosterMenu, ViewArtworkButton } from "./pin-button";
+import { QuickProgressButton } from "./quick-progress";
 import { ProgressMeter } from "./progress-meter";
 import type { CardDisplay } from "./poster-card";
 import "./card-styles.css";
@@ -61,6 +62,7 @@ export function StyledPosterCard(props: StyledCardProps) {
             <>
               <PinButton entryId={entry.id} title={entry.title} pinned={pinned} />
               <ViewArtworkButton entryId={entry.id} title={entry.title} coverUrl={entry.coverUrl} />
+              <QuickProgressButton entryId={entry.id} title={entry.title} />
             </>
           )}
         </div>
@@ -99,7 +101,7 @@ function Cinema(props: StyledCardProps) {
     <Cover {...props} className="rounded-lg">
       {hasText ? <span aria-hidden className="cinema-scrim absolute inset-x-0 bottom-0 h-3/5" /> : null}
       {completed && display.progress ? (
-        <span className="absolute top-2 right-2 rounded-sm bg-amethyst px-1.5 py-0.5 text-[10px] font-bold tracking-[0.12em] text-amethyst-foreground uppercase [.poster-card:has(.poster-menu)_&]:right-11">
+        <span className="absolute top-2 right-2 rounded-sm bg-amethyst px-1.5 py-0.5 text-[10px] font-bold tracking-[0.12em] text-amethyst-foreground uppercase [.poster-card:has(.poster-menu)_&]:right-11 pointer-coarse:[.poster-card:has(.quick-progress-button)_&]:top-13">
           Done
         </span>
       ) : null}

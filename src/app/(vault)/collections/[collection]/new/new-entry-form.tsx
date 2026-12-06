@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, TriangleAlert } from "lucide-react";
 import { CategorySelect } from "@/components/categories/category-picker";
 import { CoverArtworkField } from "@/components/media/cover-artwork-field";
+import { DuplicateCheck } from "@/components/media/duplicate-check";
 import { ImageUrlField } from "@/components/media/image-url-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,9 @@ export function NewEntryForm({
   const collectionDefault = templates.find((template) => template.id === collection.default_template_id);
   const [template, setTemplate] = useState(collectionDefault?.id ?? NO_TEMPLATE);
   const chosen = templates.find((item) => item.id === template);
+  const [title, setTitle] = useState(values.title ?? "");
+  // The server's same-title warning holds only while the title is the one it checked.
+  const duplicate = state.duplicate && state.duplicate.forTitle === title.trim() ? state.duplicate : null;
 
   return (
     <form
@@ -47,7 +51,7 @@ export function NewEntryForm({
       onSubmit={(event) => {
         // Keep typed values on validation errors (form actions reset fields).
         event.preventDefault();
-        const formData = new FormData(event.currentTarget);
+        const formData = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
         startTransition(() => action(formData));
       }}
       className="ui-panel enter max-w-2xl overflow-hidden shadow-[0_24px_60px_-40px_var(--tone)]"
@@ -65,12 +69,14 @@ export function NewEntryForm({
             id="title"
             name="title"
             defaultValue={values.title}
+            onChange={(event) => setTitle(event.target.value)}
             required
             autoFocus
             maxLength={300}
             placeholder="Entry name"
+            autoComplete="off"
             aria-invalid={Boolean(errors.title)}
-            aria-describedby={errors.title ? "title-error" : undefined}
+            aria-describedby={errors.title ? "title-error title-duplicates" : "title-duplicates"}
             className="h-11 bg-black/40 px-3.5 text-base md:text-base"
           />
           {errors.title ? (
@@ -78,6 +84,7 @@ export function NewEntryForm({
               {errors.title}
             </p>
           ) : null}
+          <DuplicateCheck id="title-duplicates" title={title} collectionId={collection.id} />
         </div>
 
         <CategorySelect key={collection.id} collectionId={collection.id} categories={categories} />
@@ -169,18 +176,36 @@ export function NewEntryForm({
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3 border-t border-border bg-[rgb(var(--ink-rgb)/0.02)] px-5 py-4 md:px-7">
+        {duplicate ? (
+          <div role="alert" className="flex min-w-0 basis-full items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/[0.07] px-3.5 py-3 text-sm">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+            <p className="min-w-0 flex-1">
+              <Link href={duplicate.href} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
+                “{duplicate.title}”
+              </Link>{" "}
+              is already in {collection.name}. Open it, change the title, or add this one as well.
+            </p>
+          </div>
+        ) : null}
         <div className="flex items-center gap-2">
           <Button asChild variant="ghost" className="h-10 px-3.5">
             <Link href={collectionPath(collection)}>Cancel</Link>
           </Button>
-          <Button type="submit" disabled={pending || shapeBusy} className="h-10 px-4">
-            {pending ? <Loader2 aria-hidden className="animate-spin" /> : <Plus aria-hidden />}
-            Create entry
-          </Button>
+          {duplicate ? (
+            <Button type="submit" name="allowDuplicate" value="1" variant="outline" disabled={pending || shapeBusy} className="h-10 px-4">
+              {pending ? <Loader2 aria-hidden className="animate-spin" /> : <Plus aria-hidden />}
+              Add anyway
+            </Button>
+          ) : (
+            <Button type="submit" disabled={pending || shapeBusy} className="h-10 px-4">
+              {pending ? <Loader2 aria-hidden className="animate-spin" /> : <Plus aria-hidden />}
+              Create entry
+            </Button>
+          )}
         </div>
       </div>
       <p role="status" aria-live="polite" className="px-5 pb-4 text-sm text-rose empty:hidden md:px-7">
-        {state.status === "error" ? state.message : null}
+        {state.status === "error" && !state.duplicate ? state.message : null}
       </p>
     </form>
   );

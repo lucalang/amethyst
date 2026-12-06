@@ -63,7 +63,7 @@ export const collectionInputSchema = z
 export type CollectionInput = z.input<typeof collectionInputSchema>;
 
 /** Columns every collection read needs for names, identity and entry defaults. */
-export const COLLECTION_COLUMNS = "id, name, slug, description, icon, accent_color, banner_url, progress_label, default_template_id, layout, identity";
+export const COLLECTION_COLUMNS = "id, name, slug, description, icon, accent_color, banner_url, progress_label, default_template_id, layout, identity, default_view";
 
 /** API input → table columns (only the keys that were sent). */
 export function collectionColumns(input: z.output<typeof collectionInputSchema>) {

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { parseCategoryIds } from "@/lib/categories";
 import { entryPath } from "@/lib/collections";
 import { loadCollection } from "@/lib/data/collections";
+import { fetchAll } from "@/lib/data/fetch-all";
+import { normalizeTitle } from "@/lib/duplicates";
 import { requireAccount as requireUser } from "@/lib/supabase/auth";
 import { NO_TEMPLATE } from "@/lib/templates";
 import { newEntrySchema } from "@/lib/validation/entries";
@@ -14,6 +16,8 @@ export type NewEntryState = {
   message?: string;
   fieldErrors?: Record<string, string>;
   values?: Record<string, string>;
+  /** An entry with the same title is already in this collection; resubmit with `allowDuplicate` to add it anyway. */
+  duplicate?: { title: string; href: string; forTitle: string };
 };
 
 export async function createEntry(_prev: NewEntryState, formData: FormData): Promise<NewEntryState> {
@@ -42,6 +46,27 @@ export async function createEntry(_prev: NewEntryState, formData: FormData): Pro
     return { status: "error", message: "Check the highlighted fields.", fieldErrors, values };
   }
   const input = parsed.data;
+
+  if (formData.get("allowDuplicate") !== "1") {
+    const wanted = normalizeTitle(input.title);
+    let existing: { id: string; slug: string; title: string } | undefined;
+    try {
+      const rows = await fetchAll((from, to) =>
+        ctx.supabase.from("entries").select("id, slug, title").eq("user_id", ctx.userId).eq("collection_id", collection.id).order("id").range(from, to),
+      );
+      existing = rows.find((row) => normalizeTitle(row.title) === wanted);
+    } catch {
+      // The check only helps; a failed read must not stop the entry being added.
+    }
+    if (existing) {
+      return {
+        status: "error",
+        message: `“${existing.title}” is already in ${collection.name}.`,
+        duplicate: { title: existing.title, href: entryPath(existing), forTitle: input.title },
+        values,
+      };
+    }
+  }
 
   const { data: entry, error } = await ctx.supabase
     .from("entries")

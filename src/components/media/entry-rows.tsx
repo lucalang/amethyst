@@ -3,6 +3,7 @@ import { Pin } from "lucide-react";
 import { entryPath } from "@/lib/collections";
 import { entryProgress, entryState, progressPhrase, type LibraryEntry, type LibraryState } from "@/lib/progress/library";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
 import { MediaImage } from "./media-image";
 import { PosterMenu } from "./pin-button";
 import { ProgressMeter } from "./progress-meter";
@@ -91,8 +92,11 @@ export function EntryListRow({ entry, labels }: { entry: LibraryEntry; labels: s
   );
 }
 
+/** Selection mode for the table: a checkbox column, and rows that select instead of opening. */
+type TableSelection = { selected: ReadonlySet<string>; toggle: (id: string, range?: boolean) => void };
+
 /** The collection as a table. Lesser columns step aside on narrow screens instead of clipping. */
-export function EntryTable({ name, entries, labelNames }: { name: string; entries: LibraryEntry[]; labelNames: Record<string, string> }) {
+export function EntryTable({ name, entries, labelNames, selection }: { name: string; entries: LibraryEntry[]; labelNames: Record<string, string>; selection?: TableSelection }) {
   const head = "px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap";
   const cell = "px-3 py-2.5 align-middle";
   return (
@@ -100,6 +104,7 @@ export function EntryTable({ name, entries, labelNames }: { name: string; entrie
       <table aria-label={name} className="w-full border-collapse text-sm">
         <thead className="bg-white/[0.025]">
           <tr className="border-b border-white/[0.08]">
+            {selection ? <th scope="col" className={cn(head, "w-10 pr-0")}><span className="sr-only">Selected</span></th> : null}
             <th scope="col" className={head}>Title</th>
             <th scope="col" className={cn(head, "hidden md:table-cell")}>Labels</th>
             <th scope="col" className={cn(head, "w-40 lg:w-52")}>Progress</th>
@@ -114,20 +119,51 @@ export function EntryTable({ name, entries, labelNames }: { name: string; entrie
             const labels = entry.categoryIds.flatMap((id) => labelNames[id] ?? []);
             const href = entryPath(entry);
             const state = entryState(entry.summary);
+            const selected = selection?.selected.has(entry.id) ?? false;
             return (
-              <tr key={entry.id} className="entry-row group border-b border-white/[0.05] transition-colors duration-150 last:border-b-0 hover:bg-white/[0.035] has-[a:focus-visible]:bg-white/[0.05]">
+              <tr
+                key={entry.id}
+                onClick={selection ? (event) => {
+                  if (!(event.target as Element).closest("button")) selection.toggle(entry.id, event.shiftKey);
+                } : undefined}
+                aria-selected={selection ? selected : undefined}
+                className={cn(
+                  "entry-row group border-b border-white/[0.05] transition-colors duration-150 last:border-b-0 hover:bg-white/[0.035] has-[a:focus-visible]:bg-white/[0.05]",
+                  selection && "cursor-pointer select-none",
+                  selected && "bg-amethyst/[0.1] hover:bg-amethyst/[0.14]",
+                )}
+              >
+                {selection ? (
+                  <td className={cn(cell, "pr-0")}>
+                    <Checkbox
+                      checked={selected}
+                      aria-label={`Select ${entry.title}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        selection.toggle(entry.id, event.shiftKey);
+                      }}
+                    />
+                  </td>
+                ) : null}
                 <td className={cn(cell, "w-full max-w-0")}>
                   <div className="flex min-w-0 items-center gap-3">
                     <Thumb entry={entry} size="sm" />
                     <div className="min-w-0">
-                      <Link
-                        href={href}
-                        aria-label={rowLabel(entry, labels)}
-                        className="block truncate font-semibold outline-none hover:text-amethyst focus-visible:text-amethyst focus-visible:underline"
-                      >
-                        {entry.pinned ? <Pin aria-hidden className="mr-1.5 inline size-3 fill-current align-[-1px] text-amethyst" /> : null}
-                        {entry.title}
-                      </Link>
+                      {selection ? (
+                        <span className="block truncate font-semibold">
+                          {entry.pinned ? <Pin aria-hidden className="mr-1.5 inline size-3 fill-current align-[-1px] text-amethyst" /> : null}
+                          {entry.title}
+                        </span>
+                      ) : (
+                        <Link
+                          href={href}
+                          aria-label={rowLabel(entry, labels)}
+                          className="block truncate font-semibold outline-none hover:text-amethyst focus-visible:text-amethyst focus-visible:underline"
+                        >
+                          {entry.pinned ? <Pin aria-hidden className="mr-1.5 inline size-3 fill-current align-[-1px] text-amethyst" /> : null}
+                          {entry.title}
+                        </Link>
+                      )}
                       {labels.length ? (
                         <p className="truncate text-[11px] leading-5 font-medium text-amethyst/80 md:hidden" title={labels.join(" · ")}>
                           {labels.join(" · ")}
@@ -158,7 +194,7 @@ export function EntryTable({ name, entries, labelNames }: { name: string; entrie
                   {date(entry.createdAt)}
                 </td>
                 <td className={cn(cell, "pr-2")}>
-                  <PosterMenu entryId={entry.id} title={entry.title} href={href} pinned={Boolean(entry.pinned)} coverUrl={entry.coverUrl} />
+                  {selection ? null : <PosterMenu entryId={entry.id} title={entry.title} href={href} pinned={Boolean(entry.pinned)} coverUrl={entry.coverUrl} />}
                 </td>
               </tr>
             );

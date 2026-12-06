@@ -39,6 +39,7 @@ export async function PATCH(request: Request, { params }: Params) {
     ...(body.completed !== undefined && { completed_at: body.completed ? new Date().toISOString() : null }),
     ...(body.listId !== undefined && { list_id: body.listId }),
     ...(body.entryId !== undefined && { entry_id: body.entryId }),
+    ...(body.recurrence !== undefined && { recurrence: body.recurrence }),
   };
   let query = ctx.supabase.from("tasks").update(patch).eq("id", id);
   // Notes only save over the revision they were edited from, so another device's text is never lost silently.
@@ -56,8 +57,14 @@ export async function PATCH(request: Request, { params }: Params) {
     const { data: row } = await ctx.supabase.from("entries").select("id, title, slug").eq("id", data.entry_id).maybeSingle();
     entry = row;
   }
+  // Completing a repeating task created its next occurrence.
+  let next = null;
+  if (body.completed && data.recurrence_next) {
+    const { data: row } = await ctx.supabase.from("tasks").select(TASK_COLUMNS).eq("id", data.recurrence_next).maybeSingle();
+    next = row ? mapTask(row) : null;
+  }
   const achievementUnlocks = body.completed ? await refreshMilestoneAchievements(ctx) : [];
-  return jsonResponse({ task: mapTask(data), entry, achievementUnlocks });
+  return jsonResponse({ task: mapTask(data), entry, next, achievementUnlocks });
 }
 
 export async function DELETE(request: Request, { params }: Params) {
@@ -67,8 +74,9 @@ export async function DELETE(request: Request, { params }: Params) {
   if (ctx instanceof Response) return ctx;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return notFound();
-  const { data, error } = await ctx.supabase.from("tasks").delete().eq("id", id).select("id").maybeSingle();
+  const { data, error } = await ctx.supabase.rpc("trash_tasks", { p_task_ids: [id] });
   if (error) return dbError(error);
+  const result = data as { trashId: string | null; deleted: string[] } | null;
   // Already gone (e.g. deleted on another device) is the outcome the user wanted.
-  return jsonResponse({ deleted: Boolean(data) });
+  return jsonResponse({ deleted: Boolean(result?.deleted.length), trashId: result?.trashId ?? null });
 }

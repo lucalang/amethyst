@@ -1,10 +1,11 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
 import { LiveMarkdownEditor, type EditorStatus, type LiveMarkdownEditorHandle } from "@/components/editor/live-markdown-editor";
+import { Backlinks, useNoteLinks, type NoteLinksOptions } from "@/components/editor/note-links";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,8 @@ type NoteEditorProps<N extends VersionedNote> = {
   toolbarClassName?: string;
   onSaved: (node: N) => void;
   onTaskCountsChange?: (counts: { total: number; checked: number }) => void;
+  /** [[Links]] from this note, and the notes linking to it. */
+  links?: NoteLinksOptions;
 };
 
 /**
@@ -72,7 +75,9 @@ export function NoteEditor<N extends VersionedNote = WorkspaceNode>(props: NoteE
   return <LiveNoteEditor {...props} />;
 }
 
-function LiveNoteEditor<N extends VersionedNote>({ detail, endpoint, autoFocus, toolbarClassName, onSaved, onTaskCountsChange }: NoteEditorProps<N>) {
+function LiveNoteEditor<N extends VersionedNote>({ detail, endpoint, autoFocus, toolbarClassName, onSaved, onTaskCountsChange, links }: NoteEditorProps<N>) {
+  const noteLinks = useNoteLinks(links);
+  const localIds = useMemo(() => new Set((links?.localNotes ?? []).map((note) => note.id)), [links?.localNotes]);
   const fileId = detail.node.id;
   const url = endpoint ?? `/api/nodes/${fileId}`;
   const name = detail.node.name;
@@ -285,8 +290,11 @@ function LiveNoteEditor<N extends VersionedNote>({ detail, endpoint, autoFocus, 
           }}
           onStatus={setEditorStatus}
           onImageError={(message) => toast.error(message)}
+          links={noteLinks.config}
+          linksVersion={noteLinks.version}
         />
       </div>
+      {links ? <Backlinks self={links.self} localIds={localIds} onOpenLocal={links.onOpenLocal} className={`border-t border-border py-4 ${PAGE}`} /> : null}
       <p className={`border-t border-border py-2 text-right text-[11px] text-muted-foreground tabular-nums ${PAGE}`}>
         {draft.length.toLocaleString("en")} / {MAX_NOTE_LENGTH.toLocaleString("en")} characters · Markdown
       </p>

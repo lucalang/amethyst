@@ -6,8 +6,9 @@ import { bulkTasksSchema } from "@/lib/validation/tasks";
 const CHUNK = 150;
 
 /**
- * Update or delete many tasks. Chunks run in order; a failing chunk is reported in `failed`
- * while the others still apply, so the client can restore exactly the rows that didn't save.
+ * Update or delete many tasks. Deletes go to Recently deleted as one item (all or nothing).
+ * Update chunks run in order; a failing chunk is reported in `failed` while the others still
+ * apply, so the client can restore exactly the rows that didn't save.
  */
 export async function POST(request: Request) {
   const rejected = rejectCrossOrigin(request);
@@ -27,25 +28,24 @@ export async function POST(request: Request) {
     ...(patch.listId !== undefined && { list_id: patch.listId }),
   };
 
+  if (action === "delete") {
+    const { data, error } = await ctx.supabase.rpc("trash_tasks", { p_task_ids: ids });
+    if (error) return dbError(error, "Could not delete the tasks.");
+    const result = data as { trashId: string | null; deleted: string[] };
+    const gone = new Set(result.deleted);
+    return jsonResponse({ tasks: [], deleted: result.deleted, failed: [], missing: ids.filter((id) => !gone.has(id)), failure: null, trashId: result.trashId });
+  }
+
   const tasks: Task[] = [];
-  const deleted: string[] = [];
   const failed: string[] = [];
   let failure: string | null = null;
   for (let start = 0; start < ids.length; start += CHUNK) {
     const chunk = ids.slice(start, start + CHUNK);
-    if (action === "delete") {
-      const { data, error } = await ctx.supabase.from("tasks").delete().in("id", chunk).select("id");
-      if (error) {
-        failed.push(...chunk);
-        failure ??= error.message;
-      } else deleted.push(...data.map((row) => row.id));
-    } else {
-      const { data, error } = await ctx.supabase.from("tasks").update(values).in("id", chunk).select(TASK_COLUMNS);
-      if (error) {
-        failed.push(...chunk);
-        failure ??= error.message;
-      } else tasks.push(...data.map(mapTask));
-    }
+    const { data, error } = await ctx.supabase.from("tasks").update(values).in("id", chunk).select(TASK_COLUMNS);
+    if (error) {
+      failed.push(...chunk);
+      failure ??= error.message;
+    } else tasks.push(...data.map(mapTask));
   }
 
   // Moved tasks each land on top of their new list; restore the order they were sent in (clients pull the new positions).
@@ -55,8 +55,8 @@ export async function POST(request: Request) {
   }
 
   // Rows neither returned nor failed no longer exist (or belong to someone else).
-  const done = new Set([...tasks.map((task) => task.id), ...deleted, ...failed]);
+  const done = new Set([...tasks.map((task) => task.id), ...failed]);
   const missing = ids.filter((id) => !done.has(id));
   if (failed.length === ids.length && failure) return dbError({ message: failure }, "Could not update the tasks.");
-  return jsonResponse({ tasks, deleted, failed, missing, failure: failure ? "Some tasks could not be saved. Try again." : null });
+  return jsonResponse({ tasks, deleted: [], failed, missing, failure: failure ? "Some tasks could not be saved. Try again." : null });
 }

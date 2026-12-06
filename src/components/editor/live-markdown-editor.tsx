@@ -5,11 +5,12 @@ import { defaultKeymap, history, historyKeymap, redoDepth, undoDepth } from "@co
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, drawSelection, keymap, placeholder as placeholderExtension } from "@codemirror/view";
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { livePreview } from "./live-preview";
 import { activeCell, inTable, liveTables, tableArrow } from "./live-tables";
 import { headingLevelAt, insertLink, setHeading, toggleInline } from "./markdown-commands";
 import { imageUploads, insertImageFiles } from "./note-images";
+import { linkTargetsChanged, wikiLinks, type WikiLinkConfig } from "./wiki-links";
 
 export type EditorStatus = { canUndo: boolean; canRedo: boolean; heading: number; /** The caret is inside a table. */ table?: boolean };
 
@@ -37,6 +38,8 @@ export function LiveMarkdownEditor({
   onBlur,
   onStatus,
   onImageError,
+  links,
+  linksVersion,
 }: {
   ref?: Ref<LiveMarkdownEditorHandle>;
   initialValue: string;
@@ -48,7 +51,16 @@ export function LiveMarkdownEditor({
   onBlur?: () => void;
   onStatus?: (status: EditorStatus) => void;
   onImageError?: (message: string) => void;
+  /** [[Links]] to other notes and entries; enables link rendering and suggestions. */
+  links?: WikiLinkConfig;
+  /** Change it when the link targets change so links restyle. */
+  linksVersion?: number;
 }) {
+  const linksRef = useRef(links);
+  useEffect(() => {
+    linksRef.current = links;
+  });
+  const [withLinks] = useState(() => Boolean(links));
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const imageErrorRef = useRef(onImageError);
@@ -83,6 +95,7 @@ export function LiveMarkdownEditor({
         livePreview,
         liveTables,
         imageUploads(reportImageError),
+        withLinks ? wikiLinks(() => linksRef.current ?? null) : [],
         // Typing [ or ( adds the closing bracket; typing it again steps over it.
         closeBrackets(),
         Prec.high(EditorState.languageData.of(() => [{ closeBrackets: { brackets: ["(", "["] } }])),
@@ -128,6 +141,10 @@ export function LiveMarkdownEditor({
       view.destroy();
     };
   }, []);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: linkTargetsChanged.of(null) });
+  }, [linksVersion]);
 
   useImperativeHandle(
     ref,

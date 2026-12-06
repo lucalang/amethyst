@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { PALETTE_HIDDEN_IDS, type PaletteHiddenId } from "@/lib/palette";
 import { ARTWORK_FRAME_IDS, DEFAULT_ARTWORK_FRAME, type ArtworkFrameId } from "@/lib/frames";
 import { CUTSCENE_RARITIES, type CutsceneRarity } from "@/lib/rarities";
 import { DEFAULT_SNAKE_SETUP, snakeSetupSchema, type SnakeSetup } from "@/lib/snake";
@@ -39,7 +40,7 @@ export type MobileNavStyle = (typeof MOBILE_NAV_STYLES)[number];
 export const NAV_PIN_PATTERN = /^(?:page:[a-z0-9-]{1,40}|collection:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 export const MAX_NAV_PINS = 8;
 export const HEADING_LEVELS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
-export const SHORTCUT_ACTIONS = ["search", "newEntry", "newFile", "newChecklist", "newFolder", "toggleExplorer"] as const;
+export const SHORTCUT_ACTIONS = ["commandPalette", "quickCapture", "search", "newEntry", "newFile", "newChecklist", "newFolder", "toggleExplorer"] as const;
 /** How often the opening animation plays on a fresh load of the app. */
 export const INTRO_FREQUENCIES = ["every", "daily", "weekly", "never"] as const;
 /** The Admin Dashboard's presentation: the standard page or the cinematic one. Ids are stored; never rename them. */
@@ -135,6 +136,8 @@ export const DEFAULT_SETTINGS = {
   /** IANA zone that decides when a new day (My Day, due dates) starts; "" follows the device. */
   timeZone: "",
   shortcuts: {
+    commandPalette: "Mod+K",
+    quickCapture: "Alt+Q",
     search: "/",
     newEntry: "Alt+Shift+N",
     newFile: "Alt+N",
@@ -164,6 +167,10 @@ export const DEFAULT_SETTINGS = {
   soundPack: DEFAULT_SOUND_PACK as SoundPackId,
   /** Favorite destinations in the user's order, shown in the top bar's Favorites and the phone dock. */
   navPins: [] as string[],
+  /** Parts of the command palette the person turned off (sources and app areas). */
+  paletteHidden: [] as PaletteHiddenId[],
+  /** Completed To Do tasks appear in palette results. */
+  paletteCompletedTasks: false,
   mobileNav: "tabs" as MobileNavStyle,
   /** Decoration around artwork in Showcase and the artwork viewer (independent of the theme). */
   artworkFrame: DEFAULT_ARTWORK_FRAME as ArtworkFrameId,
@@ -313,6 +320,11 @@ const settingFields = {
     .array(z.string().regex(NAV_PIN_PATTERN))
     .max(MAX_NAV_PINS, `You can pin up to ${MAX_NAV_PINS} favorites.`)
     .transform((ids) => [...new Set(ids)]),
+  paletteHidden: z
+    .array(z.enum(PALETTE_HIDDEN_IDS as [PaletteHiddenId, ...PaletteHiddenId[]]))
+    .max(PALETTE_HIDDEN_IDS.length)
+    .transform((ids) => [...new Set(ids)]),
+  paletteCompletedTasks: z.boolean(),
   mobileNav: z.enum(MOBILE_NAV_STYLES),
   artworkFrame: z.enum(ARTWORK_FRAME_IDS),
   arcadeSound: z.boolean(),

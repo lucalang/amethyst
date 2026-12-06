@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Expand, MoreHorizontal, Pin, PinOff } from "lucide-react";
+import { ArrowUpRight, Expand, ListChecks, MoreHorizontal, Pin, PinOff } from "lucide-react";
 import { toast } from "sonner";
+import { useQuickProgress } from "@/components/media/quick-progress";
 import { useShowcase } from "@/components/showcase/showcase-context";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { errorMessage } from "@/components/workspace/client-utils";
@@ -100,6 +101,7 @@ export function PosterMenu({
 }) {
   const { pinned, pending, toggle } = usePinToggle(entryId, title, initial);
   const showcase = useShowcase();
+  const quick = useQuickProgress();
   const canView = Boolean(showcase && artworkSrc(coverUrl));
   const triggerRef = useRef<HTMLButtonElement>(null);
   const viewing = useRef(false);
@@ -135,6 +137,17 @@ export function PosterMenu({
           {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
           {pinned ? "Unpin from Home" : "Pin to Home"}
         </DropdownMenuItem>
+        {quick ? (
+          <DropdownMenuItem
+            onSelect={() => {
+              // The dialog takes focus; don't pull it back to this menu's trigger.
+              viewing.current = true;
+              quick.open({ entryId, title });
+            }}
+          >
+            <ListChecks aria-hidden /> Update progress…
+          </DropdownMenuItem>
+        ) : null}
         {canView ? (
           <DropdownMenuItem
             onSelect={() => {

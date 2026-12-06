@@ -2719,6 +2719,73 @@
   text-decoration-color: rgb(var(--accent-rgb) / 0.45);
   text-underline-offset: 3px;
 }
+/* [[Note links]]: a link away from the caret line, styled source on it; dashed when nothing has that name yet. */
+.cm-live .cm-wikilink {
+  color: var(--amethyst);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--accent-rgb) / 0.45);
+  text-underline-offset: 3px;
+  border-radius: 0.2rem;
+  transition: text-decoration-color 150ms, background-color 150ms;
+}
+.cm-live .cm-wikilink:hover {
+  background: rgb(var(--accent-rgb) / 0.1);
+  text-decoration-color: var(--amethyst);
+}
+.cm-live .cm-wikilink-source {
+  color: var(--amethyst);
+}
+.cm-live .cm-wikilink.cm-wikilink-missing,
+.cm-live .cm-wikilink-source.cm-wikilink-missing {
+  color: var(--muted-foreground);
+  text-decoration-style: dashed;
+  text-decoration-color: currentColor;
+}
+.cm-live .cm-tooltip.cm-tooltip-autocomplete {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--popover, var(--surface));
+  box-shadow: 0 18px 40px -18px rgb(var(--shadow-rgb) / 0.9);
+}
+.cm-live .cm-tooltip-autocomplete > ul {
+  max-height: min(18rem, 40vh);
+  min-width: 14rem;
+  max-width: min(26rem, 90vw);
+  padding: 0.25rem;
+  font-family: inherit;
+}
+.cm-live .cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.4rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.cm-live .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: rgb(var(--accent-rgb) / 0.16);
+  color: var(--foreground);
+}
+.cm-live .cm-completionLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-live .cm-completionMatchedText {
+  color: var(--amethyst);
+  text-decoration: none;
+  font-weight: 600;
+}
+.cm-live .cm-completionDetail {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-style: normal;
+  color: var(--muted-foreground);
+}
 .cm-live .cm-md-url {
   color: var(--muted-foreground);
 }

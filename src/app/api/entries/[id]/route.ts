@@ -14,7 +14,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const parsed = await parseJson(request, entryPatchSchema);
   if ("response" in parsed) return parsed.response;
-  const { expectedVersion, coverUrl, coverShape, bannerUrl, progressLabel, collectionId, releaseDate, ...rest } = parsed.data;
+  const { expectedVersion, expectedCollectionId, coverUrl, coverShape, bannerUrl, progressLabel, collectionId, releaseDate, ...rest } = parsed.data;
 
   if (collectionId) {
     const { data: destination, error } = await ctx.supabase.from("collections").select("id").eq("id", collectionId).maybeSingle();
@@ -35,10 +35,12 @@ export async function PATCH(request: Request, { params }: Params) {
 
   let query = ctx.supabase.from("entries").update(patch).eq("id", id);
   if (expectedVersion) query = query.eq("version", expectedVersion);
+  if (expectedCollectionId) query = query.eq("collection_id", expectedCollectionId);
   const { data: entry, error } = await query.select("*").maybeSingle();
   if (error) return dbError(error);
   if (!entry) {
     const { data: exists } = await ctx.supabase.from("entries").select("id").eq("id", id).maybeSingle();
+    if (exists && expectedCollectionId) return apiError(409, "moved", "This entry was moved again since, so it stays where it is now.");
     return exists
       ? apiError(409, "version_conflict", "This entry changed in another tab. Reload to see the latest version.")
       : apiError(404, "not_found", "Entry not found.");
@@ -54,9 +56,8 @@ export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return apiError(404, "not_found", "Entry not found.");
 
-  // Workspace folders, files and checklist items cascade with the entry.
-  const { data, error } = await ctx.supabase.from("entries").delete().eq("id", id).select("id").maybeSingle();
+  // The entry and its workspace go to Recently deleted.
+  const { data: trashId, error } = await ctx.supabase.rpc("trash_entry", { p_entry_id: id });
   if (error) return dbError(error);
-  if (!data) return apiError(404, "not_found", "Entry not found.");
-  return jsonResponse({ deleted: true });
+  return jsonResponse({ deleted: true, trashId });
 }

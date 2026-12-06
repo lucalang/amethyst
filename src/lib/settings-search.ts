@@ -91,6 +91,19 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SearchSection[] = [
       SHORTCUT_ACTIONS.map((action) => ({ label: SHORTCUT_LABELS[action].title, target: `shortcut-${action}`, keywords: "keyboard shortcut rebind" })),
   },
   {
+    area: "Settings", section: "Import and export", path: "/settings/data", keywords: "backup download upload json csv spreadsheet excel move data transfer", settings: [
+      { label: "Export everything", target: "export", keywords: "backup download json" },
+      { label: "Import a file", target: "import", keywords: "upload restore csv spreadsheet json" },
+    ],
+  },
+  {
+    area: "Settings", section: "Command palette", path: "/settings/command-palette", keywords: "search quick switcher ctrl k jump go to", settings: [
+      { label: "What the palette shows", target: "palette-sources-heading", keywords: "results entries collections notes lists tasks commands recent" },
+      { label: "Completed tasks in the palette", target: "palette-completed-tasks", keywords: "done finished to do hide" },
+      { label: "Places in the palette", target: "palette-areas-heading", keywords: "pages arcade games shop wagers settings areas" },
+    ],
+  },
+  {
     area: "Settings", section: "Collections", path: "/settings/collections", keywords: "library name description icon color banner layout order arrange default template create delete", settings: [],
   },
   {

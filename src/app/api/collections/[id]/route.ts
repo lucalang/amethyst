@@ -34,8 +34,8 @@ export async function PATCH(request: Request, { params }: Params) {
 const deleteSchema = z.object({ expectedEntries: z.number().int().min(0) }).strict();
 
 /**
- * Delete a collection with its entries and their workspaces. `expectedEntries` is
- * the count the user confirmed; the database refuses if it no longer matches.
+ * Move a collection with its entries and their workspaces to Recently deleted. `expectedEntries`
+ * is the count the user confirmed; the database refuses if it no longer matches.
  */
 export async function DELETE(request: Request, { params }: Params) {
   const rejected = rejectCrossOrigin(request);
@@ -46,8 +46,7 @@ export async function DELETE(request: Request, { params }: Params) {
   if (!z.uuid().safeParse(id).success) return apiError(404, "not_found", "Collection not found.");
   const parsed = await parseJson(request, deleteSchema);
   if ("response" in parsed) return parsed.response;
-  const { data, error } = await ctx.supabase.rpc("delete_collection", { p_collection_id: id, p_expected_entries: parsed.data.expectedEntries });
-  if (error?.code === "P0002") return apiError(404, "not_found", "Collection not found.");
+  const { data: trashId, error } = await ctx.supabase.rpc("trash_collection", { p_collection_id: id, p_expected_entries: parsed.data.expectedEntries });
   if (error) return dbError(error);
-  return jsonResponse({ deleted: true, entries: data ?? 0 });
+  return jsonResponse({ deleted: true, entries: parsed.data.expectedEntries, trashId });
 }

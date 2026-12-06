@@ -1,5 +1,6 @@
 "use client";
 
+import { TRASH_DAYS } from "@/lib/trash";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -1108,7 +1109,7 @@ function SelectionBar({
             <AlertDialogTitle>
               Delete {count} {count === 1 ? "task" : "tasks"}?
             </AlertDialogTitle>
-            <AlertDialogDescription>Their steps and notes are deleted too. This can&apos;t be undone.</AlertDialogDescription>
+            <AlertDialogDescription>Their steps and notes are deleted too. You can restore them from Recently deleted for {TRASH_DAYS} days.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

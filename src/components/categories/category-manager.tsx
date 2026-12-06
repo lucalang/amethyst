@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api-client";
 import { MAX_CATEGORY_NAME_LENGTH, categoryNameSchema, sortCategories, type Category } from "@/lib/categories";
 import { errorMessage } from "@/components/workspace/client-utils";
+import { offerRestore } from "@/components/trash/restore";
 
 const usageLabel = (count: number) => (count === 0 ? "Not used yet" : `${count} ${count === 1 ? "entry" : "entries"}`);
 
@@ -79,10 +80,20 @@ export function CategoryManager({ categories: initial, usage, collectionId }: { 
 
   async function remove(category: Category) {
     try {
-      await apiFetch(`/api/categories/${category.id}`, { method: "DELETE" });
+      const { trashId } = await apiFetch<{ trashId: string | null }>(`/api/categories/${category.id}`, { method: "DELETE" });
       setCategories((list) => list.filter((item) => item.id !== category.id));
-      toast.success(`Deleted “${category.name}”. Its entries were kept.`);
       router.refresh();
+      offerRestore({
+        trashId,
+        message: `Deleted “${category.name}”. Its entries were kept.`,
+        onRestored: () => {
+          // A label with the same name made since then takes the entries back instead.
+          setCategories((list) =>
+            list.some((item) => item.name.toLocaleLowerCase() === category.name.toLocaleLowerCase()) ? list : sortCategories([...list, category]),
+          );
+          router.refresh();
+        },
+      });
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -195,8 +206,8 @@ export function CategoryManager({ categories: initial, usage, collectionId }: { 
             <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleting && usage[deleting.id]
-                ? `It will be removed from ${usageLabel(usage[deleting.id])}. The entries themselves are not deleted.`
-                : "No entries use this label. Entries are never deleted with a label."}
+                ? `It will be removed from ${usageLabel(usage[deleting.id])}. The entries themselves are not deleted, and you can restore the label with its entries from Recently deleted.`
+                : "No entries use this label. Entries are never deleted with a label, and you can restore it from Recently deleted."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { recurrenceSchema } from "@/lib/tasks/recurrence";
 import { ICON_NAME_PATTERN } from "@/lib/collection-identity";
 import { dueDateSchema, itemLabelSchema, MAX_ITEMS_PER_REQUEST, MAX_TASK_NOTES_LENGTH } from "./workspace";
 
@@ -77,6 +78,7 @@ export const updateTaskSchema = z
     completed: z.boolean().optional(),
     listId: z.uuid().optional(),
     entryId: z.uuid().nullable().optional(),
+    recurrence: recurrenceSchema.nullable().optional(),
   })
   .strict()
   .refine((value) => value.notes === undefined || value.notesRev !== undefined, "Missing notes revision.")

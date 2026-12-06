@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { collectionPath, type LibraryCategory } from "@/lib/collections";
 import { SHORTCUT_ACTIONS, type ShortcutAction } from "@/lib/preferences";
-import { FOCUS_SEARCH_KEY, WORKSPACE_ACTIONS, WORKSPACE_SHORTCUT_EVENT, isTypingTarget, shortcutFromEvent, worksWhileTyping } from "@/lib/shortcuts";
+import { FOCUS_SEARCH_KEY, OPEN_CAPTURE_EVENT, OPEN_PALETTE_EVENT, WORKSPACE_ACTIONS, WORKSPACE_SHORTCUT_EVENT, isTypingTarget, shortcutFromEvent, worksWhileTyping } from "@/lib/shortcuts";
 import { useCurrentCollectionId } from "./current-collection";
 import { useSettings } from "./settings-context";
 
@@ -72,6 +72,20 @@ export function KeyboardShortcuts({ collections }: { collections: LibraryCategor
     const action = SHORTCUT_ACTIONS.find((candidate) => shortcuts[candidate] === pressed);
     if (!action) return;
     if (isTypingTarget(event.target) && !worksWhileTyping(pressed)) return;
+    if (action === "quickCapture") {
+      event.preventDefault();
+      event.stopPropagation();
+      window.dispatchEvent(new CustomEvent(OPEN_CAPTURE_EVENT));
+      return;
+    }
+    if (action === "commandPalette") {
+      // Inside the note editor the same keys may be its own (Ctrl/⌘+K inserts a link).
+      if (target instanceof Element && target.closest(".cm-editor")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      window.dispatchEvent(new Event(OPEN_PALETTE_EVENT));
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     run(action);

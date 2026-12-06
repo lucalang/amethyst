@@ -28,7 +28,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const parsed = await parseJson(request, updateNodeSchema);
   if ("response" in parsed) return parsed.response;
-  const { name, parentId, content, expectedVersion, includeInCoverProgress } = parsed.data;
+  const { name, parentId, content, expectedVersion, includeInCoverProgress, expectedParentId } = parsed.data;
   let progressCounts = content !== undefined ? markdownTaskCounts(content) : undefined;
   let version = expectedVersion;
   if (includeInCoverProgress !== undefined) {
@@ -51,6 +51,7 @@ export async function PATCH(request: Request, { params }: Params) {
     })
     .eq("id", id);
   if (version !== undefined) query = query.eq("version", version);
+  if (expectedParentId !== undefined) query = expectedParentId === null ? query.is("parent_id", null) : query.eq("parent_id", expectedParentId);
   const { data, error } = await query.select(NODE_COLUMNS).maybeSingle();
   if (error) {
     if (error.code === "23514" && content !== undefined) return apiError(422, "rejected", "Only notes have text content.");
@@ -58,6 +59,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
   if (!data) {
     const { data: exists } = await ctx.supabase.from("workspace_nodes").select("id").eq("id", id).maybeSingle();
+    if (exists && expectedParentId !== undefined) return apiError(409, "moved", "It was moved again since, so it stays where it is now.");
     return exists
       ? apiError(409, "version_conflict", "This file was changed somewhere else (another tab or device).")
       : notFound();
@@ -80,9 +82,8 @@ export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return notFound();
 
-  const { data, error } = await ctx.supabase.from("workspace_nodes").delete().eq("id", id).select("id").maybeSingle();
-  if (error) return dbError(error);
-  if (!data) return notFound();
+  const { data: trashId, error } = await ctx.supabase.rpc("trash_workspace_node", { p_node_id: id });
+  if (error) return error.hint === "not_found" ? notFound() : dbError(error);
   const achievementUnlocks = await refreshArchiveAchievements(ctx);
-  return jsonResponse({ deleted: true, achievementUnlocks });
+  return jsonResponse({ deleted: true, trashId, achievementUnlocks });
 }

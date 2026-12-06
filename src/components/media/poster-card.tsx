@@ -12,6 +12,7 @@ import { ArtworkFrame } from "./artwork-frame";
 import { MediaImage } from "./media-image";
 import { PinButton, PosterMenu, ViewArtworkButton } from "./pin-button";
 import { ProgressMeter } from "./progress-meter";
+import { QuickProgressButton } from "./quick-progress";
 import { StyledPosterCard } from "./styled-poster-card";
 
 /** Which details a library card shows (account setting). Defaults to the original presentation. */
@@ -102,7 +103,7 @@ export function PosterCard({
                   <>
                     <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
                     {state === "completed" ? (
-                      <span className="absolute top-2 right-2 rounded-sm bg-amethyst px-1.5 py-0.5 text-[11px] font-semibold text-amethyst-foreground">Done</span>
+                      <span className="absolute top-2 right-2 rounded-sm bg-amethyst px-1.5 py-0.5 text-[11px] font-semibold text-amethyst-foreground pointer-coarse:[.poster-card:has(.quick-progress-button)_&]:top-13">Done</span>
                     ) : null}
                     {progress.total ? (
                       <div className="absolute inset-x-2 bottom-2">
@@ -147,6 +148,7 @@ export function PosterCard({
             <>
               <PinButton entryId={entry.id} title={entry.title} pinned={pinned} />
               <ViewArtworkButton entryId={entry.id} title={entry.title} coverUrl={entry.coverUrl} />
+              <QuickProgressButton entryId={entry.id} title={entry.title} />
             </>
           )}
         </div>

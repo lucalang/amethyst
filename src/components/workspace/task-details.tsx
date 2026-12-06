@@ -1,8 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, CalendarDays, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { ImagePickButton } from "@/components/editor/image-pick-button";
+import type { LiveMarkdownEditorHandle } from "@/components/editor/live-markdown-editor";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -27,6 +30,12 @@ export type TaskActions = {
 };
 
 export const notesBackupKey = (itemId: string) => `archive:task-notes:${itemId}`;
+
+// The editor (CodeMirror) only loads once a task is expanded; it renders pasted or dropped images inline.
+const LiveMarkdownEditor = dynamic(() => import("@/components/editor/live-markdown-editor").then((module) => module.LiveMarkdownEditor), {
+  ssr: false,
+  loading: () => <div aria-hidden className="mx-3.5 mb-3 h-14 animate-pulse rounded-md bg-foreground/[0.04] motion-reduce:animate-none" />,
+});
 
 const SECTION_LABEL = "text-xs font-semibold tracking-[0.1em] text-muted-foreground";
 const CARD =
@@ -287,7 +296,7 @@ function Notes({ item, actions }: { item: ChecklistItem; actions: TaskActions })
   const notesRef = useRef(initial.notes);
   const savedRef = useRef(item.notes);
   const itemRef = useRef(item);
-  const textareaId = `notes-${item.id}`;
+  const editorRef = useRef<LiveMarkdownEditorHandle>(null);
 
   useEffect(() => {
     itemRef.current = item;
@@ -296,6 +305,10 @@ function Notes({ item, actions }: { item: ChecklistItem; actions: TaskActions })
   async function save() {
     const value = notesRef.current;
     if (value === savedRef.current) return;
+    if (value.length > MAX_TASK_NOTES_LENGTH) {
+      setState({ kind: "error", message: `Notes can be at most ${MAX_TASK_NOTES_LENGTH.toLocaleString("en")} characters.` });
+      return;
+    }
     setState({ kind: "saving" });
     const outcome = await actions.patchItem(itemRef.current, { notes: value }, "Notes not saved", { revert: false });
     if (!outcome.ok) {
@@ -337,22 +350,28 @@ function Notes({ item, actions }: { item: ChecklistItem; actions: TaskActions })
   return (
     <div className={CARD}>
       <div className="flex min-h-8 items-center justify-between gap-3 px-3.5 pt-2.5">
-        <label htmlFor={textareaId} className={SECTION_LABEL}>
+        <span aria-hidden className={SECTION_LABEL}>
           Notes
-        </label>
-        {notes !== "" || state.kind !== "saved" ? <SaveStatus state={state} onRetry={state.kind === "error" ? () => void save() : undefined} /> : null}
+        </span>
+        <span className="flex items-center gap-1.5">
+          {notes !== "" || state.kind !== "saved" ? <SaveStatus state={state} onRetry={state.kind === "error" ? () => void save() : undefined} /> : null}
+          <ImagePickButton onFiles={(files) => editorRef.current?.insertImages(files)} />
+        </span>
       </div>
-      <textarea
-        id={textareaId}
-        value={notes}
-        maxLength={MAX_TASK_NOTES_LENGTH}
-        onChange={(event) => change(event.target.value)}
-        onBlur={() => {
-          if (notesRef.current !== savedRef.current) void save();
-        }}
-        placeholder="Add a note"
-        className="block max-h-[60vh] min-h-20 w-full resize-none bg-transparent px-3.5 pt-1.5 pb-3 text-sm leading-6 outline-none [field-sizing:content] placeholder:text-muted-foreground/75"
-      />
+      <div className="max-h-[60vh] min-h-20 overflow-y-auto px-3.5 pt-1.5 pb-3 text-sm leading-6">
+        <LiveMarkdownEditor
+          ref={editorRef}
+          initialValue={initial.notes}
+          ariaLabel={`Notes for ${item.label}`}
+          placeholder="Add a note, or paste an image"
+          onChange={change}
+          onSave={() => void save()}
+          onBlur={() => {
+            if (notesRef.current !== savedRef.current) void save();
+          }}
+          onImageError={(message) => toast.error("Image not added", { description: message })}
+        />
+      </div>
     </div>
   );
 }

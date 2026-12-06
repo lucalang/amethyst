@@ -16,7 +16,10 @@ import {
   type TaskStep,
 } from "@/lib/tasks/model";
 import type { TaskLayoutItem } from "@/lib/validation/tasks";
+import type { Recurrence } from "@/lib/tasks/recurrence";
 import { errorMessage } from "@/components/workspace/client-utils";
+import { offerUndo } from "@/components/layout/undo";
+import { offerRestore } from "@/components/trash/restore";
 
 type Data = {
   groups: Record<string, TaskGroup>;
@@ -36,6 +39,7 @@ export type TaskPatch = {
   completed?: boolean;
   listId?: string;
   entryId?: string | null;
+  recurrence?: Recurrence | null;
 };
 export type Ghost = { key: string; listId: string; title: string };
 export type SidebarItem = { kind: "group"; group: TaskGroup; lists: TaskList[] } | { kind: "list"; list: TaskList };
@@ -170,7 +174,7 @@ export function useTaskActions(): Store["actions"] {
 }
 
 export type BulkResult = { saved: number; failed: number; missing: number };
-type BulkResponse = { tasks: Task[]; deleted: string[]; failed: string[]; missing: string[]; failure: string | null };
+type BulkResponse = { tasks: Task[]; deleted: string[]; failed: string[]; missing: string[]; failure: string | null; trashId?: string | null };
 
 function patchedTask(current: Task, patch: TaskPatch, now: string): Task {
   return {
@@ -181,7 +185,31 @@ function patchedTask(current: Task, patch: TaskPatch, now: string): Task {
     ...(patch.myDay !== undefined && { myDayOn: patch.myDay }),
     ...(patch.completed !== undefined && { completedAt: patch.completed ? now : null }),
     ...(patch.entryId !== undefined && { entryId: patch.entryId }),
+    ...(patch.recurrence !== undefined && { recurrence: patch.recurrence }),
   };
+}
+
+/** The patch that puts `row` back for the fields `patch` changes; null when nothing would change. */
+function inversePatch(row: Task, patch: TaskPatch): TaskPatch | null {
+  const inverse: TaskPatch = {};
+  if (patch.completed !== undefined && patch.completed !== Boolean(row.completedAt)) inverse.completed = Boolean(row.completedAt);
+  if (patch.important !== undefined && patch.important !== row.important) inverse.important = row.important;
+  if (patch.myDay !== undefined && patch.myDay !== row.myDayOn) inverse.myDay = row.myDayOn;
+  if (patch.dueDate !== undefined && patch.dueDate !== row.dueDate) inverse.dueDate = row.dueDate;
+  if (patch.listId !== undefined && patch.listId !== row.listId) inverse.listId = row.listId;
+  if (patch.recurrence !== undefined && JSON.stringify(patch.recurrence) !== JSON.stringify(row.recurrence)) inverse.recurrence = row.recurrence;
+  return Object.keys(inverse).length ? inverse : null;
+}
+
+/** "Completed “Buy milk”", "Moved 3 tasks to Groceries", … for the undo offer. */
+function describeChange(patch: TaskPatch, subject: string, listName: (id: string) => string): string {
+  if (patch.listId !== undefined) return `Moved ${subject} to ${listName(patch.listId)}`;
+  if (patch.completed !== undefined) return patch.completed ? `Completed ${subject}` : `Marked ${subject} as not completed`;
+  if (patch.important !== undefined) return patch.important ? `Marked ${subject} as important` : `Removed ${subject} from Important`;
+  if (patch.myDay !== undefined) return patch.myDay ? `Added ${subject} to My Day` : `Removed ${subject} from My Day`;
+  if (patch.recurrence !== undefined) return patch.recurrence ? `Changed how ${subject} repeats` : `${subject} no longer repeats`;
+  if (patch.dueDate !== undefined) return patch.dueDate ? `Changed the due date of ${subject}` : `Removed the due date of ${subject}`;
+  return `Changed ${subject}`;
 }
 
 function useStoreValue(userId: string, initial: TaskChanges) {
@@ -336,9 +364,10 @@ function useStoreValue(userId: string, initial: TaskChanges) {
   const sound = useUiSound();
   const actions = useMemo(() => {
     const task = (id: string) => dataRef.current.tasks[id];
+    const listName = (id: string) => dataRef.current.lists[id]?.name ?? "another list";
     const nowIso = () => new Date().toISOString();
 
-    return {
+    const api = {
       pull: () => schedulePull(0),
 
       async addTasks(listId: string, items: { title: string; completed: boolean }[], extras: { important?: boolean; dueDate?: string | null; myDay?: string | null } = {}, batchId?: string) {
@@ -360,9 +389,14 @@ function useStoreValue(userId: string, initial: TaskChanges) {
         }
       },
 
-      updateTask(id: string, patch: TaskPatch, options: { failure?: string; quiet?: boolean } = {}) {
+      updateTask(
+        id: string,
+        patch: TaskPatch,
+        options: { failure?: string; quiet?: boolean; undoable?: boolean; /** What the undo offer says was done. */ message?: string } = {},
+      ): Promise<string | null> {
         const current = task(id);
         if (!current) return Promise.resolve("That task no longer exists.");
+        const inverse = options.quiet || options.undoable === false ? null : inversePatch(current, patch);
         const next = patchedTask(current, patch, nowIso());
         if (patch.completed !== undefined && patch.completed !== Boolean(current.completedAt)) sound(patch.completed ? "check" : "uncheck");
         if (patch.listId !== undefined && patch.listId !== current.listId) {
@@ -372,29 +406,50 @@ function useStoreValue(userId: string, initial: TaskChanges) {
         }
         return mutate(
           { tasks: { [id]: next } },
-          () => apiFetch<{ task: Task; entry: TaskEntryRef | null }>(`/api/tasks/${id}`, { method: "PATCH", json: patch }),
+          () => apiFetch<{ task: Task; entry: TaskEntryRef | null; next: Task | null }>(`/api/tasks/${id}`, { method: "PATCH", json: patch }),
           {
             failure: options.failure,
             quiet: options.quiet,
-            done: (result) => ({ tasks: { [id]: result.task }, ...(result.entry && { entries: { [result.entry.id]: result.entry } }) }),
+            // Completing or reopening a repeating task adds or removes its next occurrence on the server.
+            pullAfter: patch.completed !== undefined && Boolean(current.recurrence || current.recurrenceNext),
+            done: (result) => ({
+              tasks: { [id]: result.task, ...(result.next && { [result.next.id]: result.next }) },
+              ...(result.entry && { entries: { [result.entry.id]: result.entry } }),
+            }),
           },
-        );
+        ).then((failure) => {
+          if (!failure && inverse) {
+            offerUndo({
+              message: options.message ?? describeChange(patch, `“${current.title}”`, listName),
+              undo: async () => {
+                const message = await api.updateTask(id, inverse, { quiet: true, undoable: false });
+                if (message) throw new Error(message);
+              },
+            });
+          }
+          return failure;
+        });
       },
 
       deleteTask(id: string) {
         const steps = Object.values(dataRef.current.steps).filter((step) => step.taskId === id);
+        const title = task(id)?.title ?? "task";
+        let trashId: string | null = null;
         return mutate(
           { tasks: { [id]: null }, steps: Object.fromEntries(steps.map((step) => [step.id, null])) },
-          () => apiFetch(`/api/tasks/${id}`, { method: "DELETE" }),
-          { failure: "Task not deleted" },
-        );
+          () => apiFetch<{ trashId: string | null }>(`/api/tasks/${id}`, { method: "DELETE" }),
+          { failure: "Task not deleted", done: (result) => void (trashId = result.trashId) },
+        ).then((failure) => {
+          if (!failure) offerRestore({ trashId, message: `Deleted “${title}”`, onRestored: () => schedulePull(0) });
+          return failure;
+        });
       },
 
       /**
        * Update (or delete) many tasks with one request. Rows that fail are restored individually;
        * the toast says how many were affected.
        */
-      async bulkTasks(ids: string[], change: { patch: TaskPatch } | { delete: true }, label: string): Promise<BulkResult> {
+      async bulkTasks(ids: string[], change: { patch: TaskPatch } | { delete: true }, label: string, options: { undoable?: boolean } = {}): Promise<BulkResult> {
         const rows = ids.map(task).filter(Boolean);
         if (rows.length === 0) return { saved: 0, failed: 0, missing: 0 };
         if ("patch" in change && change.patch.completed !== undefined) sound(change.patch.completed ? "check" : "uncheck");
@@ -443,7 +498,43 @@ function useStoreValue(userId: string, initial: TaskChanges) {
           if (!("delete" in change)) for (const id of result.missing) fix.tasks![id] = null;
           release();
           commit((current) => applyPatch(current, fix));
+          // Repeating tasks gained (or lost) their next occurrences on the server.
+          if ("patch" in change && change.patch.completed !== undefined && rows.some((row) => row.recurrence || row.recurrenceNext)) schedulePull(0);
           const missing = "delete" in change ? 0 : result.missing.length;
+          const saved = rows.filter((row) => !failed.has(row.id) && !result.missing.includes(row.id));
+          if ("delete" in change) {
+            if (result.trashId) {
+              offerRestore({
+                trashId: result.trashId,
+                message: saved.length === 1 ? `Deleted “${saved[0].title}”` : `Deleted ${saved.length} tasks`,
+                onRestored: () => schedulePull(0),
+              });
+            }
+          } else if (options.undoable !== false && saved.length) {
+            // Rows that differed before get different inverse patches; each group is one request.
+            const groups = new Map<string, { patch: TaskPatch; ids: string[] }>();
+            for (const row of saved) {
+              const inverse = inversePatch(row, change.patch);
+              if (!inverse) continue;
+              const key = JSON.stringify(inverse);
+              const group = groups.get(key) ?? { patch: inverse, ids: [] };
+              group.ids.push(row.id);
+              groups.set(key, group);
+            }
+            if (groups.size) {
+              offerUndo({
+                message: describeChange(change.patch, saved.length === 1 ? `“${saved[0].title}”` : `${saved.length} tasks`, listName),
+                undo: async () => {
+                  let notUndone = 0;
+                  for (const group of groups.values()) {
+                    const outcome = await api.bulkTasks(group.ids, { patch: group.patch }, "changed back", { undoable: false });
+                    notUndone += outcome.failed;
+                  }
+                  if (notUndone) throw new Error(`${notUndone} ${notUndone === 1 ? "task" : "tasks"} could not be changed back.`);
+                },
+              });
+            }
+          }
           if (failed.size) {
             toast.error(`${failed.size} of ${rows.length} tasks not ${label}`, { description: result.failure ?? "Try again in a moment." });
           }
@@ -550,12 +641,15 @@ function useStoreValue(userId: string, initial: TaskChanges) {
       },
 
       async deleteList(id: string, expectedTasks: number) {
+        const name = dataRef.current.lists[id]?.name ?? "list";
+        let trashId: string | null = null;
         try {
-          await enqueue(() => apiFetch(`/api/task-lists/${id}`, { method: "DELETE", json: { expectedTasks } }));
+          ({ trashId } = await enqueue(() => apiFetch<{ trashId: string | null }>(`/api/task-lists/${id}`, { method: "DELETE", json: { expectedTasks } })));
         } catch (error) {
           if (error instanceof ApiError && error.status !== 500) schedulePull(0);
           return errorMessage(error);
         }
+        offerRestore({ trashId, message: `Deleted “${name}”`, onRestored: () => schedulePull(0) });
         const { tasks, steps } = dataRef.current;
         const taskIds = new Set(Object.values(tasks).filter((row) => row.listId === id).map((row) => row.id));
         commit((current) =>
@@ -626,6 +720,7 @@ function useStoreValue(userId: string, initial: TaskChanges) {
         }
       },
     };
+    return api;
   }, [commit, enqueue, mutate, schedulePull, sound, userId]);
 
   const rememberedListId = useSyncExternalStore(

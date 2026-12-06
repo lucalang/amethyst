@@ -45,6 +45,8 @@ export const entryPatchSchema = z
       .transform((value) => (value === "" ? null : value))
       .refine((value) => !value || (value >= "1800-01-01" && value <= "2200-12-31"), "Choose a date between 1800 and 2200."),
     collectionId: z.uuid().optional(),
+    /** Only apply while the entry is still in this collection (undoing a move must not undo a later one). */
+    expectedCollectionId: z.uuid().optional(),
     expectedVersion: z.number().int().positive().optional(),
   })
   .strict();
@@ -63,3 +65,21 @@ export const newEntrySchema = z.object({
     .optional()
     .transform((value) => (!value || value === "default" ? null : value)),
 });
+
+export const MAX_BULK_ENTRIES = 500;
+
+const bulkIds = z.array(z.uuid()).min(1, "Select at least one entry.").max(MAX_BULK_ENTRIES, `Select at most ${MAX_BULK_ENTRIES} entries at a time.`);
+
+/** One change to many entries of the library (bulk actions). */
+export const bulkEntriesSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("move"),
+    entryIds: bulkIds,
+    collectionId: z.uuid(),
+    /** Only entries still in this collection move (undo must not revert a later move). */
+    expectedCollectionId: z.uuid().optional(),
+  }).strict(),
+  z.object({ action: z.enum(["addLabel", "removeLabel"]), entryIds: bulkIds, labelId: z.uuid() }).strict(),
+  z.object({ action: z.enum(["pin", "unpin", "delete"]), entryIds: bulkIds }).strict(),
+]);
+export type BulkEntriesInput = z.infer<typeof bulkEntriesSchema>;

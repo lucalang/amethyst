@@ -62,6 +62,11 @@ tests/{unit,integration,e2e,support}
   - Several selections match entries containing **all** of them, combined with search and the other filters. Additional categories are allowed.
   - Results stay within the current library.
   - Active selections show as chips and can be cleared.
+- **Select (bulk actions):** selection mode in any layout (click to select, Shift-click for a range, select all visible) with a docked bar to add or remove a label, move, pin or unpin, or delete entries (`POST /api/entries/bulk`, at most 500 per request; deletes use `trash_entries`, one Recently deleted item per entry). Every action reports exactly what changed so Undo reverses only that.
+- **Quick progress:** the checklist button on a cover (or **Update progress…** in an entry's ⋯ menu) lists the tasks of the checklists that count toward the card's progress (`GET /api/entries/<id>/progress`) and ticks them in place; counted notes link into the entry.
+- **Random** (collection header, next to Showcase): picks an entry, going through every candidate once before repeating. Its dialog sets what can be picked (current filters or whole collection, progress states, required and excluded labels, artwork only, skip pinned), stored per collection in `localStorage` (`archive:random-pick:<collection id>`).
+- **Touch screens:** long-pressing a card or list row opens an action sheet (open, update progress, pin, view artwork, select, move, delete, all with Undo). Gestures only respond to touch; every action also stays in the buttons and menus.
+- **Saved filters:** the **Saved** menu in the library toolbar stores the current search, progress filter, labels and sort of a collection under a name (up to 24 per collection, table `saved_library_filters`) and switches between them; its button shows the active one, so the library never moves down. **Manage saved filters** renames, updates to the current view or deletes them (with Undo). They are deleted and restored together with their collection; label ids that no longer exist are ignored.
 - **Settings → Labels** manages labels for the selected category. Renaming or deleting a label affects only that library; entries are kept.
 - Moving an entry copies its assigned labels into the destination library, reusing case-insensitive name matches. Other source entries and labels are untouched.
 - Label names are trimmed, cannot be empty and are unique per account and top-level category regardless of case.
@@ -133,12 +138,43 @@ Signing out sends `Clear-Site-Data: "cache"`, and image redirects use `Vary: Coo
 
 Database backups (Supabase backups or `supabase db dump`) contain the manifest but **no image files**. R2 images need their own backup, for example `rclone sync` or `aws s3 sync --endpoint-url https://<account id>.r2.cloudflarestorage.com` with a read-only token into separate storage. The manifest's SHA-256 values let you check a restored copy. Until cleanup, the Supabase bucket still holds the migrated originals, but not images uploaded to R2 after cutover.
 
+## Recently deleted and Undo
+
+- Deleting a collection, entry, file or folder, checklist task, label, quick note, or To Do task or list moves a snapshot (with everything deleted with it) into `deleted_items` through the `trash_*` database functions. **Recently deleted** (`/recently-deleted`, Tools menu) lists the last 30 days, at most 500 items, and restores any of them with `restore_deleted_item`, all or nothing.
+- Snapshots are written and restored only by those `security definer` functions, which act on the caller's own rows. Clients can list their items without the payload and delete them for good; they can't write or read snapshots directly.
+- Restores never overwrite: a taken name gets a numbered suffix, a missing folder means the top of the workspace, and a missing collection (entries) or list (tasks) is chosen in a dialog. Restored To Do rows get a fresh `updated_at` and lose their sync tombstones so every device pulls them again.
+- After moves, completions and deletions a toast offers **Undo**; `Ctrl/⌘+Z` outside text fields and dialogs reverses the latest action (kept for ten minutes, newest first). Undoing a move is conditional (`expectedCollectionId`, `expectedParentId`), so it never reverts a newer move made elsewhere.
+
+## Import and export
+
+- **Settings → Import and export** (`/settings/data`) and a collection's ⋯ menu. `GET /api/export` returns the whole account or one collection (`collection=`) as Amethyst JSON (format `amethyst-export`, version 1), or one collection as CSV (`format=csv`; cells that look like spreadsheet formulas are prefixed so they stay text). Everything refers to labels, groups and linked entries by name, never by id. Uploaded image files aren't included.
+- Import reads the file in the browser (`src/lib/transfer`), shows a preview with choices and lists every item it has to skip. It then sends batches of at most 4 MB / 2,000 entries (the proxy buffers request bodies up to 10 MB) to `/api/import/{collection,entries,notes,lists}`. The server validates each batch again and the `import_*` database functions insert it in one transaction, for the caller only. Imports only add (new collections get a numbered name when taken); upload links are kept only if the upload belongs to the importing account. **Undo import** moves everything it added to Recently deleted.
+- CSV import needs a Title column and uses Labels (`;`-separated), Platform, Release date, Cover URL, Banner URL, Added, Pinned and Notes when present, optionally skipping titles the collection already has.
+
+## Duplicates and default views
+
+- **Duplicate detection:** the new-entry form asks `GET /api/entries/duplicates?title=&collection=` (debounced) for the account's entries with the same or a similar title (`src/lib/duplicates.ts`: case, accents, punctuation and a leading article are ignored; typos and added words count as similar). The `createEntry` action refuses an exact same-collection duplicate until it is resubmitted with `allowDuplicate=1` (**Add anyway**).
+- **Default views:** `collections.default_view` (jsonb `{status, sort, labelIds}`, null for the usual view) is set with `PUT /api/collections/<id>/default-view` from the library's **Saved** menu. It applies when the address has none of `q`, `status`, `sort`, `categories`; `?view=all` shows everything instead (Clear filters). Changing a filter while the default is shown spells the default out in the address first. `restore_deleted_item` and `import_collection` keep it; exports carry it with label names.
+
+## Note links, recurring tasks and quick capture
+
+- **Note links:** `[[Name]]` / `[[Name|text]]` in entry notes and quick notes (`src/lib/note-links.ts`, editor extension `src/components/editor/wiki-links.ts`). Names resolve to a note of the same entry, then a quick note, then an entry title, then `Entry title/Note name` for any entry's note (case and spacing ignored; `#heading` ignored). `GET /api/links/targets` lists quick notes, entries and every entry's notes by path (the workspace supplies its own notes by plain name), `GET /api/links/backlinks?kind=note|quick_note|entry&id=` finds linking notes (code excluded, closer matches shadow), and `POST /api/links/rename` (`dryRun` to count) rewrites links after a rename (for an entry, also `Old title/Note` paths), saving each note only over the version it read.
+- **Recurring tasks:** `tasks.recurrence` (jsonb `{unit, every, weekdays?, anchor}`, validated by `_task_recurrence_valid`). The `tasks_recur` trigger creates the next occurrence (same list, title, notes, importance, entry, unchecked steps; due on `_task_next_due`, never before today in the account's time zone) when a repeating task is completed by any route, and moves the series onto it (`recurrence_next`). Reopening removes that occurrence again if it is untouched. `src/lib/tasks/recurrence.ts` mirrors the date rules for the UI.
+- **Quick capture:** `QuickCaptureForm` (`src/components/capture`) saves a quick note (with images) or one task per line (`GET /api/task-lists` for the list picker). It opens from the `quickCapture` shortcut (Alt+Q), the top bar, the account menu and palette commands, and is also Home's Quick Notes form. Unsaved text is kept in `localStorage` per place and mode.
+
+## Command palette
+
+- `Ctrl/⌘+K` (configurable as **Search and commands** in Settings → Shortcuts; left to the note editor inside notes), the top-bar search button, or **Search and commands** in the account menu.
+- Finds entries (recently opened first, continuing in the last file), collections, places, quick notes, To Do lists, tasks and settings, and offers commands such as New entry. Local results are instant; server results come from `GET /api/palette` (`skip=` leaves sources out, completed tasks only with `completed=1`).
+- **Places** (`src/lib/places.ts`) index every page: favorites' pages, To Do views, each Arcade game and its shop, Guess The modes, Wagers/Tournaments/Slots, Lab experiments and all settings sections, filtered by admin access, Slim Amethyst and hidden areas. The index loads only when the palette first opens.
+- **Settings → Command palette** turns sources and place areas on or off (`paletteHidden`) and includes completed tasks or not (`paletteCompletedTasks`, off by default).
+
 ## The workspace
 
 - **Header:** shows the artwork, title and task progress. It is never sticky. As you scroll it shrinks and fades away with a scroll-driven animation (`animation-timeline: view()`, plus a small JS fallback for browsers without it).
 - **Explorer:**
   - Nested folders with guide lines, sorted naturally.
-  - Inline create and rename (`F2`), drag-and-drop or **Move to…**, and delete with a confirmation.
+  - Inline create and rename (`F2`), drag-and-drop or **Move to…** (both undoable), and delete with a confirmation (restorable from Recently deleted).
   - Keyboard navigation. Expanded folders are remembered per browser, and the open file is kept in `?file=`.
   - On desktop it can be hidden. On small screens it opens as a sheet from **Files**.
 - **Notes: live preview editor.** An Obsidian-style editor built on CodeMirror 6:
@@ -157,7 +193,7 @@ Database backups (Supabase backups or `supabase db dump`) contain the manifest b
   - Clicking a task expands its details in place:
     - Steps with their own checks and an "x of y" count, which can be added, renamed, reordered (`Alt+↑/↓`) and deleted.
     - A due date, with *Today / Tomorrow / Next week* shortcuts.
-    - Notes that autosave with a `localStorage` backup and **Retry** on failure.
+    - Notes in the live preview editor (pasted, dropped or picked images upload and show inline) that autosave with a `localStorage` backup and **Retry** on failure.
   - Changes apply optimistically and are sent in order. A failed change rolls back and is reported.
 - **Motion:**
   - Page elements enter with a 240 ms fade plus a 6 px rise, with a stagger capped at six steps. Entrances run on page load only, never on keystrokes.

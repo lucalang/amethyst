@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { UndoShortcut } from "./undo";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -20,6 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <TooltipProvider delayDuration={300}>
         {children}
         <Toaster position="bottom-right" />
+        <UndoShortcut />
       </TooltipProvider>
     </QueryClientProvider>
   );

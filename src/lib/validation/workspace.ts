@@ -38,6 +38,8 @@ export const updateNodeSchema = z
     content: z.string().max(MAX_NOTE_LENGTH, `Notes can be at most ${MAX_NOTE_LENGTH.toLocaleString("en")} characters.`).optional(),
     includeInCoverProgress: z.boolean().optional(),
     expectedVersion: z.number().int().positive().optional(),
+    /** Only move while the item is still in this folder (null = top level); used by undo. */
+    expectedParentId: z.uuid().nullable().optional(),
   })
   .strict()
   .refine((value) => value.name !== undefined || value.parentId !== undefined || value.content !== undefined || value.includeInCoverProgress !== undefined, "Nothing to update.");
@@ -87,7 +89,8 @@ export const reorderStepsSchema = z.object({ stepIds: z.array(z.uuid()).max(1000
 
 export const reorderItemsSchema = z.object({ itemIds: z.array(z.uuid()).max(10_000) }).strict();
 
-export const checkAllSchema = z.object({ checked: z.boolean() }).strict();
+/** Check or uncheck every item of a checklist, or only `itemIds` (used to undo a "check all"). */
+export const checkAllSchema = z.object({ checked: z.boolean(), itemIds: z.array(z.uuid()).max(10_000).optional() }).strict();
 
 export const taskInputSchema = z.object({ label: itemLabelSchema, checked: z.boolean() }).strict();
 

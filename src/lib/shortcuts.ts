@@ -1,6 +1,8 @@
 import type { ShortcutAction } from "@/lib/preferences";
 
 export const SHORTCUT_LABELS: Record<ShortcutAction, { title: string; description: string }> = {
+  commandPalette: { title: "Search and commands", description: "Jump to any entry, collection, page, note, list or setting, or run a command. In a note, Ctrl/⌘+K still inserts a link." },
+  quickCapture: { title: "Quick capture", description: "Write down a quick note or add To Do tasks from anywhere, without leaving the page." },
   search: { title: "Search", description: "Jump to the search box of the current (or first) collection." },
   newEntry: { title: "New entry", description: "Add an entry to the current (or first) collection." },
   newFile: { title: "New note", description: "Create a note in the open entry’s workspace." },
@@ -13,6 +15,10 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, { title: string; descriptio
 export const WORKSPACE_SHORTCUT_EVENT = "archive:shortcut";
 /** Actions that only make sense inside an open entry. */
 export const WORKSPACE_ACTIONS: readonly ShortcutAction[] = ["newFile", "newChecklist", "newFolder", "toggleExplorer"];
+/** Dispatched on window to open quick capture; `detail` may be "note" or "task". */
+export const OPEN_CAPTURE_EVENT = "archive:open-capture";
+/** Dispatched on window to open the command palette. */
+export const OPEN_PALETTE_EVENT = "archive:open-palette";
 /** Set before navigating to a collection so its search box takes focus once it mounts. */
 export const FOCUS_SEARCH_KEY = "archive:focus-search";
 

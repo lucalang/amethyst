@@ -54,7 +54,7 @@ export async function DELETE(request: Request, { params }: Params) {
   if (ctx instanceof Response) return ctx;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return notFound();
-  const { data, error } = await ctx.supabase.from("quick_notes").delete().eq("id", id).select("id").maybeSingle();
-  if (error) return dbError(error);
-  return data ? new Response(null, { status: 204 }) : notFound();
+  const { data: trashId, error } = await ctx.supabase.rpc("trash_quick_note", { p_note_id: id });
+  if (error) return error.hint === "not_found" ? notFound() : dbError(error);
+  return jsonResponse({ deleted: true, trashId });
 }

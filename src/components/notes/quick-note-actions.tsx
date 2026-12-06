@@ -4,10 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { offerLinkUpdate } from "@/components/editor/note-links";
 import { Button } from "@/components/ui/button";
 import { clearDraftBackup, NoteEditor } from "@/components/workspace/note-editor";
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { offerRestore } from "@/components/trash/restore";
+import { TRASH_DAYS } from "@/lib/trash";
 import type { QuickNote, QuickNoteDetail } from "@/lib/data/quick-notes";
 
 const stamp = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -53,6 +57,8 @@ export function QuickNoteWorkspace({ detail }: { detail: QuickNoteDetail }) {
   const [name, setName] = useState(detail.node.name);
   const [savedName, setSavedName] = useState(detail.node.name);
   const [deleting, setDeleting] = useState(false);
+  const queryClient = useQueryClient();
+  const [links] = useState(() => ({ self: { kind: "quick_note" as const, id } }));
 
   async function rename() {
     const next = name.trim();
@@ -64,6 +70,7 @@ export function QuickNoteWorkspace({ detail }: { detail: QuickNoteDetail }) {
       const { node } = await apiFetch<{ node: QuickNote }>(`/api/quick-notes/${id}`, { method: "PATCH", json: { name: next } });
       setName(node.name);
       setSavedName(node.name);
+      void offerLinkUpdate(queryClient, { kind: "quick_note", id }, savedName, node.name);
     } catch (error) {
       setName(savedName);
       toast.error(failure(error, "Couldn’t rename the note."));
@@ -71,14 +78,21 @@ export function QuickNoteWorkspace({ detail }: { detail: QuickNoteDetail }) {
   }
 
   async function remove() {
-    if (!window.confirm(`Delete “${savedName}”? This can’t be undone.`)) return;
+    if (!window.confirm(`Delete “${savedName}”? You can restore it from Recently deleted for ${TRASH_DAYS} days.`)) return;
     setDeleting(true);
     try {
-      await apiFetch(`/api/quick-notes/${id}`, { method: "DELETE" });
+      const { trashId } = await apiFetch<{ trashId: string | null }>(`/api/quick-notes/${id}`, { method: "DELETE" });
       clearDraftBackup(id);
-      toast.success("Note deleted");
       router.replace("/notes");
       router.refresh();
+      offerRestore({
+        trashId,
+        message: `Deleted “${savedName}”`,
+        onRestored: (restored) => {
+          if (restored.href) router.push(restored.href);
+          router.refresh();
+        },
+      });
     } catch (error) {
       toast.error(failure(error, "Couldn’t delete the note."));
       setDeleting(false);
@@ -117,7 +131,7 @@ export function QuickNoteWorkspace({ detail }: { detail: QuickNoteDetail }) {
           className="w-full basis-full rounded-md bg-transparent px-1 py-1 text-2xl font-extrabold tracking-tight outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring md:text-3xl"
         />
       </div>
-      <NoteEditor<QuickNote> detail={detail} endpoint={`/api/quick-notes/${id}`} toolbarClassName="top-14" onSaved={() => {}} />
+      <NoteEditor<QuickNote> detail={detail} endpoint={`/api/quick-notes/${id}`} toolbarClassName="top-14" onSaved={() => {}} links={links} />
     </div>
   );
 }

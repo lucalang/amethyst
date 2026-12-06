@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bookmark, Compass, Frame, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, BarChart3, Bookmark, Command, Compass, Frame, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Item = { href: string; label: string; icon: LucideIcon; active: (pathname: string) => boolean };
@@ -63,6 +63,12 @@ const ITEMS: Item[] = [
     active: (pathname) => pathname.startsWith("/settings/shortcuts"),
   },
   {
+    href: "/settings/command-palette",
+    label: "Command palette",
+    icon: Command,
+    active: (pathname) => pathname.startsWith("/settings/command-palette"),
+  },
+  {
     href: "/settings/collections",
     label: "Collections",
     icon: LibraryBig,
@@ -79,6 +85,12 @@ const ITEMS: Item[] = [
     label: "Labels",
     icon: Tags,
     active: (pathname) => pathname.startsWith("/settings/labels"),
+  },
+  {
+    href: "/settings/data",
+    label: "Import and export",
+    icon: ArrowDownUp,
+    active: (pathname) => pathname.startsWith("/settings/data"),
   },
   {
     href: "/settings/stats",

@@ -25,7 +25,11 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { apiFetch } from "@/lib/api-client";
-import type { LibraryCategory } from "@/lib/collections";
+import { offerUndo } from "@/components/layout/undo";
+import { offerRestore } from "@/components/trash/restore";
+import { TRASH_DAYS } from "@/lib/trash";
+import { entryPath, type LibraryCategory } from "@/lib/collections";
+import { offerLinkUpdate, type NoteLinksOptions } from "@/components/editor/note-links";
 import type { Category } from "@/lib/categories";
 import type { ShortcutAction } from "@/lib/preferences";
 import { WORKSPACE_SHORTCUT_EVENT } from "@/lib/shortcuts";
@@ -211,6 +215,28 @@ function Workspace({
     window.history.replaceState(null, "", url);
   }
 
+  /** A note named after a [[link]] that pointed nowhere, at the top of the workspace. */
+  async function createLinkedNote(value: string): Promise<string | null> {
+    const parsed = nodeNameSchema.safeParse(value);
+    if (!parsed.success) return parsed.error.issues[0]?.message ?? "Invalid name.";
+    if (nameTaken(nodes, null, parsed.data)) return `“${parsed.data}” already exists at the top of this workspace.`;
+    try {
+      const { node } = await apiFetch<{ node: WorkspaceNode }>(`/api/entries/${entry.id}/nodes`, {
+        method: "POST",
+        json: { parentId: null, kind: "note", name: parsed.data },
+      });
+      setNodes((previous) => [...previous, node]);
+      queryClient.setQueryData<NodeDetail>(nodeQueryKey(node.id), { node: { ...node, content: "" }, items: [] });
+      setFreshFileId(node.id);
+      openFile(node.id);
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    }
+  }
+
+  const localNotes = useMemo(() => nodes.filter((node) => node.kind === "note").map((node) => ({ id: node.id, name: node.name })), [nodes]);
+
   function clearSelection() {
     setSelectedId(null);
     const url = new URL(window.location.href);
@@ -271,7 +297,9 @@ function Workspace({
           openFile(node.id);
         }
       } else {
+        const before = byId.get(current.id);
         const { node } = await apiFetch<{ node: WorkspaceNode }>(`/api/nodes/${current.id}`, { method: "PATCH", json: { name } });
+        if (before?.kind === "note" && before.name !== node.name) void offerLinkUpdate(queryClient, { kind: "note", id: node.id }, before.name, node.name);
         setNodes((previous) => previous.map((candidate) => (candidate.id === node.id ? { ...candidate, name: node.name, updatedAt: node.updatedAt } : candidate)));
         queryClient.setQueryData<NodeDetail>(nodeQueryKey(node.id), (old) => (old ? { ...old, node: { ...old.node, name: node.name } } : old));
         setEditing(null);
@@ -291,11 +319,20 @@ function Workspace({
       toast.error(message);
       throw new Error(message);
     }
+    const from = node.parentId;
+    const place = (folderId: string | null) => (folderId ? `“${byId.get(folderId)?.name ?? "folder"}”` : "the workspace root");
     try {
       await apiFetch(`/api/nodes/${id}`, { method: "PATCH", json: { parentId } });
       setNodes((previous) => previous.map((candidate) => (candidate.id === id ? { ...candidate, parentId } : candidate)));
       if (parentId) updateExpanded((next) => next.add(parentId));
-      toast.success(`Moved “${node.name}” to ${parentId ? `“${byId.get(parentId)?.name}”` : "the workspace root"}.`);
+      offerUndo({
+        message: `Moved “${node.name}” to ${place(parentId)}`,
+        undoneMessage: `Moved back to ${place(from)}`,
+        undo: async () => {
+          await apiFetch(`/api/nodes/${id}`, { method: "PATCH", json: { parentId: from, expectedParentId: parentId } });
+          setNodes((previous) => previous.map((candidate) => (candidate.id === id ? { ...candidate, parentId: from } : candidate)));
+        },
+      });
     } catch (error) {
       toast.error(`Could not move “${node.name}”: ${errorMessage(error)}`);
       throw error;
@@ -305,8 +342,9 @@ function Workspace({
   async function deleteNode(id: string) {
     const node = byId.get(id);
     if (!node) return;
+    let trashId: string | null = null;
     try {
-      await apiFetch(`/api/nodes/${id}`, { method: "DELETE" });
+      ({ trashId } = await apiFetch<{ trashId: string | null }>(`/api/nodes/${id}`, { method: "DELETE" }));
     } catch (error) {
       toast.error(`Could not delete “${node.name}”: ${errorMessage(error)}`);
       return;
@@ -319,7 +357,14 @@ function Workspace({
     }
     if (selectedId && removed.has(selectedId)) clearSelection();
     if (focusedId && removed.has(focusedId)) setFocusedId(node.parentId);
-    toast.success(`Deleted “${node.name}”.`);
+    offerRestore({
+      trashId,
+      message: `Deleted “${node.name}”`,
+      onRestored: async () => {
+        const { nodes: fresh } = await apiFetch<{ nodes: WorkspaceNode[] }>(`/api/entries/${entry.id}/nodes`);
+        setNodes(fresh);
+      },
+    });
   }
 
   function onSaved(saved: WorkspaceNode) {
@@ -411,6 +456,7 @@ function Workspace({
             onSaved={onSaved}
             onNoteTasksChange={onNoteTasksChange}
             onItemsChange={onItemsChange}
+            links={{ localNotes, entryId: entry.id, entryHref: entryPath(entry), onOpenLocal: openFile, onCreateLocal: createLinkedNote }}
           />
         </div>
       </div>
@@ -473,18 +519,19 @@ function Workspace({
 }
 
 function deleteDescription(node: WorkspaceNode, nodes: readonly WorkspaceNode[]): string {
+  const recover = `You can restore it from Recently deleted for ${TRASH_DAYS} days.`;
   if (node.kind === "folder") {
     const inside = [...descendantIds(nodes, node.id)].map((id) => nodes.find((candidate) => candidate.id === id)!);
     const folders = inside.filter((candidate) => candidate.kind === "folder").length;
     const files = inside.length - folders;
-    if (inside.length === 0) return "This empty folder will be permanently deleted.";
+    if (inside.length === 0) return `This empty folder will be deleted. ${recover}`;
     const parts = [files ? `${files} ${files === 1 ? "file" : "files"}` : null, folders ? `${folders} ${folders === 1 ? "folder" : "folders"}` : null].filter(Boolean);
-    return `This folder and everything in it (${parts.join(" and ")}) will be permanently deleted.`;
+    return `This folder and everything in it (${parts.join(" and ")}) will be deleted. ${recover}`;
   }
   if (node.kind === "checklist") {
-    return `This checklist and its ${node.itemsTotal} ${node.itemsTotal === 1 ? "item" : "items"} will be permanently deleted.`;
+    return `This checklist and its ${node.itemsTotal} ${node.itemsTotal === 1 ? "item" : "items"} will be deleted. ${recover}`;
   }
-  return "This note and its text will be permanently deleted.";
+  return `This note and its text will be deleted. ${recover}`;
 }
 
 function FilePane({
@@ -504,6 +551,7 @@ function FilePane({
   onSaved,
   onNoteTasksChange,
   onItemsChange,
+  links,
 }: {
   fileId: string | null;
   node: WorkspaceNode | null;
@@ -521,6 +569,7 @@ function FilePane({
   onSaved: (node: WorkspaceNode) => void;
   onNoteTasksChange: (fileId: string, counts: { total: number; checked: number }) => void;
   onItemsChange: (fileId: string, items: ChecklistItem[]) => void;
+  links: Omit<NoteLinksOptions, "self">;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -654,7 +703,13 @@ function FilePane({
           </Button>
         </div>
       ) : node.kind === "note" ? (
-        <NoteEditor detail={query.data} autoFocus={autoFocus} onSaved={onSaved} onTaskCountsChange={(counts) => onNoteTasksChange(fileId, counts)} />
+        <NoteEditor
+          detail={query.data}
+          autoFocus={autoFocus}
+          onSaved={onSaved}
+          onTaskCountsChange={(counts) => onNoteTasksChange(fileId, counts)}
+          links={{ ...links, self: { kind: "note", id: fileId } }}
+        />
       ) : node.kind === "checklist" ? (
         <ChecklistEditor detail={query.data} autoFocus={autoFocus} onItemsChange={onItemsChange} />
       ) : null}

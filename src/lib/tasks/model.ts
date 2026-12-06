@@ -1,4 +1,5 @@
 import type { Database } from "@/lib/supabase/database.types";
+import { readRecurrence, type Recurrence } from "@/lib/tasks/recurrence";
 
 type Tables = Database["public"]["Tables"];
 
@@ -27,6 +28,10 @@ export type Task = {
   position: number;
   createdAt: string;
   updatedAt: string;
+  /** How it repeats; completing it creates the next occurrence. */
+  recurrence: Recurrence | null;
+  /** On a completed occurrence: the one completing it created. */
+  recurrenceNext: string | null;
 };
 export type TaskStep = { id: string; taskId: string; title: string; completed: boolean; position: number; updatedAt: string };
 export type TaskEntryRef = { id: string; title: string; slug: string };
@@ -49,7 +54,7 @@ type TaskRow = Omit<Tables["tasks"]["Row"], "user_id" | "notes">;
 type StepRow = Omit<Tables["task_steps"]["Row"], "user_id">;
 
 export const TASK_COLUMNS =
-  "id, list_id, title, notes_rev, has_notes, important, due_date, my_day_on, completed_at, entry_id, position, created_at, updated_at";
+  "id, list_id, title, notes_rev, has_notes, important, due_date, my_day_on, completed_at, entry_id, position, created_at, updated_at, recurrence, recurrence_next";
 export const LIST_COLUMNS = "id, group_id, name, icon, accent_color, position, show_completed, created_at, updated_at";
 export const GROUP_COLUMNS = "id, name, position, collapsed, created_at, updated_at";
 export const STEP_COLUMNS = "id, task_id, title, completed, position, created_at, updated_at";
@@ -87,6 +92,8 @@ export const mapTask = (row: TaskRow): Task => ({
   position: row.position,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  recurrence: readRecurrence(row.recurrence),
+  recurrenceNext: row.recurrence_next ?? null,
 });
 
 export const mapStep = (row: StepRow): TaskStep => ({

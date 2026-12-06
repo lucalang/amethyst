@@ -39,9 +39,8 @@ export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return notFound();
 
-  const { data, error } = await ctx.supabase.from("workspace_checklist_items").delete().eq("id", id).select("id").maybeSingle();
-  if (error) return dbError(error);
-  if (!data) return notFound();
+  const { data: trashId, error } = await ctx.supabase.rpc("trash_checklist_item", { p_item_id: id });
+  if (error) return error.hint === "not_found" ? notFound() : dbError(error);
   const achievementUnlocks = await refreshArchiveAchievements(ctx);
-  return jsonResponse({ deleted: true, achievementUnlocks });
+  return jsonResponse({ deleted: true, trashId, achievementUnlocks });
 }

@@ -65,8 +65,25 @@ export async function PATCH(request: Request, { params }: Params) {
   const parsed = await parseJson(request, checkAllSchema);
   if ("response" in parsed) return parsed.response;
 
-  const { data, error } = await prepared.ctx.supabase.rpc("set_checklist_checked", { p_file_id: prepared.id, p_checked: parsed.data.checked });
-  if (error) return dbError(error);
+  const { checked, itemIds } = parsed.data;
+  let changed = 0;
+  if (itemIds) {
+    // Ids travel in the request URL, so they go in chunks.
+    for (let start = 0; start < itemIds.length; start += 150) {
+      const { data, error } = await prepared.ctx.supabase
+        .from("workspace_checklist_items")
+        .update({ checked })
+        .eq("file_id", prepared.id)
+        .in("id", itemIds.slice(start, start + 150))
+        .select("id");
+      if (error) return dbError(error);
+      changed += data.length;
+    }
+  } else {
+    const { data, error } = await prepared.ctx.supabase.rpc("set_checklist_checked", { p_file_id: prepared.id, p_checked: checked });
+    if (error) return dbError(error);
+    changed = data ?? 0;
+  }
   const achievementUnlocks = await refreshArchiveAchievements(prepared.ctx);
-  return jsonResponse({ changed: data ?? 0, achievementUnlocks });
+  return jsonResponse({ changed, achievementUnlocks });
 }

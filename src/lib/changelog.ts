@@ -51,6 +51,264 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-05-note-links-recurring-tasks-quick-capture",
+    date: "2026-12-05",
+    title: "Link your notes, repeat your tasks, capture from anywhere",
+    intro: "Connect notes to each other and to entries with [[links]] and see what links back, let To Do tasks repeat on a schedule, and write down a note or task from any page.",
+    icon: "link",
+    highlights: [
+      { kind: "new", feature: "Note links and backlinks", text: "Type [[ in a note to link another note (in any entry), a quick note or an entry; every note and entry shows what links to it." },
+      { kind: "new", feature: "Recurring tasks", text: "Repeat a To Do task daily, on weekdays, weekly, monthly, yearly or on your own schedule." },
+      { kind: "new", feature: "Quick capture", text: "Press Alt+Q (or the pen in the top bar) to save a quick note or add tasks without leaving the page." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Note links and backlinks",
+          body: "Type [[ in any entry note or quick note and pick a note, quick note or entry from the suggestions, or type a name and close it with ]]. Away from the line you're writing on, the link shows as a link: click it to open what it points to. Write [[Name|other text]] to show different text.",
+          points: [
+            "In an entry's notes, a name means a note of the same entry first, then a quick note, then an entry with that title. In quick notes it means a quick note, then an entry.",
+            "Link a note of another entry as [[Entry title/Note name]]; the suggestions list every entry's notes that way.",
+            "On the line you're editing, Ctrl+click (⌘+click on a Mac) a link or press Ctrl/⌘+Enter with the cursor in it to open it.",
+            "A link to a name that doesn't exist yet is dashed. Click it to create that note.",
+            "Every note ends with Linked from: the notes that link to it, with the line that does. An entry shows “Linked from N notes” under its title when notes link to it.",
+            "Renaming a note, quick note or entry offers to update the links that used the old name, including Entry title/Note name links. Notes changed at the same moment are left alone and counted, so no text is overwritten. Links inside code stay as they are.",
+          ],
+          where: "Entry notes and Quick Notes",
+          link: { href: "/notes", label: "Open Quick Notes" },
+        },
+        {
+          title: "Recurring tasks",
+          body: "In a To Do task's details, choose Repeat: daily, weekdays, weekly, monthly or yearly, or Custom for every few days, weeks, months or years, with the weekdays you pick. When you complete a repeating task, the next one appears in the same list, due on its next date, with the same notes, importance, linked entry and steps (unchecked).",
+          points: [
+            "Repeats follow the due date: monthly tasks keep their day (the last day in shorter months), and changing the due date moves the schedule with it. A task without a due date gets today's when you make it repeat.",
+            "A task completed late moves to its next date still to come, not one already past.",
+            "Undo (or unchecking the task) removes the next occurrence again, as long as you haven't changed it.",
+            "This works wherever tasks are completed: the list, the details, swipes, Home's My Day and bulk actions. Repeating tasks show a repeat icon, and repeats are kept by Recently deleted and by export and import.",
+          ],
+          where: "To Do → a task → Repeat",
+          link: { href: "/tasks", label: "Open To Do" },
+        },
+        {
+          title: "Quick capture",
+          body: "Open quick capture with Alt+Q, the pen button in the top bar, Quick capture in the account menu (on phones too), or the command palette. Write a note (pasted, dropped or picked images included), or switch to Task and add one task per line to any To Do list, optionally in My Day, due today or tomorrow, or important.",
+          points: [
+            "Home's Quick Notes panel is the same form, so you can add tasks from Home too.",
+            "Unsaved text stays on this device if you close the window, and nothing you typed is lost when saving fails.",
+            "Change the shortcut in Settings → Shortcuts.",
+          ],
+          where: "Anywhere: Alt+Q, the top bar or the account menu",
+          link: { href: "/settings/shortcuts", label: "Shortcut settings" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-04-duplicates-default-views-pasted-images",
+    date: "2026-12-04",
+    title: "Spot duplicates, open collections your way, paste images anywhere you write",
+    intro: "See when an entry is already in your archive before you add it again, choose the filters a collection opens with, and paste or drop images into task notes and quick capture too.",
+    icon: "image",
+    highlights: [
+      { kind: "new", feature: "Duplicate detection", text: "While you type a new entry's title, entries with the same or a similar title are listed, and adding a same-titled entry to the same collection asks first." },
+      { kind: "new", feature: "Default views", text: "Make a collection open with the progress filter, labels and sort you use most." },
+      { kind: "improved", feature: "Images in notes", text: "Paste, drop or pick images in checklist task notes and Home's quick capture, not just in notes." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Duplicate detection",
+          body: "As you type the title of a new entry, Amethyst looks through every collection for entries with the same title or a similar one and lists them with where they are, so you can open the one you already have instead.",
+          points: [
+            "Titles count as the same regardless of capitals, accents, punctuation or a leading “The”, so “Pokemon Red” matches “Pokémon Red”. Typos, sequels and editions show up as similar titles.",
+            "Adding an entry whose title is already in the same collection asks first: open the existing one, change the title, or choose Add anyway.",
+            "Imports can still skip entries a collection already has, as before.",
+          ],
+          where: "A collection → New entry",
+          link: { href: "/collections", label: "Go to your collections" },
+        },
+        {
+          title: "Default views for collections",
+          body: "Filter and sort a collection the way you like to see it, then choose Saved → Open with these filters. From then on it opens that way, wherever you open it from. Its layout (gallery, list or table) was already remembered for each collection.",
+          points: [
+            "The Saved menu shows what the collection opens with. While you look at something else, Show the default view brings it back, and Open unfiltered instead removes it. Changes can be undone.",
+            "Clear filters (×) still shows everything, without the default view's filters.",
+            "Default views use progress, labels and sort; search text is never part of them. They are kept when a collection is restored from Recently deleted and travel with exports and imports.",
+          ],
+          where: "A collection → Saved",
+          link: { href: "/collections", label: "Go to your collections" },
+        },
+      ],
+      improved: [
+        {
+          title: "Paste images into more notes",
+          body: "Images could already be pasted, dropped or picked into entry notes, quick notes and To Do task notes. Notes on an entry's checklist tasks now use the same editor, so pasted images upload and show right there, and Markdown renders as you write.",
+          points: [
+            "Home's quick capture takes pasted and dropped images too, and has an image button for phones. Uploads show their progress, and the note can be saved once they finish.",
+            "A line that is only an image never becomes a quick note's name or its preview in lists.",
+          ],
+          where: "An entry's checklist → a task's notes, and Home → Quick Notes",
+          link: { href: "/", label: "Go to Home" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-04-import-export-mobile-random",
+    date: "2026-12-04",
+    title: "Take your archive with you, act faster on your phone, let chance pick",
+    intro: "Export everything (or one collection) and import it again, bring entries in from a spreadsheet, use long-press and swipe on touch screens, and get a random pick from whatever your filters show.",
+    icon: "upload",
+    highlights: [
+      { kind: "new", feature: "Import and export", text: "Download your archive, quick notes and To Do as one file, a collection as JSON or a spreadsheet, and import either again." },
+      { kind: "new", feature: "Long-press and swipe", text: "Long-press an entry for all its actions in one sheet, and swipe To Do tasks to complete or delete them." },
+      { kind: "new", feature: "Random pick", text: "Let Amethyst choose an entry, from your filters or the whole collection, with progress and labels you choose." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Import and export",
+          body: "Export everything at once as a JSON file: every collection with its entries, labels, saved filters and workspaces (folders, notes and checklists), plus your quick notes and To Do lists with their tasks and steps. Export a single collection as JSON, or as a spreadsheet (CSV) listing each entry's labels, status, progress and dates.",
+          points: [
+            "Import an Amethyst export to add its collections, quick notes and To Do lists, or a single collection's entries into an existing collection. You see what will be imported first and choose what to include.",
+            "Import a spreadsheet (CSV) into any collection. It needs a Title column; Labels (separated by ;), Platform, Release date, Cover URL, Added, Pinned and Notes are used when present. Rows that can't be used are listed and skipped.",
+            "Imports only ever add: nothing existing is changed or replaced. Optionally skip entries a collection already has (same title), and use Undo import to move everything an import added to Recently deleted.",
+            "Uploaded images aren't part of the file: exports link to them, and they keep working when you import into your own account.",
+          ],
+          where: "Settings → Import and export, or a collection's ⋯ menu",
+          link: { href: "/settings/data", label: "Open Import and export" },
+        },
+        {
+          title: "Long-press and swipe on touch screens",
+          body: "Long-press any entry in a collection's gallery or list to open a sheet with big, easy-to-tap actions: open it, update progress, pin or unpin it, view the artwork, select it for bulk actions, move it to another collection or delete it, each with Undo.",
+          points: [
+            "In To Do, swipe a task right to complete it (or reopen a completed one) and left to delete it. The row shows what will happen and a light buzz confirms it on phones that support it.",
+            "Every action is still in the buttons and menus too, so nothing needs a gesture.",
+          ],
+          where: "Collections and To Do on phones and tablets",
+          link: { href: "/tasks", label: "Open To Do" },
+        },
+        {
+          title: "Random pick",
+          body: "Choose Random next to Showcase at the top of a collection to get an entry chosen for you. Another goes through every candidate once before repeating, and you can open the pick or update its progress right away.",
+          points: [
+            "What can be picked, in the dialog: what the library shows (your search and filters) or the whole collection, which progress (not started and in progress by default), only entries with certain labels, never entries with others, only entries with artwork, and whether to skip entries pinned to Home.",
+            "These choices are remembered for each collection on this device.",
+          ],
+          where: "A collection → Random (next to Showcase)",
+          link: { href: "/collections", label: "Go to your collections" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-04-bulk-quick-progress-palette",
+    date: "2026-12-04",
+    title: "Change many entries at once, tick progress from the library, jump anywhere",
+    intro: "Select several entries to label, move, pin or delete them together, tick off what's next without opening an entry, and reach anything in Amethyst from one search box.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "new", feature: "Bulk library actions", text: "Select entries in any layout to add or remove labels, move them, pin or unpin them, or delete them, with Undo." },
+      { kind: "new", feature: "Quick progress", text: "Tick off an entry's checklist tasks right from its card, list row or table row." },
+      { kind: "new", feature: "Command palette", text: "Press Ctrl+K (⌘K on a Mac) to jump straight to any entry, collection, game, shop, Wagers or other page, quick note, list, task or setting, and choose what it shows." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Bulk library actions",
+          body: "Choose Select in a collection's toolbar, then pick entries in the gallery, list or table. Click anywhere on a card to select it, Shift-click to select a range, or select everything the current filters show. A bar at the bottom acts on the selection.",
+          points: [
+            "Add a label (or create a new one on the spot) or remove one, move to another collection, pin to or unpin from Home, or delete.",
+            "Every action has Undo, and only the entries that actually changed are changed back. Undoing a move never pulls back entries that were moved again since.",
+            "Deleted entries go to Recently deleted, each restorable on its own for 30 days.",
+            "Press Esc or Done to stop selecting.",
+          ],
+          where: "A collection → toolbar → Select",
+          link: { href: "/collections", label: "Go to your collections" },
+        },
+        {
+          title: "Quick progress",
+          body: "Open quick progress from the checklist button on a cover (always visible on touch screens) or from Update progress… in an entry's ⋯ menu. It lists the tasks of every checklist that counts toward the card's progress, open ones first.",
+          points: [
+            "Tick tasks one by one or use Tick next; the card's progress updates right away. Untick from Show done if you tapped the wrong one.",
+            "Notes whose tasks count toward progress are listed with their own counts and open in the entry.",
+          ],
+          where: "A collection → a card or row",
+          link: { href: "/collections", label: "Try it in a collection" },
+        },
+        {
+          title: "Command palette",
+          body: "One search box for everything: entries (recently opened ones first, continuing where you left off), collections, every place in Amethyst, quick notes, To Do lists and tasks, and settings, plus commands such as New entry. Use the arrow keys and Enter, or tap a result.",
+          points: [
+            "Places go straight to any page: every Arcade game and its shop, Wagers, Tournaments, Coin Slots, To Do's My Day, Important and Planned, every settings section, The Lab's experiments and more. Type “wagers” and press Enter.",
+            "Settings → Command palette chooses what it lists: turn off recently opened entries, commands, entries, collections, places, quick notes, lists, tasks or settings, hide whole areas such as the Arcade, and include completed tasks or not (they're left out by default).",
+            "Open it with Ctrl+K (⌘K on a Mac), the search button in the top bar, or Search and commands in the account menu on phones. Change or turn off the shortcut in Settings → Shortcuts; inside a note, Ctrl/⌘+K still inserts a link.",
+          ],
+          where: "Anywhere: Ctrl+K / ⌘K · Settings → Command palette",
+          link: { href: "/settings/command-palette", label: "Command palette settings" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-04-restore-undo-saved-filters",
+    date: "2026-12-04",
+    title: "Restore what you deleted, undo what you changed, save your library filters",
+    intro: "Deleting no longer has to be final, quick changes can be taken back in one tap, and the library views you use most are one tap away.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "new", feature: "Recently deleted", text: "Deleted collections, entries, files and folders, checklist tasks, labels, quick notes and To Do tasks and lists stay restorable for 30 days." },
+      { kind: "new", feature: "Undo", text: "Moves, completions and deletions show an Undo button, and Ctrl+Z (⌘Z on a Mac) reverses the latest one when you're not typing." },
+      { kind: "new", feature: "Saved library filters", text: "Save a collection's search, progress, labels and sort under a name and switch between views from the library toolbar." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Recently deleted",
+          body: "When you delete something it moves to Recently deleted instead of disappearing, together with everything that went with it, and you can put it back exactly as it was for 30 days.",
+          points: [
+            "Covers collections (with their entries, labels, saved filters and cover art), entries (with their whole workspace, labels, Home pin and links from To Do tasks), files and folders, checklist tasks with their steps, labels with their entries, quick notes, and To Do tasks and lists with their steps and notes.",
+            "If something with the same name exists by now, the restored item gets a numbered name instead of replacing it. A file whose folder is gone returns to the top of its workspace.",
+            "If an entry's collection or a task's list was deleted too, you choose where it goes, or restore the collection or list first.",
+            "Filter by area, search by name, delete single items forever or empty Recently deleted. Items are removed for good after 30 days.",
+          ],
+          where: "Account menu → Tools → Recently Deleted",
+          link: { href: "/recently-deleted", label: "Open Recently deleted" },
+        },
+        {
+          title: "Undo",
+          body: "After a supported change, a notice offers Undo for a few seconds. Ctrl+Z (⌘Z on a Mac) reverses the most recent one for ten minutes, newest first, whenever focus isn't in a text field or dialog (text fields keep their own undo).",
+          points: [
+            "Moving an entry to another collection, or a file or folder to another folder (including by dragging).",
+            "Completing or reopening checklist tasks, including Complete all and Mark all as not completed; only the tasks that changed are changed back.",
+            "In To Do: completing, starring, My Day, due dates and moving tasks between lists, for one task or a whole selection.",
+            "Every deletion above: Undo restores it from Recently deleted.",
+            "Undo never overwrites a newer change. If something was moved again elsewhere in the meantime, it stays where it is and you're told why.",
+          ],
+          where: "Anywhere you move, complete or delete",
+          link: { href: "/tasks", label: "Try it in To Do" },
+        },
+        {
+          title: "Saved library filters",
+          body: "Filter a collection by search, progress and labels, sort it the way you like, then open Saved in the library toolbar and choose Save current filters. Switch between your saved filters from the same menu; it shows which one is active and never takes room from your entries.",
+          points: [
+            "Manage saved filters to rename them, update one to what the library shows now, or delete one (with Undo).",
+            "Up to 24 per collection. They're kept with the collection, also when it's deleted and restored.",
+            "Labels that were deleted since are simply skipped.",
+          ],
+          where: "A collection → toolbar → Saved",
+          link: { href: "/collections", label: "Go to your collections" },
+        },
+      ],
+      improved: [
+        {
+          title: "Clearer delete confirmations",
+          body: "Confirmations now say where deleted things go and for how long they can be restored, and only Delete forever and Empty Recently deleted warn that they can't be undone.",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-03-focused-version-demos",
     date: "2026-12-03",
     title: "171 versions you can play, right in your browser",

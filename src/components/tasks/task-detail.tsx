@@ -21,6 +21,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ImagePickButton } from "@/components/editor/image-pick-button";
+import type { LiveMarkdownEditorHandle } from "@/components/editor/live-markdown-editor";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -33,6 +35,7 @@ import { SaveStatus, type SaveState } from "@/components/workspace/save-status";
 import { apiFetch } from "@/lib/api-client";
 import { entryPath } from "@/lib/collections";
 import { shiftDate, type Task, type TaskStep } from "@/lib/tasks/model";
+import { TaskRepeat } from "./task-repeat";
 import { cn } from "@/lib/utils";
 import { dueDateSchema, itemLabelSchema } from "@/lib/validation/workspace";
 import { ListGlyph } from "./sidebar";
@@ -139,6 +142,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
         </button>
 
         <DueDate task={task} />
+        <TaskRepeat task={task} />
         <ListPicker task={task} />
         <EntryLink task={task} />
         <Notes key={task.id} task={task} />
@@ -421,7 +425,13 @@ function DueDate({ task }: { task: Task }) {
     setDraft(null);
     if (value === task.dueDate) return;
     if (value !== null && !dueDateSchema.safeParse(value).success) return;
-    void actions.updateTask(task.id, { dueDate: value }, { failure: "Due date not saved" });
+    // A repeating task repeats from its new date (same day of the month, weekday, …).
+    const recurrence = value && task.recurrence ? { ...task.recurrence, anchor: value } : undefined;
+    void actions.updateTask(
+      task.id,
+      { dueDate: value, ...(recurrence && { recurrence }) },
+      { failure: "Due date not saved", message: value ? `Changed the due date of “${task.title}”` : `Removed the due date of “${task.title}”` },
+    );
   }
 
   return (
@@ -620,6 +630,7 @@ function Notes({ task }: { task: Task }) {
   const [base, setBase] = useState<NotesBase | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [editorKey, setEditorKey] = useState(0);
+  const notesEditorRef = useRef<LiveMarkdownEditorHandle>(null);
   const [state, setState] = useState<SaveState>({ kind: "saved" });
   const [restored, setRestored] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -731,7 +742,10 @@ function Notes({ task }: { task: Task }) {
     <div className={cn(CARD, "px-3.5 pt-2.5 pb-3")}>
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <h3 className={SECTION_LABEL}>Notes</h3>
-        {base && (dirty || state.kind !== "saved") ? <SaveStatus state={state} onRetry={() => void save()} /> : null}
+        <span className="flex items-center gap-1.5">
+          {base && (dirty || state.kind !== "saved") ? <SaveStatus state={state} onRetry={() => void save()} /> : null}
+          <ImagePickButton disabled={!base || state.kind === "conflict"} onFiles={(files) => notesEditorRef.current?.insertImages(files)} />
+        </span>
       </div>
       {state.kind === "conflict" ? (
         <div role="alert" className="mb-2 rounded-md bg-rose/10 px-3 py-2 text-sm">
@@ -750,6 +764,7 @@ function Notes({ task }: { task: Task }) {
       {base ? (
         <div className="min-h-28 text-sm">
           <LiveMarkdownEditor
+            ref={notesEditorRef}
             key={editorKey}
             initialValue={draft ?? base.text}
             ariaLabel={`Notes for ${task.title}`}

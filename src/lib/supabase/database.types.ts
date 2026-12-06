@@ -29,6 +29,18 @@ export type Database = {
               Update: { id?: string; user_id?: string; name?: string; content?: string; version?: number; created_at?: string; updated_at?: string }
               Relationships: []
             },
+            "deleted_items": {
+              Row: { id: string; user_id: string; kind: "collection" | "entry" | "node" | "checklist_item" | "label" | "quick_note" | "tasks" | "task_list"; title: string; context: Json; payload: Json; deleted_at: string }
+              Insert: { [_ in never]: never }
+              Update: { [_ in never]: never }
+              Relationships: []
+            },
+            "saved_library_filters": {
+              Row: { id: string; user_id: string; collection_id: string; name: string; query: string; status: "all" | "in_progress" | "completed" | "not_started"; sort: "recent" | "title" | "progress" | "added"; label_ids: string[]; position: number; created_at: string; updated_at: string }
+              Insert: { id?: string; user_id?: string; collection_id: string; name: string; query?: string; status?: "all" | "in_progress" | "completed" | "not_started"; sort?: "recent" | "title" | "progress" | "added"; label_ids?: string[]; position?: number; created_at?: string; updated_at?: string }
+              Update: { name?: string; query?: string; status?: "all" | "in_progress" | "completed" | "not_started"; sort?: "recent" | "title" | "progress" | "added"; label_ids?: string[] }
+              Relationships: []
+            },
             "spin_wheels": {
               Row: { id: string; user_id: string; name: string; choices: Json; settings: Json; version: number; created_at: string; updated_at: string }
               Insert: { id?: string; user_id?: string; name: string; choices?: Json; settings?: Json; version?: number; created_at?: string; updated_at?: string }
@@ -112,9 +124,9 @@ export type Database = {
               Relationships: []
             },
             "tasks": {
-              Row: { id: string; user_id: string; list_id: string; title: string; notes: string; notes_rev: number; has_notes: boolean; important: boolean; due_date: string | null; my_day_on: string | null; completed_at: string | null; entry_id: string | null; position: number; created_at: string; updated_at: string }
-              Insert: { id?: string; user_id?: string; list_id: string; title: string; notes?: string; notes_rev?: number; important?: boolean; due_date?: string | null; my_day_on?: string | null; completed_at?: string | null; entry_id?: string | null; position?: number; created_at?: string; updated_at?: string }
-              Update: { id?: string; user_id?: string; list_id?: string; title?: string; notes?: string; notes_rev?: number; important?: boolean; due_date?: string | null; my_day_on?: string | null; completed_at?: string | null; entry_id?: string | null; position?: number; created_at?: string; updated_at?: string }
+              Row: { id: string; user_id: string; list_id: string; title: string; notes: string; notes_rev: number; has_notes: boolean; important: boolean; due_date: string | null; my_day_on: string | null; completed_at: string | null; entry_id: string | null; position: number; created_at: string; updated_at: string; recurrence: Json | null; recurrence_next: string | null }
+              Insert: { id?: string; user_id?: string; list_id: string; title: string; notes?: string; notes_rev?: number; important?: boolean; due_date?: string | null; my_day_on?: string | null; completed_at?: string | null; entry_id?: string | null; position?: number; created_at?: string; updated_at?: string; recurrence?: Json | null }
+              Update: { id?: string; user_id?: string; list_id?: string; title?: string; notes?: string; notes_rev?: number; important?: boolean; due_date?: string | null; my_day_on?: string | null; completed_at?: string | null; entry_id?: string | null; position?: number; created_at?: string; updated_at?: string; recurrence?: Json | null }
               Relationships: []
             },
             "task_steps": {
@@ -132,9 +144,9 @@ export type Database = {
               ]
             },
             "collections": {
-              Row: { id: string; user_id: string; name: string; slug: string; description: string; legacy_slug: string | null; position: number; icon: string | null; accent_color: string | null; banner_url: string | null; progress_label: string | null; default_template_id: string | null; layout: string; identity: NonNullable<Json>; created_at: string; updated_at: string }
-              Insert: { id?: string; user_id?: string; name: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; identity?: NonNullable<Json>; created_at?: string; updated_at?: string }
-              Update: { id?: string; user_id?: string; name?: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; identity?: NonNullable<Json>; created_at?: string; updated_at?: string }
+              Row: { id: string; user_id: string; name: string; slug: string; description: string; legacy_slug: string | null; position: number; icon: string | null; accent_color: string | null; banner_url: string | null; progress_label: string | null; default_template_id: string | null; layout: string; identity: NonNullable<Json>; default_view: Json | null; created_at: string; updated_at: string }
+              Insert: { id?: string; user_id?: string; name: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; identity?: NonNullable<Json>; default_view?: Json | null; created_at?: string; updated_at?: string }
+              Update: { id?: string; user_id?: string; name?: string; slug?: string; description?: string; legacy_slug?: string | null; position?: number; icon?: string | null; accent_color?: string | null; banner_url?: string | null; progress_label?: string | null; default_template_id?: string | null; layout?: string; identity?: NonNullable<Json>; default_view?: Json | null; created_at?: string; updated_at?: string }
               Relationships: [
                 { foreignKeyName: "collections_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
                 { foreignKeyName: "collections_default_template_fkey"; columns: ["user_id", "default_template_id"]; isOneToOne: false; referencedRelation: "workspace_templates"; referencedColumns: ["user_id", "id"] },
@@ -888,6 +900,20 @@ isOneToOne: false
 "delete_task_list":
 { Args: { "p_list_id": string,"p_expected_tasks": number }; Returns: undefined
                            },
+"trash_entry": { Args: { p_entry_id: string }; Returns: string },
+"trash_entries": { Args: { p_entry_ids: string[] }; Returns: string[] },
+"import_collection": { Args: { p_collection: Json }; Returns: Json },
+"import_entries": { Args: { p_collection_id: string; p_entries: Json; p_skip_existing?: boolean }; Returns: Json },
+"import_quick_notes": { Args: { p_notes: Json }; Returns: string[] },
+"import_task_lists": { Args: { p_lists: Json }; Returns: string[] },
+"trash_collection": { Args: { p_collection_id: string; p_expected_entries: number }; Returns: string },
+"trash_workspace_node": { Args: { p_node_id: string }; Returns: string },
+"trash_checklist_item": { Args: { p_item_id: string }; Returns: string },
+"trash_label": { Args: { p_label_id: string }; Returns: string },
+"trash_quick_note": { Args: { p_note_id: string }; Returns: string },
+"trash_tasks": { Args: { p_task_ids: string[] }; Returns: Json },
+"trash_task_list": { Args: { p_list_id: string; p_expected_tasks: number }; Returns: string },
+"restore_deleted_item": { Args: { p_item_id: string; p_target?: string | null }; Returns: Json },
 "add_task_step":
 { Args: { "p_task_id": string,"p_title": string }; Returns: Database["public"]["Tables"]["task_steps"]["Row"]
                            },

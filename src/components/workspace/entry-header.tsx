@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { CalendarDays, FolderInput, Frame, Loader2, MoreHorizontal, Palette, Pencil, Pin, PinOff, Tag, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { EntryBacklinksButton, offerLinkUpdate } from "@/components/editor/note-links";
 import { CategorySelect } from "@/components/categories/category-picker";
 import { ArtworkFrame } from "@/components/media/artwork-frame";
 import { CoverArtworkField } from "@/components/media/cover-artwork-field";
@@ -31,6 +33,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
+import { offerUndo } from "@/components/layout/undo";
+import { offerRestore } from "@/components/trash/restore";
+import { TRASH_DAYS } from "@/lib/trash";
 import { CATEGORY_PARAM, parseCategoryIds, sortCategories, type Category } from "@/lib/categories";
 import { accentStyle } from "@/lib/collection-identity";
 import { collectionPath, entryPath, type LibraryCategory } from "@/lib/collections";
@@ -68,6 +73,7 @@ export function EntryHeader({
   onEntryChange: (entry: Entry) => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { artworkFrame } = useSettings();
   const [editOpen, setEditOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
@@ -145,6 +151,7 @@ export function EntryHeader({
             </Link>
             <h1 className="mt-1.5 text-2xl leading-tight font-semibold tracking-tight break-words [text-shadow:0_2px_18px_rgb(var(--shadow-rgb)/calc(0.75*var(--shadow-alpha)))] md:text-[2.1rem] lg:text-[2.5rem]">{entry.title}</h1>
             {entry.platform ? <p className="mt-1 text-sm text-muted-foreground">{entry.platform}</p> : null}
+            <EntryBacklinksButton entryId={entry.id} className="mt-1" />
             {entry.release_date ? (
               <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <CalendarDays aria-hidden className={cn("size-3.5", accent ? "text-[var(--ca)]" : "text-amethyst")} />
@@ -230,6 +237,7 @@ export function EntryHeader({
               json: { ...values, expectedVersion: entry.version },
             });
             onEntryChange(updated);
+            if (updated.title !== entry.title) void offerLinkUpdate(queryClient, { kind: "entry", id: entry.id }, entry.title, updated.title);
             // A rename gives the entry a new readable address; the old one keeps redirecting.
             if (updated.slug !== entry.slug) router.replace(`${entryPath(updated)}${window.location.search}`);
           }
@@ -286,13 +294,27 @@ export function EntryHeader({
               setMoving(true);
               setMoveError(null);
               try {
+                const from = entry.collection_id;
                 const { entry: updated } = await apiFetch<{ entry: Entry }>(`/api/entries/${entry.id}`, { method: "PATCH", json: { collectionId: moveTarget, expectedVersion: entry.version } });
                 onEntryChange(updated);
                 setSavedCategories(null);
                 setMoveOpen(false);
                 router.replace(`${entryPath(updated)}${window.location.search}`);
                 router.refresh();
-                toast.success("Entry moved.");
+                const destination = collections.find((item) => item.id === moveTarget)?.name ?? "another collection";
+                offerUndo({
+                  message: `Moved “${entry.title}” to ${destination}`,
+                  undoneMessage: `Moved back to ${collection.name}`,
+                  undo: async () => {
+                    const { entry: back } = await apiFetch<{ entry: Entry }>(`/api/entries/${entry.id}`, {
+                      method: "PATCH",
+                      json: { collectionId: from, expectedCollectionId: moveTarget },
+                    });
+                    onEntryChange(back);
+                    setSavedCategories(null);
+                    router.refresh();
+                  },
+                });
               } catch (error) { setMoveError(errorMessage(error)); }
               finally { setMoving(false); }
             }}>{moving ? <Loader2 aria-hidden className="animate-spin" /> : <FolderInput aria-hidden />}Move entry</Button>
@@ -304,16 +326,24 @@ export function EntryHeader({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {entry.title}?</AlertDialogTitle>
-            <AlertDialogDescription>All folders, notes and checklists in this workspace are permanently deleted.</AlertDialogDescription>
+            <AlertDialogDescription>The entry and its folders, notes and checklists move to Recently deleted, where you can restore them for {TRASH_DAYS} days.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
                 try {
-                  await apiFetch(`/api/entries/${entry.id}`, { method: "DELETE" });
+                  const { trashId } = await apiFetch<{ trashId: string | null }>(`/api/entries/${entry.id}`, { method: "DELETE" });
                   router.push(collectionPath(collection));
                   router.refresh();
+                  offerRestore({
+                    trashId,
+                    message: `Deleted “${entry.title}”`,
+                    onRestored: (restored) => {
+                      if (restored.href) router.push(restored.href);
+                      router.refresh();
+                    },
+                  });
                 } catch (error) {
                   toast.error(errorMessage(error));
                 }

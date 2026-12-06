@@ -8,7 +8,10 @@ import { PageContainer } from "@/components/layout/app-shell";
 import { EntranceScope } from "@/components/layout/entrance-scope";
 import { LibraryControls } from "@/components/media/library-controls";
 import { CollectionLayoutProvider } from "@/components/media/collection-layout";
-import { LibraryCount, LibraryResults, LibrarySearchProvider, LibraryTitle } from "@/components/media/library-view";
+import { LibraryCount, LibraryQuickProgress, LibraryResults, LibrarySearchProvider, LibraryTitle } from "@/components/media/library-view";
+import { LibraryBulkBar, LibrarySelectionProvider } from "@/components/media/library-selection";
+import { EntryActionsProvider } from "@/components/media/entry-actions-sheet";
+import { RandomPickButton } from "@/components/media/random-pick";
 import { MediaImage } from "@/components/media/media-image";
 import { ShowcaseButton, ShowcaseProvider } from "@/components/showcase/showcase-provider";
 import { CollectionFilmButton } from "@/components/showcase/collection-film";
@@ -16,11 +19,13 @@ import { Button } from "@/components/ui/button";
 import { accentStyle, readCollectionIdentity } from "@/lib/collection-identity";
 import "@/components/categories/collection-identity.css";
 import { cn } from "@/lib/utils";
-import { loadCollection } from "@/lib/data/collections";
+import { loadCollection, loadCollections } from "@/lib/data/collections";
 import { collectionPath } from "@/lib/collections";
 import { CATEGORY_PARAM } from "@/lib/categories";
+import { hasViewParams, readDefaultView, UNFILTERED_VIEW, VIEW_PARAM } from "@/lib/default-view";
 import { loadCategories } from "@/lib/data/categories";
 import { loadLibrary } from "@/lib/data/library";
+import { loadSavedFilters } from "@/lib/data/saved-filters";
 import { loadPreferences } from "@/lib/data/preferences";
 import { loadViewerPresets } from "@/lib/data/viewer-presets";
 import { measureServer } from "@/lib/data/timing";
@@ -55,20 +60,26 @@ export default async function LibraryPage({ params, searchParams }: Props) {
     }
     redirect(`${path}${preserved.size ? `?${preserved}` : ""}`);
   }
-  const search = librarySearchSchema.parse({
-    q: typeof query.q === "string" ? query.q : undefined,
-    status: query.status,
-    sort: query.sort,
-    categories: query[CATEGORY_PARAM],
-  });
-  const [library, categories, preferences, viewerPresets] = await Promise.all([
+  // Opened without filters in the address: show the collection's default view, if it has one.
+  const storedView = readDefaultView(collection.default_view);
+  const usesDefault = storedView !== null && !hasViewParams(query);
+  const search = librarySearchSchema.parse(
+    usesDefault
+      ? { status: storedView.status, sort: storedView.sort, categories: storedView.labelIds.join(",") }
+      : { q: typeof query.q === "string" ? query.q : undefined, status: query.status, sort: query.sort, categories: query[CATEGORY_PARAM] },
+  );
+  const [library, categories, preferences, viewerPresets, savedFilters, collections] = await Promise.all([
     measureServer("collection.library", () => loadLibrary(ctx, collection.id)),
     measureServer("collection.categories", () => loadCategories(ctx, collection.id)),
     preferenceRead,
     presetRead,
+    // A failed read only hides the saved filters; the library still loads.
+    measureServer("collection.saved-filters", () => loadSavedFilters(ctx, collection.id)).catch(() => []),
+    loadCollections(ctx),
   ]);
   // Ignore ids of labels deleted since the link was made.
   search.categories = search.categories.filter((id) => categories.some((category) => category.id === id));
+  const defaultView = readDefaultView(collection.default_view, new Set(categories.map((category) => category.id)));
   const labelNames = Object.fromEntries(categories.map((category) => [category.id, category.name]));
   const display = { title: preferences.cardTitle, labels: preferences.cardLabels, progress: preferences.cardProgress };
   const accent = accentStyle(collection.accent_color);
@@ -116,6 +127,11 @@ export default async function LibraryPage({ params, searchParams }: Props) {
         </Link>
       </Button>
       <CollectionActions collection={collection} entryCount={library.length} className={cn("size-10", overlay && "border-white/15 bg-background/70 backdrop-blur-md hover:bg-background/85")} />
+      <RandomPickButton
+        collectionId={collection.id}
+        categories={categories}
+        className={cn(overlay && "border-white/15 bg-background/70 backdrop-blur-md hover:bg-background/85")}
+      />
       <ShowcaseButton className={cn("h-10 gap-2 px-3.5", overlay && "border-white/15 bg-background/70 backdrop-blur-md hover:bg-background/85")} />
       <CollectionFilmButton
         key={collection.id}
@@ -132,9 +148,12 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   return (
     <EntranceScope>
       <PageContainer>
-        <LibrarySearchProvider library={library} search={search}>
+        <LibrarySearchProvider library={library} search={search} defaultView={usesDefault ? defaultView : null}>
+          <LibrarySelectionProvider key={collection.id}>
+          <LibraryQuickProgress>
           <CollectionLayoutProvider collectionId={collection.id} initial={collection.layout}>
           <ShowcaseProvider name={collection.name} viewerPresets={viewerPresets} icon={<CollectionIcon icon={collection.icon} strokeWidth={1.75} />}>
+          <EntryActionsProvider collectionId={collection.id} collections={collections.map((item) => ({ id: item.id, name: item.name }))}>
           <section
             aria-labelledby="library-heading"
             className="collection-identity"
@@ -210,13 +229,13 @@ export default async function LibraryPage({ params, searchParams }: Props) {
             )}
 
             <div className="enter enter-soft mb-8" style={{ "--enter-index": 2 } as React.CSSProperties}>
-              <LibraryControls search={search} label={collection.name} collectionId={collection.id} categories={categories} />
+              <LibraryControls key={collection.id} search={search} label={collection.name} collectionId={collection.id} categories={categories} savedFilters={savedFilters} defaultView={defaultView} />
             </div>
 
             <LibraryResults
               name={collection.name}
               newHref={`${path}/new`}
-              clearHref={path}
+              clearHref={defaultView ? `${path}?${VIEW_PARAM}=${UNFILTERED_VIEW}` : path}
               density={preferences.libraryDensity}
               pinStyle={preferences.pinStyle}
               cardStyle={preferences.cardStyle}
@@ -224,8 +243,16 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               labelNames={labelNames}
             />
           </section>
+            <LibraryBulkBar
+              collectionId={collection.id}
+              collections={collections.map((item) => ({ id: item.id, name: item.name }))}
+              categories={categories}
+            />
+          </EntryActionsProvider>
           </ShowcaseProvider>
           </CollectionLayoutProvider>
+          </LibraryQuickProgress>
+          </LibrarySelectionProvider>
         </LibrarySearchProvider>
       </PageContainer>
     </EntranceScope>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TRASH_DAYS } from "@/lib/trash";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { AccentPicker, IconPicker } from "@/components/categories/collection-identity-fields";
@@ -260,10 +261,10 @@ export function DeleteListDialog({ list, onClose }: { list: TaskList | null; onC
           <AlertDialogTitle>Delete “{list?.name}”?</AlertDialogTitle>
           <AlertDialogDescription>
             {tasks.length === 0
-              ? "The list is empty. This can't be undone."
-              : `This permanently deletes ${plural(tasks.length, "task")} (${open} open, ${tasks.length - open} completed)${
+              ? `The list is empty. You can restore it from Recently deleted for ${TRASH_DAYS} days.`
+              : `This deletes ${plural(tasks.length, "task")} (${open} open, ${tasks.length - open} completed)${
                   steps ? `, ${plural(steps, "step")}` : ""
-                }${notes ? ` and the notes on ${plural(notes, "task")}` : ""}. They also disappear from My Day, Important and Planned. This can't be undone.`}
+                }${notes ? ` and the notes on ${plural(notes, "task")}` : ""}. They also disappear from My Day, Important and Planned. You can restore the list with everything in it from Recently deleted for ${TRASH_DAYS} days.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (

@@ -9,6 +9,8 @@ import { CosmeticsProvider } from "./cosmetics-context";
 import { CurrentCollectionProvider } from "./current-collection";
 import { GuestBar } from "./guest-bar";
 import { GuestProvider } from "./guest-context";
+import { CommandPalette } from "./command-palette";
+import { QuickCaptureDialog } from "@/components/capture/quick-capture-dialog";
 import { KeyboardShortcuts } from "./keyboard-shortcuts";
 import { OpeningIntro } from "./opening-intro";
 import { ScrollExitFallback } from "./scroll-exit-fallback";
@@ -60,6 +62,8 @@ export function AppShell({
         <div hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `<script>${ROOT_ATTRIBUTES_SCRIPT}</script>` }} />
         {guest ? null : <OpeningIntro userId={userId} lastSeen={introSeenOn} motion={preferences.motion} frequency={preferences.introFrequency} />}
         <KeyboardShortcuts collections={collections} />
+        {guest ? null : <CommandPalette collections={collections} admin={Boolean(account.admin)} />}
+        {guest ? null : <QuickCaptureDialog />}
         <a
           href="#main"
           className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

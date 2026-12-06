@@ -42,7 +42,7 @@ export async function DELETE(request: Request, { params }: Params) {
   if (!z.uuid().safeParse(id).success) return notFound();
   const parsed = await parseJson(request, deleteListSchema);
   if ("response" in parsed) return parsed.response;
-  const { error } = await ctx.supabase.rpc("delete_task_list", { p_list_id: id, p_expected_tasks: parsed.data.expectedTasks });
+  const { data: trashId, error } = await ctx.supabase.rpc("trash_task_list", { p_list_id: id, p_expected_tasks: parsed.data.expectedTasks });
   if (error) return dbError(error, "Could not delete the list.");
-  return jsonResponse({ deleted: true });
+  return jsonResponse({ deleted: true, trashId });
 }

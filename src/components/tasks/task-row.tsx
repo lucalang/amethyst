@@ -1,5 +1,6 @@
 "use client";
 
+import { TRASH_DAYS } from "@/lib/trash";
 import { memo, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import {
   ArrowDown,
@@ -12,6 +13,7 @@ import {
   Link2,
   ListChecks,
   MoreHorizontal,
+  Repeat,
   Repeat2,
   SquareCheck,
   Star,
@@ -44,9 +46,11 @@ import {
 import { describeDue } from "@/components/workspace/due-date";
 import { RoundCheck } from "@/components/workspace/round-check";
 import { shiftDate, type Task, type TaskList, type TaskStep } from "@/lib/tasks/model";
+import { describeRecurrence } from "@/lib/tasks/recurrence";
 import { cn } from "@/lib/utils";
 import { ListGlyph } from "./sidebar";
 import { useTasks } from "./store";
+import { useSwipe } from "@/components/ui/touch-gestures";
 
 type TaskActions = ReturnType<typeof useTasks>["actions"];
 
@@ -129,6 +133,8 @@ export const TaskRow = memo(function TaskRow({
   const onToggle = (done: boolean) => handlers.toggle(task, done);
   const onDelete = () => handlers.remove(task);
   const runMove = (delta: -1 | 1) => handlers.move(task.id, delta);
+  // Touch screens: swipe right to complete (or reopen), left to delete.
+  const swipe = useSwipe({ enabled: !lifted && !dragging && !selecting, onSwipeRight: () => onToggle(!completed), onSwipeLeft: onDelete });
 
   // Only what helps at a glance; everything else lives in the details pane.
   const meta = [
@@ -147,6 +153,12 @@ export const TaskRow = memo(function TaskRow({
       <span key="due" className={cn("inline-flex items-center gap-1", overdue ? "font-medium text-rose" : dueToday && "text-amethyst")}>
         <CalendarDays aria-hidden className="size-3.5" />
         {overdue ? `Overdue · ${due.text}` : due.text}
+      </span>
+    ) : null,
+    task.recurrence && !completed ? (
+      <span key="repeat" className="inline-flex items-center" title={describeRecurrence(task.recurrence)}>
+        <Repeat aria-hidden className="size-3.5" />
+        <span className="sr-only">Repeats {describeRecurrence(task.recurrence).toLowerCase()}</span>
       </span>
     ) : null,
     steps.length > 0 ? (
@@ -187,9 +199,39 @@ export const TaskRow = memo(function TaskRow({
         dragging && !lifted && "opacity-35",
         lifted > 0 &&
           "bg-surface-raised opacity-95 shadow-[0_18px_40px_-14px_rgb(var(--shadow-rgb)/0.95),inset_0_0_0_1.5px_rgb(var(--accent-rgb)/0.6)] transition-none",
+        swipe.offset !== 0 && "overflow-hidden",
       )}
+      style={{ touchAction: "pan-y" }}
+      {...swipe.bind}
     >
-      <div className={cn("flex min-h-[3.25rem] items-center gap-2.5 py-1.5 pr-1.5", draggable ? "pl-0.5" : "pl-2")}>
+      {swipe.offset !== 0 ? (
+        <div
+          aria-hidden
+          className={cn(
+            "absolute inset-0 flex items-center rounded-xl px-5 text-sm font-semibold transition-colors duration-150",
+            swipe.offset > 0 ? "justify-start" : "justify-end",
+            swipe.offset > 0
+              ? swipe.armed ? "bg-amethyst text-amethyst-foreground" : "bg-amethyst/25 text-foreground"
+              : swipe.armed ? "bg-destructive text-white" : "bg-destructive/25 text-foreground",
+          )}
+        >
+          <span className="flex items-center gap-2" style={{ opacity: 0.4 + swipe.progress * 0.6, transform: `scale(${0.85 + swipe.progress * 0.15})` }}>
+            {swipe.offset > 0 ? (
+              <>
+                <Check className="size-5" strokeWidth={2.5} /> {completed ? "Reopen" : "Complete"}
+              </>
+            ) : (
+              <>
+                Delete <Trash2 className="size-5" />
+              </>
+            )}
+          </span>
+        </div>
+      ) : null}
+      <div
+        className={cn("relative flex min-h-[3.25rem] items-center gap-2.5 rounded-xl py-1.5 pr-1.5", draggable ? "pl-0.5" : "pl-2", swipe.offset !== 0 && "bg-background")}
+        style={swipe.offset !== 0 ? { transform: `translateX(${swipe.offset}px)` } : undefined}
+      >
         {draggable ? (
           <button
             type="button"
@@ -367,7 +409,7 @@ export function DeleteTaskDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{task?.title}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            {extras.length ? `This also deletes ${extras.join(" and ")}. ` : ""}This can&apos;t be undone.
+            {extras.length ? `This also deletes ${extras.join(" and ")}. ` : ""}You can restore it from Recently deleted for {TRASH_DAYS} days.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

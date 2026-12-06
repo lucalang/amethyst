@@ -32,7 +32,7 @@ export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return notFound();
 
-  const { data, error } = await ctx.supabase.from("categories").delete().eq("id", id).select("id").maybeSingle();
-  if (error) return dbError(error);
-  return data ? jsonResponse({ deleted: true }) : notFound();
+  const { data: trashId, error } = await ctx.supabase.rpc("trash_label", { p_label_id: id });
+  if (error) return error.hint === "not_found" ? notFound() : dbError(error);
+  return jsonResponse({ deleted: true, trashId });
 }
