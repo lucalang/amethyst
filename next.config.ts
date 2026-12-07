@@ -36,6 +36,11 @@ const nextConfig: NextConfig = {
     tsconfigPath: isDev ? "tsconfig.json" : "tsconfig.build.json",
   },
   poweredByHeader: false,
+  experimental: {
+    // Build workers default to the host's core count, not the container's: on large build hosts that runs dozens
+    // of workers in an 8 GB machine and the build stalls. Matches Vercel's 4 vCPU build machines.
+    cpus: 4,
+  },
   async redirects() {
     return [
       ...["profile", "themes", "frames", "appearance"].map((section) => ({
