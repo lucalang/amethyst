@@ -6324,11 +6324,12 @@ a.arcade-counter:hover {
 }
 .arcade-tabs {
   display: grid;
-  flex: 1 1 22rem;
+  flex: 1 1 30rem;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   gap: 0.25rem;
-  max-width: 28rem;
+  /* Room for three tabs (Minigames, Full Games, Gambling) with their counts. */
+  max-width: 38rem;
   padding: 0.25rem;
   border: 1px solid var(--border);
   border-radius: calc(0.8rem * var(--radius-unit, 1) * var(--control-round, 1));
@@ -6386,6 +6387,30 @@ a.arcade-counter:hover {
 }
 .arcade-tab[data-shelf="full"] svg {
   color: #f5b82e;
+}
+/* Gambling: the coin games, lit pink like the Coin Slots cabinet. */
+.arcade-tab[data-shelf="gambling"][data-state="active"] {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, #f472b6 50%, transparent),
+    0 4px 16px -8px rgb(244 114 182 / 0.65);
+}
+.arcade-tab[data-shelf="gambling"] svg {
+  color: #f472b6;
+}
+/* A gambling cabinet's screen: its emblem glowing on a neon field in the cabinet's colour. */
+.arcade-casino-art {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(60% 70% at 50% 45%, color-mix(in oklab, var(--cab) 45%, transparent), transparent 70%),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 22px),
+    linear-gradient(180deg, #1c0b38, #07020f);
+}
+.arcade-casino-art svg {
+  width: 34%;
+  height: 34%;
+  color: color-mix(in oklab, var(--cab) 70%, white);
+  filter: drop-shadow(0 0 14px var(--cab)) drop-shadow(0 0 32px color-mix(in oklab, var(--cab) 60%, transparent));
 }
 .arcade-tab-count {
   border-radius: 999px;

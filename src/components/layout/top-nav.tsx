@@ -1,12 +1,11 @@
 "use client";
 
-import { OPEN_PALETTE_EVENT } from "@/lib/shortcuts";
 import { CommandPaletteButton } from "./command-palette";
-import { openQuickCapture, QuickCaptureButton } from "@/components/capture/quick-capture-dialog";
+import { QuickCaptureButton } from "@/components/capture/quick-capture-dialog";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IntentLink as Link } from "./intent-link";
 import { usePathname } from "next/navigation";
-import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, Megaphone, PackageOpen, Palette, PenLine, ScrollText, Search, Settings, ShieldCheck, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
+import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, Megaphone, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
 import { ArrangeCollectionsButton } from "@/components/categories/arrange-collections";
 import { NewCategoryButton } from "@/components/categories/collection-actions";
 import { WhatsNewButton } from "@/components/layout/whats-new";
@@ -355,17 +354,6 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
                 </span>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => {
-                  // After the menu has closed, so focus moves into the palette.
-                  requestAnimationFrame(() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT)));
-                }}
-              >
-                <Search aria-hidden /> Search and commands
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => requestAnimationFrame(() => openQuickCapture())}>
-                <PenLine aria-hidden /> Quick capture
-              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/profile">
                   <UserRound aria-hidden /> My Profile

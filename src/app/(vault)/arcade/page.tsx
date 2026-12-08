@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { ArrowRight, Cherry, ChevronRight, Coins, Crown, Gamepad2, House, Medal, Store, Swords, Trophy } from "lucide-react";
+import { ArrowRight, ChevronRight, Coins, Crown, Gamepad2, House, Medal, Store, Swords, Trophy } from "lucide-react";
 import { ArcadeGames } from "@/components/arcade/arcade-games";
 import { PageContainer, PageHeader } from "@/components/layout/app-shell";
 import { EntranceScope } from "@/components/layout/entrance-scope";
@@ -28,7 +28,7 @@ export default async function ArcadePage({ searchParams }: { searchParams: Promi
         <PageHeader
           title="Arcade"
           icon={Gamepad2}
-          description="Full Games for a longer session and Minigames for a quick break. Your personal records and Sudoku progress are saved to your account."
+          description="Full Games for a longer session, Minigames for a quick break and Gambling for your coins. Your personal records and Sudoku progress are saved to your account."
           actions={
             <div className="flex items-center gap-2">
               <Link href="/achievements" className="arcade-trophy-door">
@@ -45,7 +45,7 @@ export default async function ArcadePage({ searchParams }: { searchParams: Promi
             </div>
           }
         />
-        <div className="mb-8 grid gap-3 md:grid-cols-3">
+        <div className="mb-8 grid gap-3 md:grid-cols-2">
           <Link href="/shop" prefetch={false} className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 1, "--tone": "#fbbf24" } as CSSProperties}>
             <span className="flex min-w-0 items-center gap-3">
               <span aria-hidden className="ui-icon">
@@ -64,20 +64,7 @@ export default async function ArcadePage({ searchParams }: { searchParams: Promi
               <ArrowRight aria-hidden className="size-3.5" />
             </span>
           </Link>
-          <Link href="/arcade/slots" className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 2, "--tone": "#f472b6" } as CSSProperties}>
-            <span className="flex min-w-0 items-center gap-3">
-              <span aria-hidden className="ui-icon">
-                <Cherry className="size-4.5" />
-              </span>
-              <span className="block text-sm font-semibold text-foreground">Coin Slots</span>
-            </span>
-            <span className="block text-xs text-pretty text-muted-foreground">Spin the reels with coins you’ve earned. Exact odds on the machine, small bets and a daily limit.</span>
-            <span className="arcade-counter-cta mt-auto self-start">
-              Play
-              <ArrowRight aria-hidden className="size-3.5" />
-            </span>
-          </Link>
-          <Link href="/arcade/leaderboards" prefetch={false} className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 3, "--tone": "#38bdf8" } as CSSProperties}>
+          <Link href="/arcade/leaderboards" prefetch={false} className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 2, "--tone": "#38bdf8" } as CSSProperties}>
             <span className="flex min-w-0 items-center gap-3">
               <span aria-hidden className="ui-icon">
                 <Medal className="size-4.5" />
@@ -92,7 +79,7 @@ export default async function ArcadePage({ searchParams }: { searchParams: Promi
           </Link>
         </div>
         <div className="mb-8 grid gap-3 md:grid-cols-2">
-          <Link href="/arcade/tournaments" prefetch={false} className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 4, "--tone": "#a78bfa" } as CSSProperties}>
+          <Link href="/arcade/tournaments" prefetch={false} className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 3, "--tone": "#a78bfa" } as CSSProperties}>
             <span className="flex min-w-0 items-center gap-3">
               <span aria-hidden className="ui-icon">
                 <Crown className="size-4.5" />
@@ -105,7 +92,7 @@ export default async function ArcadePage({ searchParams }: { searchParams: Promi
               <ArrowRight aria-hidden className="size-3.5" />
             </span>
           </Link>
-          <Link href="/arcade/wagers" prefetch={false} className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 5, "--tone": "#34d399" } as CSSProperties}>
+          <Link href="/arcade/wagers" prefetch={false} className="ui-card enter flex flex-col gap-3 p-4" style={{ "--enter-index": 4, "--tone": "#34d399" } as CSSProperties}>
             <span className="flex min-w-0 items-center gap-3">
               <span aria-hidden className="ui-icon">
                 <Swords className="size-4.5" />

@@ -73,6 +73,8 @@ const HINTED: Record<string, number> = {
   too_many_tiers: 409,
   rate_limited: 429,
   slots_limit: 409,
+  round_open: 409,
+  nothing_to_cash: 409,
   layout_changed: 409,
   list_changed: 409,
   replaced: 409,

@@ -51,6 +51,53 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-08-plinko-crash-mines",
+    date: "2026-12-08",
+    title: "Plinko, Crash and Mines in the Arcade",
+    intro: "Three new coin games join Coin Slots. As with the slots, the server draws every result securely, and each game shows its exact odds.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Plinko", text: "Drop a gem through 8, 12 or 16 rows of pegs at low, medium or high risk; edge slots pay up to 1,000×." },
+      { kind: "new", feature: "Crash", text: "Cash out while the multiplier climbs, before the rocket crashes, or set an auto cash-out before launch." },
+      { kind: "new", feature: "Mines", text: "Choose 1 to 24 mines on a 5×5 field, uncover gems to raise the multiplier and cash out whenever you like." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Plinko",
+          body: "Pick a bet, the number of rows and a risk level, then press Drop. The gem bounces left or right at every row with equal chance and lands in a slot that pays its multiplier. Drop as many gems as you like at once.",
+          points: [
+            "Low risk pays often in small amounts; high risk mostly pays little but its edge slots pay up to 1,000× on 16 rows.",
+            "The payouts table shows every slot's multiplier, coins at your bet and its chance. Each board returns about 97% of coins wagered over time.",
+          ],
+          where: "Arcade → Plinko",
+          link: { href: "/arcade/plinko", label: "Play Plinko" },
+        },
+        {
+          title: "Crash",
+          body: "Press Launch and the multiplier climbs from 1.00×. Press Cash out (or Space) before the rocket crashes to win your bet times the multiplier; if it crashes first, the bet is lost.",
+          points: [
+            "Set an auto cash-out before launch and it pays as soon as the multiplier reaches it, even if you leave the page.",
+            "A flight reaches any multiplier x with a chance of 0.97 ÷ x; the odds table lists common targets. Top multiplier 1,000×.",
+            "The server's clock decides your cash-out, so you are always paid at least what you see.",
+          ],
+          where: "Arcade → Crash",
+          link: { href: "/arcade/crash", label: "Play Crash" },
+        },
+        {
+          title: "Mines",
+          body: "Pick a bet and how many mines to hide, then press Start and uncover tiles. Every gem raises the multiplier; cash out after any gem, or hit a mine and lose the bet. The field shows where every mine was when the round ends.",
+          points: [
+            "More mines means bigger steps up and a higher chance to hit one; the payouts table shows both for every number of gems.",
+            "A round in progress waits for you if you leave or reload.",
+          ],
+          where: "Arcade → Mines",
+          link: { href: "/arcade/mines", label: "Play Mines" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-05-note-links-recurring-tasks-quick-capture",
     date: "2026-12-05",
     title: "Link your notes, repeat your tasks, capture from anywhere",

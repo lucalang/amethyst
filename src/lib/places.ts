@@ -1,20 +1,24 @@
 import {
   Award,
+  Bomb,
   BookOpen,
   CalendarDays,
   Coins,
   Crown,
+  Dices,
   FlaskConical,
   Gamepad2,
   KeyRound,
   LayoutTemplate,
   ListChecks,
+  Rocket,
   ScrollText,
   Settings,
   ShoppingBag,
   Star,
   Sun,
   Swords,
+  Triangle,
   Trophy,
   type LucideIcon,
 } from "lucide-react";
@@ -78,7 +82,11 @@ const ACCOUNT_SECTIONS: [string, string, string?][] = [
 const ARCADE_PLACES: [string, string, LucideIcon, string?][] = [
   ["/arcade/wagers", "Wagers", Swords, "bets duel"],
   ["/arcade/tournaments", "Tournaments", Trophy, "compete"],
-  ["/arcade/slots", "Coin Slots", Coins, "slot machine"],
+  ["/arcade/slots", "Coin Slots", Coins, "slot machine gambling"],
+  ["/arcade/plinko", "Plinko", Triangle, "gambling pegs drop"],
+  ["/arcade/crash", "Crash", Rocket, "gambling rocket multiplier"],
+  ["/arcade/mines", "Mines", Bomb, "gambling minefield gems"],
+  ["/arcade?shelf=gambling", "Gambling", Dices, "casino coin games"],
 ];
 
 const TODO_ICONS: Record<string, LucideIcon> = { "my-day": Sun, important: Star, planned: CalendarDays };

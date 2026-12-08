@@ -1,0 +1,155 @@
+/**
+ * Plinko, Crash and Mines: shapes and maths shared by the pages, their API routes and the clients.
+ * The database settles every round (supabase/migrations/20261222003200_plinko_crash_mines.sql); the
+ * formulas here mirror it so the pages can show exact odds and animate what the server decided.
+ */
+
+/** The bets every casino game accepts (the database checks the same list). */
+export const CASINO_BETS = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000] as const;
+/** Crash and Mines also take high-roller bets (the database checks the same list). */
+export const CRASH_BETS = [...CASINO_BETS, 25000, 50000, 100000] as const;
+export const MINES_BETS = CRASH_BETS;
+/** The most one Mines round can pay, so huge multipliers stay inside the database's integers. */
+export const MINES_MAX_PAYOUT = 100_000_000;
+/** Coins a Mines cash-out pays at `multiplier`, capped like the server does. */
+export const minesPayout = (bet: number, multiplier: number) => Math.min(Math.floor(bet * multiplier), MINES_MAX_PAYOUT);
+/** Share of coins wagered that comes back over time, in every game. */
+export const CASINO_RETURN = 0.97;
+
+/* Plinko */
+
+export const PLINKO_ROWS = [8, 12, 16] as const;
+export const PLINKO_RISKS = ["low", "medium", "high"] as const;
+export type PlinkoRows = (typeof PLINKO_ROWS)[number];
+export type PlinkoRisk = (typeof PLINKO_RISKS)[number];
+export type PlinkoBoard = { rows: PlinkoRows; risk: PlinkoRisk; multipliers: number[] };
+export type PlinkoDrop = {
+  dropId: string;
+  bet: number;
+  rows: PlinkoRows;
+  risk: PlinkoRisk;
+  /** One entry per row: false = left, true = right. */
+  path: boolean[];
+  slot: number;
+  multiplier: number;
+  payout: number;
+  net: number;
+  balanceAfter: number;
+  createdAt: string;
+};
+export type PlinkoDropResult = PlinkoDrop & { replay: boolean; balance: number };
+
+export const boardKey = (rows: number, risk: string) => `${rows}-${risk}`;
+
+/** n choose k, exact for the board sizes used here. */
+function choose(n: number, k: number) {
+  let result = 1;
+  for (let i = 1; i <= k; i++) result = (result * (n - k + i)) / i;
+  return result;
+}
+
+/** The chance of landing in each slot (binomial: every peg is a fair left/right). */
+export function plinkoChances(rows: number) {
+  return Array.from({ length: rows + 1 }, (_, k) => choose(rows, k) / 2 ** rows);
+}
+
+/** The board's return before rounding payouts down to whole coins. */
+export function plinkoReturn(board: PlinkoBoard) {
+  const chances = plinkoChances(board.rows);
+  return board.multipliers.reduce((sum, m, k) => sum + m * chances[k], 0);
+}
+
+/** Validates `plinko_boards` rows; drops anything malformed. */
+export function parsePlinkoBoards(rows: { rows: number; risk: string; multipliers: unknown }[]): PlinkoBoard[] {
+  return rows.flatMap((row) => {
+    const multipliers = Array.isArray(row.multipliers) ? row.multipliers.map(Number) : [];
+    const ok =
+      (PLINKO_ROWS as readonly number[]).includes(row.rows) &&
+      (PLINKO_RISKS as readonly string[]).includes(row.risk) &&
+      multipliers.length === row.rows + 1 &&
+      multipliers.every((m) => Number.isFinite(m) && m >= 0);
+    return ok ? [{ rows: row.rows as PlinkoRows, risk: row.risk as PlinkoRisk, multipliers }] : [];
+  });
+}
+
+/* Crash */
+
+/** Growth rate of the multiplier per second: m(t) = e^(0.1·t). */
+export const CRASH_RATE = 0.1;
+export const CRASH_MAX = 1000;
+export type CrashStatus = "flying" | "cashed" | "crashed";
+export type CrashRound = {
+  roundId: string;
+  bet: number;
+  autoCashout: number | null;
+  startedAt: string;
+  status: CrashStatus;
+  /** Hidden (null) while the round is flying. */
+  crashPoint: number | null;
+  cashedAt: number | null;
+  payout: number;
+  net: number;
+  balanceAfter: number | null;
+  serverNow: string;
+};
+export type CrashResult = CrashRound & { balance: number; replay?: boolean };
+export type CrashState = { balance: number; serverNow: string; round: CrashRound | null };
+
+/** The multiplier shown `seconds` after launch, rounded down to 0.01 like the server. */
+export function crashMultiplier(seconds: number) {
+  return Math.min(CRASH_MAX, Math.floor(Math.exp(CRASH_RATE * Math.max(0, seconds)) * 100) / 100);
+}
+
+/** Seconds after launch when the multiplier reaches `multiplier`. */
+export function crashSeconds(multiplier: number) {
+  return Math.log(multiplier) / CRASH_RATE;
+}
+
+/** Chance that a round reaches `target` before crashing: 0.97 / target. */
+export function crashChance(target: number) {
+  return Math.min(1, CASINO_RETURN / target);
+}
+
+/* Mines */
+
+export const MINES_TILES = 25;
+export type MinesStatus = "active" | "cashed" | "lost";
+export type MinesRound = {
+  roundId: string;
+  bet: number;
+  mineCount: number;
+  revealed: number[];
+  status: MinesStatus;
+  multiplier: number;
+  nextMultiplier: number | null;
+  /** Hidden (null) while the round is active. */
+  mines: number[] | null;
+  payout: number;
+  net: number;
+  balanceAfter: number | null;
+  createdAt: string;
+};
+export type MinesResult = MinesRound & { balance: number; replay?: boolean };
+export type MinesState = { balance: number; round: MinesRound | null };
+
+/** The multiplier after `safe` safe picks with `mines` mines, rounded down to 0.01 like the server. */
+export function minesMultiplier(mines: number, safe: number) {
+  if (safe <= 0) return 1;
+  let value = CASINO_RETURN;
+  for (let i = 0; i < safe; i++) value = (value * (MINES_TILES - i)) / (MINES_TILES - mines - i);
+  // A hair of slack so float error never rounds an exact cent down.
+  return Math.floor(value * 100 + 1e-9) / 100;
+}
+
+/** Chance of `safe` safe picks in a row with `mines` mines. */
+export function minesChance(mines: number, safe: number) {
+  let value = 1;
+  for (let i = 0; i < safe; i++) value = (value * (MINES_TILES - mines - i)) / (MINES_TILES - i);
+  return value;
+}
+
+/* Shared formatting */
+
+export const fmtCoins = (value: number) => value.toLocaleString("en");
+export const fmtMultiplier = (value: number) => `${value >= 100 ? Math.round(value).toLocaleString("en") : value.toFixed(2)}×`;
+export const oneIn = (chance: number) => (chance <= 0 ? "never" : chance >= 0.5 ? `${(chance * 100).toFixed(1)}%` : `1 in ${Math.round(1 / chance).toLocaleString("en")}`);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Flame, Gamepad2, Layers, Play, RotateCcw, Sparkles, Trophy } from "lucide-react";
+import { Bomb, Cherry, Dices, Flame, Gamepad2, Layers, Play, Rocket, RotateCcw, Sparkles, Triangle, Trophy } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { DailyCountdown } from "@/components/arcade/daily";
 import { ARCADE_CABINETS, ArcadePreview } from "@/components/arcade/previews";
@@ -131,11 +131,20 @@ function CabinetBody({ game, records, streak, onRecover, children }: { game: Arc
   );
 }
 
-const SHELF_ICON: Record<ArcadeCategoryId, typeof Gamepad2> = { full: Layers, minigames: Gamepad2 };
+/** The Gambling tab sits beside the game categories: coin games with no records or streaks. */
+type Shelf = ArcadeCategoryId | "gambling";
+const SHELF_ICON: Record<Shelf, typeof Gamepad2> = { full: Layers, minigames: Gamepad2, gambling: Dices };
 /** The tab the hub opens on: the many quick games. */
-const DEFAULT_SHELF: ArcadeCategoryId = "minigames";
+const DEFAULT_SHELF: Shelf = "minigames";
 
-const isShelf = (value: string | undefined): value is ArcadeCategoryId => ARCADE_CATEGORIES.some((category) => category.id === value);
+const isShelf = (value: string | undefined): value is Shelf => value === "gambling" || ARCADE_CATEGORIES.some((category) => category.id === value);
+
+const GAMBLING = [
+  { href: "/arcade/slots", title: "Coin Slots", genre: "Slots", icon: Cherry, hue: "#f472b6", blurb: "Spin three reels for matching symbols. Exact odds on the machine." },
+  { href: "/arcade/plinko", title: "Plinko", genre: "Drop", icon: Triangle, hue: "#c084fc", blurb: "Drop a gem through the pegs into a payout slot. Pick 8, 12 or 16 rows and how risky the board is." },
+  { href: "/arcade/crash", title: "Crash", genre: "Timing", icon: Rocket, hue: "#fb7185", blurb: "Cash out while the multiplier climbs, before the rocket crashes. Set an auto cash-out if you like." },
+  { href: "/arcade/mines", title: "Mines", genre: "Nerve", icon: Bomb, hue: "#fbbf24", blurb: "Uncover gems for a bigger multiplier and cash out any time. Hit a mine and the bet is lost." },
+];
 
 /**
  * The Arcade's games on two tabs, Minigames and Full Games, so only one shelf is on screen at a time. The open tab
@@ -151,7 +160,7 @@ export function ArcadeGames({
   initialShelf?: string;
 }) {
   const [query, setQuery] = useState("");
-  const [shelf, setShelf] = useState<ArcadeCategoryId>(isShelf(initialShelf) ? initialShelf : DEFAULT_SHELF);
+  const [shelf, setShelf] = useState<Shelf>(isShelf(initialShelf) ? initialShelf : DEFAULT_SHELF);
   const { streaks, replace, refresh } = useArcadeStreaks(initialStreaks, () => false);
   // Every game with a lost streak that can still be restored today, whatever shelf or search is showing.
   const restorable = ARCADE_GAMES.flatMap((game) => {
@@ -164,9 +173,13 @@ export function ArcadeGames({
   const readyNow = restorable.filter(({ streak }) => streak.recovery?.ready).map(({ streak }) => streak);
   const match = catalogMatcher(query);
   const games = match ? ARCADE_GAMES.filter((game) => match(game.title, ARCADE_CABINETS[game.id].genre, game.blurb, ...(game.features ?? []))) : ARCADE_GAMES;
-  const counts = Object.fromEntries(ARCADE_CATEGORIES.map((category) => [category.id, arcadeGamesIn(category.id, games).length])) as Record<ArcadeCategoryId, number>;
-  // Tabs in the order a visitor reaches for them: the many quick games first, then the bigger ones.
-  const tabs = [...ARCADE_CATEGORIES].sort((a, b) => (a.id === DEFAULT_SHELF ? -1 : b.id === DEFAULT_SHELF ? 1 : 0));
+  const gambling = match ? GAMBLING.filter((game) => match(game.title, game.genre, game.blurb, "gambling casino coins")) : GAMBLING;
+  const counts = {
+    ...Object.fromEntries(ARCADE_CATEGORIES.map((category) => [category.id, arcadeGamesIn(category.id, games).length])),
+    gambling: gambling.length,
+  } as Record<Shelf, number>;
+  // Tabs in the order a visitor reaches for them: the many quick games first, then the bigger ones, then the coin games.
+  const tabs: { id: Shelf; title: string }[] = [...[...ARCADE_CATEGORIES].sort((a, b) => (a.id === DEFAULT_SHELF ? -1 : b.id === DEFAULT_SHELF ? 1 : 0)), { id: "gambling", title: "Gambling" }];
 
   function choose(next: string) {
     if (!isShelf(next)) return;
@@ -223,7 +236,7 @@ export function ArcadeGames({
           </div>
         </section>
       ) : null}
-      {games.length === 0 ? <CatalogEmpty query={query} onReset={() => setQuery("")} /> : null}
+      {games.length === 0 && gambling.length === 0 ? <CatalogEmpty query={query} onReset={() => setQuery("")} /> : null}
       {ARCADE_CATEGORIES.map((category) => {
         const full = category.id === "full";
         const list = arcadeGamesIn(category.id, games);
@@ -292,6 +305,43 @@ export function ArcadeGames({
           </TabsPrimitive.Content>
         );
       })}
+      <TabsPrimitive.Content value="gambling" className="arcade-shelf" data-shelf="gambling">
+        <p className="arcade-shelf-desc">Bet the coins you’ve earned. The server draws every result securely and each game shows its exact odds. Coins only, no cash value.</p>
+        <ul aria-label="Gambling" className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {gambling.map((game, index) => (
+            <li key={game.href} className="enter enter-card min-w-0" style={{ "--enter-index": index + 1, "--cab": game.hue } as CSSProperties}>
+              <article className="arcade-cab">
+                <header className="arcade-cab-marquee">
+                  <h3 className="arcade-cab-title">{game.title}</h3>
+                  <span className="arcade-cab-genre">{game.genre}</span>
+                </header>
+                <Link href={game.href} prefetch={false} tabIndex={-1} aria-hidden className="arcade-cab-screen">
+                  <span className="arcade-cab-art arcade-casino-art">
+                    <game.icon />
+                  </span>
+                  <span className="arcade-cab-glass" />
+                </Link>
+                <span aria-hidden className="arcade-cab-deck">
+                  <i className="arcade-cab-stick" />
+                  <i className="arcade-cab-button" />
+                  <i className="arcade-cab-button" />
+                </span>
+                <div className="flex flex-1 flex-col gap-3 px-4 pt-1 pb-4">
+                  <p className="text-sm text-pretty text-muted-foreground">{game.blurb}</p>
+                  <div className="mt-auto flex items-end justify-end">
+                    <Button asChild size="sm" className="shrink-0">
+                      <Link href={game.href} prefetch={false} aria-label={`Play ${game.title}`}>
+                        <Play aria-hidden />
+                        Play
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </TabsPrimitive.Content>
       <RestoreAllDialog
         streaks={readyNow}
         waiting={restorable.length - readyNow.length}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, Coins, Loader2, Minus, Plus, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { SessionStats, useCasinoSession } from "@/components/arcade/casino/casino-ui";
 import { ArcadeProvider, useArcade } from "@/components/arcade/game-shell";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -137,6 +138,7 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
   const [live, setLive] = useState<SlotStatus | null>(null);
   const status = live ?? initialStatus;
   const [history, setHistory] = useState(initialHistory);
+  const { session, record, reset: resetSession } = useCasinoSession();
   const [bet, setBet] = useState(machine.bets[0]);
   const [phase, setPhase] = useState<"idle" | "spinning" | "shown" | "pending">("idle");
   const [shown, setShown] = useState<Shown | null>(null);
@@ -437,6 +439,7 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
       setLive({ balance: result.balance });
       window.dispatchEvent(new CustomEvent("archive:coins", { detail: result.balance }));
       addHistory(result);
+      record(result.spinId, result.net, result.multiplier);
       reveal({ ...result });
     } catch (error) {
       haltReels();
@@ -642,6 +645,7 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
               </button>
             </div>
           </fieldset>
+          <SessionStats session={session} onReset={resetSession} noun="Spins" />
           <button type="button" onClick={spin} disabled={busy || Boolean(pending) || Boolean(reason)} aria-describedby={reason ? "slots-reason" : undefined} className="slots-spin">
             {busy ? <Loader2 aria-hidden className="size-6 animate-spin" /> : "Spin"}
             {busy ? <span className="sr-only">Spinning</span> : null}
