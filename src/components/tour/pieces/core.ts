@@ -2,15 +2,10 @@ import {
   AdditiveBlending,
   CircleGeometry,
   Color,
-  CylinderGeometry,
-  EdgesGeometry,
   Euler,
   ExtrudeGeometry,
   Group,
   InstancedMesh,
-  LatheGeometry,
-  LineBasicMaterial,
-  LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -24,10 +19,10 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   TorusGeometry,
-  Vector2,
   Vector3,
 } from "three";
 import { radialTexture } from "@/components/showcase/three-kit";
+import { amethystMaterial, brilliantGeometry } from "./gem";
 import {
   AMETHYST,
   clamp01,
@@ -149,68 +144,54 @@ export function glowSprite(kit: Kit, color: string, size: number) {
   return sprite;
 }
 
-/** The faceted Amethyst gem with its edge lines, glow and two halo rings. */
+/**
+ * The Amethyst: a round brilliant shown crown-up and tilted towards the viewer, with a soft halo
+ * behind it and two hairline orbits.
+ */
 function makeGem(kit: Kit) {
   const { keep } = kit;
   const gem = new Group();
-  const material = keep(
-    new MeshPhysicalMaterial({
-      color: 0x8a5cff,
-      emissive: 0x2b0d66,
-      emissiveIntensity: 0.55,
-      metalness: 0.15,
-      roughness: 0.1,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-      iridescence: 0.7,
-      iridescenceIOR: 1.6,
-      envMapIntensity: 1.5,
-      flatShading: true,
-    }),
-  );
-  const profile = [new Vector2(0.001, -1.3), new Vector2(0.98, 0.1), new Vector2(1, 0.22), new Vector2(0.64, 0.6), new Vector2(0.001, 0.6)];
-  const shape = keep(new LatheGeometry(profile, 10));
-  gem.add(new Mesh(shape, material));
-  gem.add(
-    new LineSegments(
-      keep(new EdgesGeometry(shape, 1)),
-      keep(new LineBasicMaterial({ color: 0xd9c6ff, transparent: true, opacity: 0.32, blending: AdditiveBlending, depthWrite: false })),
-    ),
-  );
-  const glow = glowSprite(kit, "rgba(190,150,255,0.55)", 7);
-  glow.position.z = -0.8;
+  // `stone` holds the tilt; `spin` turns the cut about its own axis so the facets catch the light.
+  const stone = new Group();
+  stone.rotation.set(0.24, 0, 0.05);
+  stone.scale.set(1.08, 1.3, 1.08);
+  gem.add(stone);
+  const spin = new Group();
+  stone.add(spin);
+  spin.add(new Mesh(keep(brilliantGeometry()), amethystMaterial(kit)));
+  const glow = glowSprite(kit, "rgba(180,140,255,0.42)", 7.5);
+  glow.position.z = -1.4;
   gem.add(glow);
   const rings = [
-    { radius: 1.9, color: AMETHYST, tilt: new Euler(1.2, 0.2, 0) },
-    { radius: 2.45, color: ROSE, tilt: new Euler(1.35, -0.25, 0.3) },
-  ].map(({ radius, color, tilt }) => {
-    const ringMaterial = keep(new MeshBasicMaterial({ color, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false }));
-    const ring = new Mesh(keep(new TorusGeometry(radius, 0.006, 6, 160)), ringMaterial);
+    { radius: 2.15, color: AMETHYST, tilt: new Euler(1.25, 0.18, 0), opacity: 0.32 },
+    { radius: 2.7, color: ROSE, tilt: new Euler(1.38, -0.22, 0.3), opacity: 0.2 },
+  ].map(({ radius, color, tilt, opacity }) => {
+    const ringMaterial = keep(new MeshBasicMaterial({ color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false }));
+    const ring = new Mesh(keep(new TorusGeometry(radius, 0.0045, 6, 220)), ringMaterial);
     ring.rotation.copy(tilt);
     gem.add(ring);
-    return { ring, material: ringMaterial };
+    return { ring, material: ringMaterial, opacity };
   });
-  return { gem, material, glow, rings };
+  return { gem, spin, glow, rings };
 }
 
 export const opening: PieceBuilder = (kit) => {
   const group = new Group();
-  const { gem, material, glow, rings } = makeGem(kit);
+  const { gem, spin, glow, rings } = makeGem(kit);
   group.add(gem);
 
-  const shardCount = kit.layout === "tall" ? 36 : 56;
-  const shardMaterial = kit.keep(material.clone());
-  shardMaterial.iridescence = 0.4;
-  const shards = kit.keep(new InstancedMesh(kit.keep(new OctahedronGeometry(1, 0)), shardMaterial, shardCount));
+  // A few small cut stones in slow orbit (solid: refraction is kept for the hero).
+  const shardCount = kit.layout === "tall" ? 10 : 16;
+  const shards = kit.keep(new InstancedMesh(kit.keep(brilliantGeometry()), amethystMaterial(kit, { tint: 0xc9a8ff }), shardCount));
   group.add(shards);
   const rand = random(7);
   const shardData = Array.from({ length: shardCount }, () => ({
     angle: rand() * Math.PI * 2,
-    radius: 2.4 + rand() * 2.2,
-    y: (rand() * 2 - 1) * 1.3,
-    size: 0.04 + rand() ** 2 * 0.14,
-    speed: 0.05 + rand() * 0.1,
-    spin: new Vector3(rand(), rand(), rand()).normalize(),
+    radius: 2.9 + rand() * 1.8,
+    y: (rand() * 2 - 1) * 1.4,
+    size: 0.05 + rand() ** 2.2 * 0.11,
+    speed: 0.025 + rand() * 0.045,
+    spin: new Vector3(rand() - 0.5, 1, rand() - 0.5).normalize(),
     flight: 2 + rand() * 14,
   }));
   const dummy = new Object3D();
@@ -232,12 +213,13 @@ export const opening: PieceBuilder = (kit) => {
     },
     update({ t, clock, idle, layout }) {
       const x = Math.max(0, t);
-      gem.rotation.y = x * 2.2 + (idle ? clock * 0.22 : 0);
-      gem.rotation.x = idle ? Math.sin(clock * 0.4) * 0.06 : 0;
-      for (const [i, { ring, material: ringMaterial }] of rings.entries()) {
-        ring.rotation.z = (idle ? clock * (i ? -0.08 : 0.12) : 0) + x * (i ? -1 : 1.4);
+      spin.rotation.y = x * 2.2 + (idle ? clock * 0.18 : 0);
+      gem.rotation.y = idle ? Math.sin(clock * 0.21) * 0.12 : 0;
+      gem.rotation.x = idle ? Math.sin(clock * 0.4) * 0.05 : 0;
+      for (const [i, { ring, material: ringMaterial, opacity }] of rings.entries()) {
+        ring.rotation.z = (idle ? clock * (i ? -0.06 : 0.09) : 0) + x * (i ? -1 : 1.4);
         ring.scale.setScalar(1 + clamp01(x) * 0.8);
-        ringMaterial.opacity = 0.4 * (1 - smooth(0.15, 0.75, x));
+        ringMaterial.opacity = opacity * (1 - smooth(0.15, 0.75, x));
       }
       glow.material.opacity = 1 - smooth(0.3, 1, x) * 0.7;
       const scatter = smooth(0, 1, x);
@@ -249,7 +231,7 @@ export const opening: PieceBuilder = (kit) => {
           shard.y * (1 + scatter),
           Math.sin(angle) * radius * 0.45 - scatter * shard.flight,
         );
-        dummy.quaternion.setFromAxisAngle(shard.spin, (idle ? clock * 0.5 : 0) + x * 3 + i);
+        dummy.quaternion.setFromAxisAngle(shard.spin, (idle ? clock * 0.3 : 0) + x * 3 + i);
         dummy.scale.setScalar(shard.size * scale);
         dummy.updateMatrix();
         shards.setMatrixAt(i, dummy.matrix);
@@ -366,7 +348,7 @@ export const todo: PieceBuilder = (kit) => {
   const group = new Group();
   const board = new Group();
   group.add(board);
-  const glass = keep(new MeshPhysicalMaterial({ color: 0x150d24, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.2, envMapIntensity: 0.9 }));
+  const glass = keep(new MeshPhysicalMaterial({ color: 0x150d24, roughness: 0.3, metalness: 0.2, clearcoat: 0.75, clearcoatRoughness: 0.38, envMapIntensity: 0.9 }));
   const edge = keep(new MeshBasicMaterial({ color: AMETHYST, transparent: true, opacity: 0.4 }));
   board.add(new Mesh(keep(slab(3.3, 4.1, 0.08, 0.24, 0.02)), glass));
   const rim = new Mesh(keep(slab(3.42, 4.22, 0.03, 0.28)), edge);
@@ -496,22 +478,18 @@ export const todo: PieceBuilder = (kit) => {
 export const closing: PieceBuilder = (kit) => {
   const { keep } = kit;
   const group = new Group();
-  const { gem, rings } = makeGem(kit);
+  const { gem, spin, rings } = makeGem(kit);
   group.add(gem);
-  // Tokens from every chapter orbiting home.
-  const card = coverCards(kit);
-  const coin = new Mesh(keep(new CylinderGeometry(0.28, 0.28, 0.06, 40)), keep(new MeshStandardMaterial({ color: GOLD, metalness: 0.9, roughness: 0.25 })));
-  coin.rotation.x = Math.PI / 2;
-  const check = new Mesh(keep(new CircleGeometry(0.24, 32)), keep(new MeshBasicMaterial({ color: AMETHYST })));
-  const tile = new Mesh(keep(slab(0.5, 0.5, 0.12, 0.08, 0.02)), keep(new MeshStandardMaterial({ color: 0xffc35a, emissive: 0x6b3a00, roughness: 0.3, metalness: 0.2 })));
-  const cover = card(3);
-  cover.scale.setScalar(0.5);
-  const shard = new Mesh(keep(new OctahedronGeometry(0.22, 0)), keep(new MeshStandardMaterial({ color: ROSE, emissive: 0x5a0d2c, roughness: 0.2, metalness: 0.3, flatShading: true })));
-  const tokens = [cover, coin, check, tile, shard].map((mesh, i) => {
+  // One small stone for each part of Amethyst (Archive, To Do, Arcade, Shop, Customization), gathering home.
+  const cut = keep(brilliantGeometry());
+  const tokens = [0xc9a8ff, 0x7ee8c8, GOLD, ROSE, 0x7ec8ff].map((tint, i) => {
     const holder = new Group();
-    holder.add(mesh);
+    const stone = new Mesh(cut, amethystMaterial(kit, { tint, glow: 0.3 }));
+    stone.scale.setScalar(0.2);
+    stone.rotation.set(0.5, 0, 0.2);
+    holder.add(stone);
     group.add(holder);
-    return { holder, angle: (i / 5) * Math.PI * 2 };
+    return { holder, stone, angle: (i / 5) * Math.PI * 2 };
   });
   return {
     group,
@@ -525,14 +503,14 @@ export const closing: PieceBuilder = (kit) => {
       gem.scale.setScalar(layout === "tall" ? 0.8 : 0.95);
     },
     update({ t, hold, clock, idle }) {
-      gem.rotation.y = t * 2 + hold * 1.5 + (idle ? clock * 0.22 : 0);
-      for (const [i, { ring }] of rings.entries()) ring.rotation.z = (idle ? clock * (i ? -0.08 : 0.12) : 0) + hold * (i ? -1 : 1.4);
+      spin.rotation.y = t * 2 + hold * 1.5 + (idle ? clock * 0.18 : 0);
+      for (const [i, { ring }] of rings.entries()) ring.rotation.z = (idle ? clock * (i ? -0.06 : 0.09) : 0) + hold * (i ? -1 : 1.4);
       const gather = easeOut(smooth(-0.6, 0, t));
-      tokens.forEach(({ holder, angle }, i) => {
-        const a = angle + (idle ? clock * 0.25 : 0) + hold * 1.2;
-        const radius = 2.7 + (1 - gather) * 4;
-        holder.position.set(Math.cos(a) * radius, Math.sin(a * 2 + i) * 0.35, Math.sin(a) * radius * 0.5);
-        holder.rotation.y = a * 0.5;
+      tokens.forEach(({ holder, stone, angle }, i) => {
+        const a = angle + (idle ? clock * 0.16 : 0) + hold * 1.2;
+        const radius = 2.9 + (1 - gather) * 4;
+        holder.position.set(Math.cos(a) * radius, Math.sin(a * 2 + i) * 0.3, Math.sin(a) * radius * 0.5);
+        stone.rotation.y = a * 1.5 + i;
         holder.scale.setScalar(Math.max(0.001, gather));
       });
     },

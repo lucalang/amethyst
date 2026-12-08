@@ -2,38 +2,83 @@
 
 import "./tour.css";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowRight,
+  Backpack,
   Bird,
+  Box,
+  ChartColumn,
   Cherry,
+  Clock3,
+  CloudFog,
   Coins,
+  Command,
+  Crown,
+  Disc3,
+  Earth,
+  Flag,
   Flame,
   FlaskConical,
   Gamepad2,
   Gem,
+  Ghost,
   Grid2x2,
   Hash,
   Layers,
+  LayoutDashboard,
   ListChecks,
+  MoonStar,
   Palette,
+  Rewind,
+  Rocket,
+  Route,
+  Scissors,
+  Sigma,
+  Sprout,
+  Swords,
+  Ticket,
   Trophy,
+  UserRound,
+  UserSearch,
   Vault,
   Worm,
 } from "lucide-react";
 import { BrandMark } from "@/components/layout/brand-mark";
 import type { MotionLevel } from "@/lib/preferences";
-import { TOUR_CHAPTERS, type TourChapterId } from "./chapters";
-import { buildTimeline, copyStage, locate, sectionFrames } from "./timeline";
+import { type PieceId, type TourChapter, type TourId, type TourLink, TOURS } from "./chapters";
+import { buildTimeline, copyStage, locate, sectionFrames, type Timeline } from "./timeline";
 import type { TourScene } from "./tour-scene";
 
 type SceneState = "loading" | "ready" | "fallback";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
-const TIMELINE = buildTimeline(TOUR_CHAPTERS.map((chapter) => chapter.span ?? 2.3));
-const FRAMES = sectionFrames(TIMELINE);
-const LAST = TOUR_CHAPTERS.length - 1;
+
+type Prepared = {
+  chapters: TourChapter[];
+  timeline: Timeline;
+  frames: ReturnType<typeof sectionFrames>;
+  last: number;
+  /** Top-level beats: the rail and counter skip sub-beats such as the individual games. */
+  main: TourChapter[];
+  railIndex: number[];
+};
+
+function prepare(chapters: TourChapter[]): Prepared {
+  const timeline = buildTimeline(chapters.map((chapter) => chapter.span ?? 2.3));
+  const main = chapters.filter((chapter) => !chapter.part);
+  return {
+    chapters,
+    timeline,
+    frames: sectionFrames(timeline),
+    last: chapters.length - 1,
+    main,
+    railIndex: chapters.map((chapter) => main.findIndex((entry) => entry.id === (chapter.part ?? chapter.id))),
+  };
+}
+
+const PREPARED: Record<TourId, Prepared> = { main: prepare(TOURS.main), arcade: prepare(TOURS.arcade) };
 
 function subscribeReduced(onChange: () => void) {
   const query = window.matchMedia(REDUCED);
@@ -79,36 +124,63 @@ function CoverFanArt() {
   );
 }
 
+/** The two tours, switchable from the top bar. */
+const TOUR_SWITCH: { id: TourId; label: string; href: string }[] = [
+  { id: "main", label: "Amethyst", href: "/tour" },
+  { id: "arcade", label: "Arcade", href: "/tour/arcade" },
+];
+
 /** Drawn stand-ins: the gem while 3D loads (or without WebGL), the shelf only without WebGL. */
-const STILL_ART: Partial<Record<TourChapterId, { art: ReactNode; fallbackOnly?: boolean }>> = {
+const STILL_ART: Partial<Record<PieceId, { art: ReactNode; fallbackOnly?: boolean }>> = {
   opening: { art: <GemArt /> },
   archive: { art: <CoverFanArt />, fallbackOnly: true },
   closing: { art: <GemArt />, fallbackOnly: true },
 };
 
 /** Without WebGL, the other chapters show their feature's icon in a glowing emblem. */
-const EMBLEMS: Partial<Record<TourChapterId, ComponentType<{ "aria-hidden"?: boolean }>>> = {
+const EMBLEMS: Partial<Record<PieceId, ComponentType<{ "aria-hidden"?: boolean }>>> = {
+  "power-tools": Command,
+  "time-machine": Rewind,
   todo: ListChecks,
+  "home-stats": ChartColumn,
   arcade: Gamepad2,
+  tournaments: Swords,
+  "spin-wheel": Disc3,
+  slots: Coins,
+  cases: Box,
+  inventory: Backpack,
+  season: Ticket,
+  vault: Vault,
+  lab: FlaskConical,
+  profiles: UserRound,
+  customization: Palette,
+  achievements: Trophy,
+  "version-history": Clock3,
+  "admin-dashboard": LayoutDashboard,
+  sanctum: Flame,
   "game-2048": Grid2x2,
   "game-flutter": Bird,
   "game-snake": Worm,
   "game-sudoku": Hash,
   "game-fruit-slice": Cherry,
   "game-stacker": Layers,
-  slots: Coins,
-  vault: Vault,
-  lab: FlaskConical,
-  sanctum: Flame,
-  customization: Palette,
-  achievements: Trophy,
+  "game-gem-chase": Ghost,
+  "game-paper-trails": Scissors,
+  "game-zip": Route,
+  "game-patches": Grid2x2,
+  "game-tango": MoonStar,
+  "game-queens": Crown,
+  "game-sumbreak": Sigma,
+  "game-guess-the": Flag,
+  "game-who-am-i": UserSearch,
+  "game-descent": CloudFog,
+  "game-ascent": Sprout,
+  "game-front-wars": Earth,
+  "game-space-blaster": Rocket,
 };
 
-/** Top-level beats: the rail and counter skip sub-beats such as the individual games. */
-const MAIN_CHAPTERS = TOUR_CHAPTERS.filter((chapter) => !chapter.part);
-const RAIL_INDEX = TOUR_CHAPTERS.map((chapter) => MAIN_CHAPTERS.findIndex((main) => main.id === (chapter.part ?? chapter.id)));
-
-export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: boolean; motion: MotionLevel }) {
+export function Tour({ tour, signedIn, admin, motion }: { tour: TourId; signedIn: boolean; admin: boolean; motion: MotionLevel }) {
+  const { chapters, timeline: TIMELINE, frames: FRAMES, last: LAST, main: MAIN_CHAPTERS, railIndex: RAIL_INDEX } = PREPARED[tour];
   const reduced = useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
   const level: MotionLevel = reduced ? "off" : motion;
   const [scene, setScene] = useState<SceneState>("loading");
@@ -141,7 +213,7 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
     import("./tour-scene").then(({ createTourScene }) => {
       if (cancelled) return;
       try {
-        engine = createTourScene(host, TOUR_CHAPTERS, TIMELINE, startLevel(), fail, (scroll) => copyRef.current(scroll));
+        engine = createTourScene(host, chapters, TIMELINE, startLevel(), fail, (scroll) => copyRef.current(scroll));
       } catch {
         fail();
         return;
@@ -155,7 +227,7 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
       engine?.dispose();
       sceneRef.current = null;
     };
-  }, []);
+  }, [chapters, TIMELINE]);
 
   useEffect(() => {
     levelRef.current = level;
@@ -220,9 +292,9 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
       window.removeEventListener("resize", onResize);
       main.removeEventListener("focusin", onFocus);
     };
-  }, []);
+  }, [TIMELINE, LAST]);
 
-  const cta = signedIn ? { href: "/", label: "Open Amethyst" } : { href: "/login", label: "Sign in" };
+  const cta = useMemo(() => (signedIn ? { href: "/", label: "Open Amethyst" } : { href: "/login", label: "Sign in" }), [signedIn]);
   const railActive = RAIL_INDEX[active] ?? 0;
 
   return (
@@ -238,6 +310,13 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
           <BrandMark />
         </Link>
         <div className="tour-bar-end">
+          <nav aria-label="Tours" className="tour-switch">
+            {TOUR_SWITCH.map((option) => (
+              <Link key={option.id} href={option.href} aria-current={option.id === tour ? "page" : undefined} className="tour-switch-option">
+                {option.label}
+              </Link>
+            ))}
+          </nav>
           <span aria-hidden className="tour-count">
             {pad(railActive + 1)} / {pad(MAIN_CHAPTERS.length)}
           </span>
@@ -262,12 +341,15 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
       </nav>
 
       <main ref={mainRef} style={{ height: `${Math.round((TIMELINE.end + 1) * 100)}svh` }}>
-        {TOUR_CHAPTERS.map((chapter, index) => {
+        {/* Memoised: the active chapter changes mid-flight, and re-rendering all chapters then cost a frame. */}
+        {useMemo(() => chapters.map((chapter, index) => {
           const Heading = index === 0 ? "h1" : "h2";
-          const still = STILL_ART[chapter.id];
-          const Emblem = EMBLEMS[chapter.id];
-          const next = TOUR_CHAPTERS[index + 1];
-          const link = chapter.id === "closing" ? cta : chapter.link?.adminOnly && !admin ? undefined : chapter.link;
+          const still = STILL_ART[chapter.piece];
+          const Emblem = EMBLEMS[chapter.piece];
+          const next = chapters[index + 1];
+          const visible = (candidate?: TourLink) => (candidate?.adminOnly && !admin ? undefined : candidate);
+          const link = visible(chapter.link) ?? (chapter.piece === "closing" ? cta : undefined);
+          const also = visible(chapter.also);
           return (
             <section
               key={chapter.id}
@@ -303,7 +385,14 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
                     {chapter.eyebrow}
                   </p>
                   <Heading id={`${chapter.id}-title`} className="tour-title">
-                    {chapter.title} {chapter.accent ? <span className="tour-accent">{chapter.accent}</span> : null}
+                    <span className="tour-line">
+                      <span>{chapter.title}</span>
+                    </span>{" "}
+                    {chapter.accent ? (
+                      <span className="tour-line">
+                        <span className="tour-accent">{chapter.accent}</span>
+                      </span>
+                    ) : null}
                   </Heading>
                   <p className="tour-body">{chapter.body}</p>
                   {chapter.tags.length ? (
@@ -320,6 +409,11 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
                         <ArrowRight aria-hidden />
                       </Link>
                     ) : null}
+                    {also ? (
+                      <Link href={also.href} className="tour-link" data-quiet="">
+                        {also.label}
+                      </Link>
+                    ) : null}
                     {index === 0 && next ? (
                       <a href={`#${next.id}`} className="tour-cue">
                         Scroll to begin
@@ -331,7 +425,7 @@ export function Tour({ signedIn, admin, motion }: { signedIn: boolean; admin: bo
               </div>
             </section>
           );
-        })}
+        }), [chapters, FRAMES, admin, cta])}
       </main>
     </div>
   );

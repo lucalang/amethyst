@@ -324,7 +324,6 @@ function Workspace({
     try {
       await apiFetch(`/api/nodes/${id}`, { method: "PATCH", json: { parentId } });
       setNodes((previous) => previous.map((candidate) => (candidate.id === id ? { ...candidate, parentId } : candidate)));
-      if (parentId) updateExpanded((next) => next.add(parentId));
       offerUndo({
         message: `Moved “${node.name}” to ${place(parentId)}`,
         undoneMessage: `Moved back to ${place(from)}`,

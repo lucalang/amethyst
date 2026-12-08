@@ -8,14 +8,17 @@ import {
   Float32BufferAttribute,
   FogExp2,
   Group,
+  type Object3D,
   PerspectiveCamera,
   PointLight,
   Points,
   PointsMaterial,
   Scene,
+  Texture,
   Vector3,
   WebGLRenderer,
 } from "three";
+import { integratedGpu } from "@/components/showcase/motion";
 import { follow, radialTexture, spring, studioEnvironment } from "@/components/showcase/three-kit";
 import type { MotionLevel } from "@/lib/preferences";
 import type { TourChapter } from "./chapters";
@@ -23,6 +26,7 @@ import { PIECES } from "./pieces";
 import { AMETHYST, canvasTexture, clamp01, easeOut, type Framing, type Kit, type Layout, lerp, random, ROSE, smooth, type Vec } from "./pieces/kit";
 import { rigFlights, fly } from "./flights";
 import { locate, type Timeline } from "./timeline";
+import { createPost, paintBackdrop, POST_TIERS } from "./tour-post";
 
 /** Distance between set pieces along the route (into the screen). */
 const SPACING = 26;
@@ -47,6 +51,7 @@ const CUT = 3.5;
 /** How far the camera circles a resting piece as you scroll past it (radians). */
 const ORBIT: Record<Layout, number> = { wide: 0.5, tall: 0.32 };
 const UP = new Vector3(0, 1, 0);
+const EXPOSURE = 1.1;
 
 const anchor = (index: number, target = new Vector3()) => target.set(0, Math.sin(index * 1.1) * 0.6, -SPACING * index);
 const vec = (target: Vector3, [x, y, z]: Vec) => target.set(x, y, z);
@@ -81,11 +86,14 @@ export function createTourScene(
   onLost: () => void,
   onFrame: (scroll: number) => void,
 ): TourScene {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setClearColor(0x000000, 0);
+  // Antialiasing comes from the post chain's multisampled target; tone mapping from its output pass.
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  renderer.setClearColor(0x030206, 1);
+  // ACES: every piece is lit and tuned for it.
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = EXPOSURE;
   host.appendChild(renderer.domElement);
+  const lowPower = integratedGpu();
 
   const trash: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(item: T) => {
@@ -97,10 +105,12 @@ export function createTourScene(
   let motion = initialMotion;
 
   const scene = new Scene();
+  scene.background = keep(paintBackdrop(host));
   scene.fog = new FogExp2(0x05030a, 0.032);
   scene.environment = keep(studioEnvironment(renderer, new Color(AMETHYST), new Color(ROSE), true, 1.1));
   const camera = new PerspectiveCamera(40, 1, 0.1, 80);
   let baseFov = 40;
+  const post = createPost(renderer, scene, camera, lowPower ? POST_TIERS.light : POST_TIERS.full);
   scene.add(new AmbientLight(0x6b5a8f, 0.35));
   const sun = new DirectionalLight(0xffffff, 1.1);
   sun.position.set(5, 6, 8);
@@ -117,17 +127,17 @@ export function createTourScene(
     },
   };
   const stops = chapters.map((chapter, index) => {
-    const piece = PIECES[chapter.id](kit);
+    const piece = PIECES[chapter.piece](kit);
     const holder = new Group();
     holder.add(piece.group);
     holder.visible = false;
     scene.add(holder);
-    return { piece, holder, base: anchor(index), sub: Boolean(chapter.part), flights: rigFlights(piece.group, 31 + index * 7) };
+    return { piece, holder, base: anchor(index), sub: Boolean(chapter.part || chapter.dive), flights: rigFlights(piece.group, 31 + index * 7) };
   });
   const last = stops.length - 1;
 
   // Travelling lights: they follow the camera from piece to piece and take each piece's colours.
-  const keyLight = new PointLight(AMETHYST, 40, 14, 2);
+  const keyLight = new PointLight(AMETHYST, 32, 14, 2);
   const rimLight = new PointLight(ROSE, 26, 12, 2);
   // Rides with the camera in flight so passing parts catch the light.
   const headLight = new PointLight(0xffffff, 0, 16, 1.5);
@@ -156,6 +166,30 @@ export function createTourScene(
   );
   const dust = new Points(dustGeometry, dustMaterial);
   scene.add(dust);
+
+  /**
+   * Warm-up: compile every piece's shaders and upload every texture now, while the opening is on screen,
+   * instead of the first time each piece flies into view (which stalls a frame or more mid-transition).
+   * `compile` only walks visible objects, so everything is unhidden for the call and restored after it.
+   * `compileAsync` links in the background where the browser supports parallel shader compilation.
+   * The post target is bound for the call: shaders drawn into it skip tone mapping, so they are different
+   * programs from the ones `compile` would build for the screen.
+   */
+  function warm() {
+    const hidden: Object3D[] = [];
+    scene.traverse((object) => {
+      if (!object.visible) {
+        hidden.push(object);
+        object.visible = true;
+      }
+    });
+    renderer.setRenderTarget(post.target);
+    renderer.compileAsync(scene, camera).catch(() => {});
+    renderer.setRenderTarget(null);
+    for (const object of hidden) object.visible = false;
+    for (const item of trash) if (item instanceof Texture) renderer.initTexture(item);
+  }
+  warm();
 
   const offset = new Vector3();
   /** Camera and target for a chapter's resting pose; `drift` = scroll progress through its rest (dolly + orbit). */
@@ -328,8 +362,8 @@ export function createTourScene(
     const x = config.follow ? at.x : Math.min(last, Math.round(at.x));
     advanceBeats(x, at.hold, config.follow ? at.chapter : x, dt);
     update(x);
-    renderer.toneMappingExposure = 1.1 * (1 - dip * dip * 0.9) * (1 + glare * 0.8);
-    renderer.render(scene, camera);
+    renderer.toneMappingExposure = EXPOSURE * (1 - dip * dip * 0.9) * (1 + glare * 0.8);
+    post.render(clock);
     onFrame(scroll.value);
     dirty = false;
     // Resting chapters keep playing (their beat, then ambient motion) unless Motion is off.
@@ -346,8 +380,9 @@ export function createTourScene(
     const h = host.clientHeight;
     if (!w || !h) return;
     layout = w / h < 0.85 ? "tall" : "wide";
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, layout === "tall" ? 1.5 : 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : layout === "tall" ? 1.5 : 1.75));
     renderer.setSize(w, h, false);
+    post.setSize(w, h);
     camera.aspect = w / h;
     baseFov = layout === "tall" ? 52 : 40;
     camera.fov = baseFov;
@@ -397,6 +432,7 @@ export function createTourScene(
       document.removeEventListener("visibilitychange", onVisibility);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       for (const item of trash) item.dispose();
+      post.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

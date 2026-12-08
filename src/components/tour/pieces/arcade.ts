@@ -11,6 +11,7 @@ import {
   Group,
   LineBasicMaterial,
   LineSegments,
+  LatheGeometry,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -21,9 +22,13 @@ import {
   Shape,
   ShapeGeometry,
   SphereGeometry,
+  TorusGeometry,
+  TubeGeometry,
+  Vector2,
   Vector3,
 } from "three";
 import { glowSprite } from "./core";
+import { amethystMaterial, brilliantGeometry, facetGeometry } from "./gem";
 import {
   AMETHYST,
   clamp01,
@@ -198,13 +203,14 @@ export const arcade: PieceBuilder = (kit) => {
   signGlow.position.set(0, 1.75, -0.6);
   hall.add(sign, signGlow);
 
-  const coinGeometry = keep(new CylinderGeometry(0.16, 0.16, 0.035, 32));
-  const coinMaterial = keep(new MeshStandardMaterial({ color: GOLD, metalness: 0.95, roughness: 0.22, emissive: 0x4a2a00 }));
-  const rand = random(5);
-  const coins = Array.from({ length: 12 }, () => {
+  // Struck coins (raised rim, recessed field) on one slow, tilted ring above the hall, not a loose swarm.
+  const coinProfile = [[0.001, 0.012], [0.118, 0.012], [0.128, 0.022], [0.155, 0.02], [0.162, 0], [0.155, -0.02], [0.128, -0.022], [0.118, -0.012], [0.001, -0.012]];
+  const coinGeometry = keep(new LatheGeometry(coinProfile.map(([x, y]) => new Vector2(x, y)), 48));
+  const coinMaterial = keep(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.2, emissive: 0x3a2000, envMapIntensity: 1.3 }));
+  const coins = Array.from({ length: 8 }, (_, i) => {
     const coin = new Mesh(coinGeometry, coinMaterial);
     hall.add(coin);
-    return { coin, angle: rand() * TAU, radius: 1 + rand() * 1.6, y: rand() * 2.4 - 0.9, speed: 0.3 + rand() * 0.4 };
+    return { coin, angle: (i / 8) * TAU, radius: 2.9, y: 1.4, speed: 0.22 };
   });
   // The coin that starts the first game.
   const token = new Mesh(coinGeometry, coinMaterial);
@@ -258,10 +264,10 @@ export const arcade: PieceBuilder = (kit) => {
       const buzz = Math.sin(clock * 3) * 0.08 + Math.sin(clock * 17) * 0.04;
       sign.material.opacity = spark * (0.82 + buzz * energy) * (1 - part * 0.7);
       signGlow.material.opacity = spark * (1 - part * 0.8);
-      coins.forEach(({ coin, angle, radius, y, speed }, i) => {
-        const a = angle + clock * speed + hold * 2;
-        coin.position.set(Math.cos(a) * radius * (1 + part), y + Math.sin(a * 2 + i) * 0.15, 1.2 + Math.sin(a) * radius * 0.4);
-        coin.rotation.set(Math.PI / 2, 0, a * 2);
+      coins.forEach(({ coin, angle, radius, y, speed }) => {
+        const a = angle + clock * speed + hold * 1.2;
+        coin.position.set(Math.cos(a) * radius * (1 + part), y + Math.sin(a) * 0.3, 0.2 + Math.sin(a) * 1.1);
+        coin.rotation.set(Math.PI / 2 - 0.25, 0, a * 1.5);
       });
     },
   };
@@ -401,18 +407,18 @@ export const gameFlutter: PieceBuilder = (kit) => {
   const group = new Group();
   const course = new Group();
   group.add(course);
-  const crystal = keep(
-    new MeshPhysicalMaterial({ color: 0x7fe6ff, emissive: 0x0b3b55, emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.1, clearcoat: 1, iridescence: 0.6, flatShading: true }),
-  );
-  const prism = keep(new CylinderGeometry(0.3, 0.3, 1, 6));
-  const tip = keep(new ConeGeometry(0.3, 0.45, 6));
+  // Cut crystal: flat-shaded facets on the same polished material as the tour's gems.
+  const crystal = amethystMaterial(kit, { tint: 0x3fb4e6, glow: 0.12 });
+  const prism = keep(facetGeometry(new CylinderGeometry(0.22, 0.22, 1, 6), 3));
+  const tip = keep(facetGeometry(new ConeGeometry(0.22, 0.42, 6), 4));
+  const spike = keep(facetGeometry(new ConeGeometry(0.09, 0.62, 6), 6));
   const pillars = [
     { x: -1.7, gap: 0.55, z: -0.3 },
     { x: 0, gap: -0.45, z: 0.1 },
     { x: 1.7, gap: 0.35, z: -0.2 },
   ];
   const half = 0.72;
-  const columns = pillars.map(({ x, gap, z }) => {
+  const columns = pillars.map(({ x, gap, z }, i) => {
     const column = new Group();
     for (const dir of [1, -1]) {
       const end = gap + dir * half;
@@ -424,6 +430,13 @@ export const gameFlutter: PieceBuilder = (kit) => {
       point.position.y = end + dir * 0.02;
       point.rotation.z = dir > 0 ? Math.PI : 0;
       column.add(shaft, point);
+      // A small cluster where each crystal breaks free of its shaft.
+      for (const side of [1, -1]) {
+        const shard = new Mesh(spike, crystal);
+        shard.position.set(side * 0.2, end + dir * (0.5 + ((i + side) % 2) * 0.12), side * 0.05);
+        shard.rotation.z = (dir > 0 ? Math.PI : 0) + side * dir * 0.42;
+        column.add(shard);
+      }
     }
     column.position.set(x, 0, z);
     course.add(column);
@@ -431,16 +444,19 @@ export const gameFlutter: PieceBuilder = (kit) => {
   });
 
   const bird = new Group();
-  const bodyMaterial = keep(new MeshPhysicalMaterial({ color: 0xb48cff, emissive: 0x3b1785, emissiveIntensity: 0.6, roughness: 0.15, clearcoat: 1, flatShading: true }));
-  const birdBody = new Mesh(keep(new OctahedronGeometry(0.24, 0)), bodyMaterial);
-  birdBody.scale.set(1.35, 1, 1);
+  // The flyer is a small cut stone, pointed end trailing.
+  const birdBody = new Mesh(keep(brilliantGeometry()), amethystMaterial(kit, { tint: 0xb48cff, glow: 0.35 }));
+  birdBody.scale.set(0.24, 0.32, 0.24);
+  birdBody.rotation.z = -Math.PI / 2;
   const wingShape = new Shape();
   wingShape.moveTo(-0.14, 0);
   wingShape.lineTo(0.14, 0);
   wingShape.lineTo(-0.05, 0.42);
   wingShape.lineTo(-0.14, 0);
   const wingGeometry = keep(new ShapeGeometry(wingShape));
-  const wingMaterial = keep(new MeshBasicMaterial({ color: 0xf0e6ff, side: DoubleSide, transparent: true, opacity: 0.9 }));
+  const wingMaterial = keep(
+    new MeshPhysicalMaterial({ color: 0xf0e6ff, emissive: 0x6a4ab0, emissiveIntensity: 0.4, roughness: 0.2, iridescence: 1, side: DoubleSide, transparent: true, opacity: 0.8, depthWrite: false }),
+  );
   const wings = [1, -1].map((dir) => {
     const pivot = new Group();
     const wing = new Mesh(wingGeometry, wingMaterial);
@@ -520,14 +536,30 @@ export const gameSnake: PieceBuilder = (kit) => {
   const step = size / 9;
   const face = kit.texture(
     paint(576, 576, (ctx) => {
+      // Deep, quiet checker with hairline seams: the snake is the colour, not the board.
       for (let i = 0; i < 81; i++) {
-        ctx.fillStyle = (i + Math.floor(i / 9)) % 2 ? "#12301f" : "#173b27";
+        ctx.fillStyle = (i + Math.floor(i / 9)) % 2 ? "#0c1a16" : "#10221c";
         ctx.fillRect((i % 9) * 64, Math.floor(i / 9) * 64, 64, 64);
+      }
+      ctx.strokeStyle = "rgba(120,230,170,0.12)";
+      ctx.lineWidth = 1.5;
+      for (let k = 1; k < 9; k++) {
+        ctx.beginPath();
+        ctx.moveTo(k * 64, 0);
+        ctx.lineTo(k * 64, 576);
+        ctx.moveTo(0, k * 64);
+        ctx.lineTo(576, k * 64);
+        ctx.stroke();
       }
     }),
   );
-  const side = keep(new MeshStandardMaterial({ color: 0x0c1a12, roughness: 0.6, metalness: 0.2 }));
-  board.add(new Mesh(keep(slab(size + 0.2, size + 0.2, 0.18, 0.2, 0.03)), [keep(new MeshStandardMaterial({ map: face, roughness: 0.8 })), side]));
+  const side = keep(new MeshPhysicalMaterial({ color: 0x0a1410, roughness: 0.35, metalness: 0.4, clearcoat: 0.6 }));
+  board.add(
+    new Mesh(keep(slab(size + 0.2, size + 0.2, 0.18, 0.2, 0.03)), [
+      keep(new MeshPhysicalMaterial({ map: face, roughness: 0.45, clearcoat: 0.7, clearcoatRoughness: 0.3, envMapIntensity: 0.6 })),
+      side,
+    ]),
+  );
   const point = (s: number, target: Vector3) => {
     const i = Math.max(0, Math.min(SNAKE_PATH.length - 2, Math.floor(s)));
     const f = Math.min(1, Math.max(0, s - i));
@@ -535,7 +567,7 @@ export const gameSnake: PieceBuilder = (kit) => {
     const [c1, r1] = SNAKE_PATH[i + 1];
     return target.set((lerp(c0, c1, f) - 4) * step, (4 - lerp(r0, r1, f)) * step, 0.26);
   };
-  const skin = keep(new MeshStandardMaterial({ color: 0x4dd67a, emissive: 0x0d3b1c, roughness: 0.35, metalness: 0.05 }));
+  const skin = keep(new MeshPhysicalMaterial({ color: 0x3fc874, emissive: 0x0a3018, roughness: 0.25, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.15, iridescence: 0.5 }));
   const segmentGeometry = keep(new SphereGeometry(0.17, 20, 14));
   const segments = Array.from({ length: 12 }, () => {
     const mesh = new Mesh(segmentGeometry, skin);
@@ -558,7 +590,7 @@ export const gameSnake: PieceBuilder = (kit) => {
     head.add(eye, pupil);
   }
   board.add(head);
-  const fruitMaterial = keep(new MeshStandardMaterial({ color: 0xff3d5a, emissive: 0x4a0010, roughness: 0.3 }));
+  const fruitMaterial = keep(new MeshPhysicalMaterial({ color: 0xff3d5a, emissive: 0x4a0010, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }));
   const leafMaterial = keep(new MeshBasicMaterial({ color: 0x6fe08a }));
   const fruitGeometry = keep(new SphereGeometry(0.15, 18, 12));
   const leafGeometry = keep(new ConeGeometry(0.05, 0.14, 6));
@@ -698,13 +730,178 @@ export const gameSudoku: PieceBuilder = (kit) => {
 
 /* Fruit Slice */
 
-const FRUITS = [
-  { skin: 0xff9a3c, flesh: 0xffc56b, r: 0.34 },
-  { skin: 0x2f9e4f, flesh: 0xff4d6a, r: 0.46 },
-  { skin: 0xd8283c, flesh: 0xfff1d6, r: 0.32 },
-  { skin: 0x8a6a3a, flesh: 0x7fd65a, r: 0.27 },
-  { skin: 0xffe14d, flesh: 0xfff6b0, r: 0.3 },
+type FruitKind = "orange" | "melon" | "apple" | "kiwi" | "lemon";
+const FRUITS: { kind: FruitKind; skin: number; flesh: number; r: number; stretch: number; gloss: number }[] = [
+  { kind: "orange", skin: 0xff9a3c, flesh: 0xffb347, r: 0.34, stretch: 1, gloss: 0.45 },
+  { kind: "melon", skin: 0x2f9e4f, flesh: 0xff4d6a, r: 0.46, stretch: 1.22, gloss: 0.6 },
+  { kind: "apple", skin: 0xd8283c, flesh: 0xfff1d6, r: 0.32, stretch: 1, gloss: 1 },
+  { kind: "kiwi", skin: 0x8a6a3a, flesh: 0x7fd65a, r: 0.27, stretch: 1.15, gloss: 0 },
+  { kind: "lemon", skin: 0xffe14d, flesh: 0xfff07a, r: 0.3, stretch: 1.25, gloss: 0.4 },
 ];
+
+/** Wraps a hemisphere: dimpled citrus peel, striped melon rind, streaked apple, fuzzy kiwi. */
+function paintSkin(kind: FruitKind, skin: number) {
+  const rand = random(kind.length * 13);
+  const base = `#${skin.toString(16).padStart(6, "0")}`;
+  return paint(512, 256, (ctx) => {
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 512, 256);
+    if (kind === "melon") {
+      ctx.fillStyle = "#1c6b33";
+      for (let s = 0; s < 14; s++) {
+        const x0 = (s / 14) * 512;
+        ctx.beginPath();
+        ctx.moveTo(x0, 0);
+        for (let y = 0; y <= 256; y += 16) ctx.lineTo(x0 + Math.sin(y * 0.09 + s) * 7 + (rand() - 0.5) * 6, y);
+        for (let y = 256; y >= 0; y -= 16) ctx.lineTo(x0 + 14 + Math.sin(y * 0.09 + s) * 7 + (rand() - 0.5) * 6, y);
+        ctx.fill();
+      }
+    }
+    if (kind === "apple") {
+      const blush = ctx.createLinearGradient(0, 0, 0, 256);
+      blush.addColorStop(0, "rgba(120,10,30,0.55)");
+      blush.addColorStop(1, "rgba(255,190,80,0.35)");
+      ctx.fillStyle = blush;
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = "rgba(255,200,120,0.18)";
+      ctx.lineWidth = 2;
+      for (let s = 0; s < 70; s++) {
+        const x = rand() * 512;
+        ctx.beginPath();
+        ctx.moveTo(x, 256);
+        ctx.lineTo(x + (rand() - 0.5) * 10, 256 - 60 - rand() * 140);
+        ctx.stroke();
+      }
+    }
+    // Pores, dimples, lenticels or fuzz.
+    const dots = kind === "kiwi" ? 5000 : kind === "melon" ? 300 : 2200;
+    for (let d = 0; d < dots; d++) {
+      const light = rand() > 0.5;
+      ctx.fillStyle = kind === "kiwi" ? (light ? "rgba(190,150,100,0.35)" : "rgba(60,40,20,0.35)") : light ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.14)";
+      const size = kind === "kiwi" ? 1.2 : kind === "apple" ? 1 + rand() : 1.5 + rand() * 2;
+      ctx.beginPath();
+      ctx.arc(rand() * 512, rand() * 256, size, 0, TAU);
+      ctx.fill();
+    }
+  });
+}
+
+/** The face a blade reveals: segments, seeds and rind, each fruit its own. */
+function paintFlesh(kind: FruitKind, flesh: number) {
+  const rand = random(kind.length * 7);
+  const hex = `#${flesh.toString(16).padStart(6, "0")}`;
+  return paint(512, 512, (ctx) => {
+    ctx.translate(256, 256);
+    const disc = (r: number, fill: string | CanvasGradient) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fill();
+    };
+    if (kind === "orange" || kind === "lemon") {
+      disc(256, kind === "orange" ? "#ff8a24" : "#f5d021");
+      disc(238, "#fff4dc");
+      const n = kind === "orange" ? 10 : 9;
+      for (let s = 0; s < n; s++) {
+        const a0 = (s / n) * TAU + 0.035;
+        const a1 = ((s + 1) / n) * TAU - 0.035;
+        const wedge = ctx.createRadialGradient(0, 0, 20, 0, 0, 225);
+        wedge.addColorStop(0, "#fff6d8");
+        wedge.addColorStop(0.25, hex);
+        wedge.addColorStop(1, kind === "orange" ? "#ff9a2a" : "#ffe14d");
+        ctx.fillStyle = wedge;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos((a0 + a1) / 2) * 26, Math.sin((a0 + a1) / 2) * 26);
+        ctx.arc(0, 0, 222, a0, a1);
+        ctx.closePath();
+        ctx.fill();
+        // Juice vesicles.
+        ctx.strokeStyle = "rgba(255,255,255,0.22)";
+        ctx.lineWidth = 2;
+        for (let v = 0; v < 26; v++) {
+          const a = a0 + rand() * (a1 - a0);
+          const r = 50 + rand() * 160;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.lineTo(Math.cos(a) * (r + 18), Math.sin(a) * (r + 18));
+          ctx.stroke();
+        }
+      }
+      disc(22, "#fff6e4");
+    } else if (kind === "melon") {
+      disc(256, "#1f7a3a");
+      disc(236, "#d8f0b8");
+      const red = ctx.createRadialGradient(0, 0, 0, 0, 0, 222);
+      red.addColorStop(0, "#ff3d5e");
+      red.addColorStop(0.85, hex);
+      red.addColorStop(1, "#ff8a9a");
+      disc(222, red);
+      ctx.fillStyle = "#1a0d10";
+      for (let s = 0; s < 16; s++) {
+        const a = (s / 16) * TAU + rand() * 0.2;
+        const r = 110 + rand() * 40;
+        ctx.save();
+        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 13, 7, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (kind === "apple") {
+      disc(256, "#b01e30");
+      disc(244, hex);
+      ctx.strokeStyle = "rgba(200,170,110,0.5)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let s = 0; s <= 5; s++) {
+        const a = (s / 5) * TAU;
+        ctx.quadraticCurveTo(Math.cos(a - 0.6) * 30, Math.sin(a - 0.6) * 30, Math.cos(a) * 80, Math.sin(a) * 80);
+      }
+      ctx.stroke();
+      ctx.fillStyle = "#4a2a14";
+      for (let s = 0; s < 5; s++) {
+        const a = (s / 5) * TAU + 0.6;
+        ctx.save();
+        ctx.translate(Math.cos(a) * 45, Math.sin(a) * 45);
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 7, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      disc(256, "#6a4a28");
+      const green = ctx.createRadialGradient(0, 0, 40, 0, 0, 246);
+      green.addColorStop(0, "#c8f0a0");
+      green.addColorStop(0.4, hex);
+      green.addColorStop(1, "#4fae3a");
+      disc(246, green);
+      ctx.strokeStyle = "rgba(230,255,200,0.35)";
+      ctx.lineWidth = 2;
+      for (let s = 0; s < 60; s++) {
+        const a = (s / 60) * TAU;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 70, Math.sin(a) * 70);
+        ctx.lineTo(Math.cos(a) * 230, Math.sin(a) * 230);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#14100a";
+      for (let s = 0; s < 46; s++) {
+        const a = (s / 46) * TAU + rand() * 0.08;
+        const r = 82 + rand() * 18;
+        ctx.save();
+        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 3.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      disc(58, "#f2ffe0");
+    }
+  });
+}
 
 export const gameFruitSlice: PieceBuilder = (kit) => {
   const { keep } = kit;
@@ -717,13 +914,40 @@ export const gameFruitSlice: PieceBuilder = (kit) => {
   const xs = [-1.9, -0.95, 0.05, 1.0, 1.95];
   const hemisphere = new Map<number, SphereGeometry>();
   const disc = new Map<number, CircleGeometry>();
-  const fruits = FRUITS.map(({ skin, flesh, r }, i) => {
+  const stemGeometry = keep(new CylinderGeometry(0.014, 0.024, 0.16, 8));
+  stemGeometry.translate(0, 0.08, 0);
+  const leafShape = new Shape();
+  leafShape.moveTo(0, 0);
+  leafShape.quadraticCurveTo(0.09, 0.07, 0, 0.22);
+  leafShape.quadraticCurveTo(-0.09, 0.07, 0, 0);
+  const leafGeometry = keep(new ShapeGeometry(leafShape, 8));
+  const stemMaterial = keep(new MeshStandardMaterial({ color: 0x4a3020, roughness: 0.8 }));
+  const leafMaterial = keep(new MeshPhysicalMaterial({ color: 0x3f9a3a, roughness: 0.45, clearcoat: 0.5, side: DoubleSide, sheen: 0.5, sheenColor: new Color(0xb8ff9a) }));
+  const fruits = FRUITS.map(({ kind, skin, flesh, r, stretch, gloss }, i) => {
     if (!hemisphere.has(r)) {
-      hemisphere.set(r, keep(new SphereGeometry(r, 28, 14, 0, TAU, 0, Math.PI / 2)));
-      disc.set(r, keep(new CircleGeometry(r * 0.96, 28)));
+      hemisphere.set(r, keep(new SphereGeometry(r, 40, 20, 0, TAU, 0, Math.PI / 2)));
+      disc.set(r, keep(new CircleGeometry(r * 0.985, 40)));
     }
-    const skinMaterial = keep(new MeshStandardMaterial({ color: skin, roughness: 0.35, emissive: new Color(skin).multiplyScalar(0.15) }));
-    const fleshMaterial = keep(new MeshBasicMaterial({ color: flesh, side: DoubleSide }));
+    const peel = kit.texture(paintSkin(kind, skin));
+    const skinMaterial = keep(
+      new MeshPhysicalMaterial({
+        map: peel,
+        bumpMap: peel,
+        bumpScale: kind === "kiwi" ? 1.5 : 2.5,
+        roughness: lerp(0.7, 0.28, gloss),
+        clearcoat: gloss,
+        clearcoatRoughness: 0.25,
+        sheen: kind === "kiwi" ? 1 : 0,
+        sheenRoughness: 0.6,
+        sheenColor: new Color(0xd8b890),
+        emissive: new Color(skin).multiplyScalar(0.06),
+      }),
+    );
+    const face = kit.texture(paintFlesh(kind, flesh));
+    // Wet and slightly self-lit, so a fresh cut reads as juicy rather than painted.
+    const fleshMaterial = keep(
+      new MeshPhysicalMaterial({ map: face, emissiveMap: face, emissive: 0xffffff, emissiveIntensity: 0.28, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15, side: DoubleSide }),
+    );
     const holder = new Group();
     // Spins about the cut's normal so the cut stays on the swipe.
     const spinner = new Group();
@@ -734,6 +958,18 @@ export const gameFruitSlice: PieceBuilder = (kit) => {
       const cut = new Mesh(disc.get(r), fleshMaterial);
       cut.rotation.x = Math.PI / 2;
       half.add(cut);
+      half.scale.x = stretch;
+      if (dir > 0 && (kind === "apple" || kind === "orange")) {
+        const stem = new Mesh(stemGeometry, stemMaterial);
+        stem.position.y = r * 0.94;
+        stem.rotation.z = 0.25;
+        stem.scale.setScalar(kind === "apple" ? 1 : 0.45);
+        const leaf = new Mesh(leafGeometry, leafMaterial);
+        leaf.position.set(0.01, r * 0.97 + (kind === "apple" ? 0.1 : 0.03), 0);
+        leaf.rotation.set(0.5, 0.4, -1.1);
+        leaf.scale.setScalar(kind === "apple" ? 1 : 0.7);
+        half.add(stem, leaf);
+      }
       if (dir < 0) half.rotation.x = Math.PI;
       const pivot = new Group();
       pivot.add(half);
@@ -749,12 +985,16 @@ export const gameFruitSlice: PieceBuilder = (kit) => {
     return { holder, spinner, halves, juice, home, x, spin: random(i + 3)() * TAU };
   });
   const bomb = new Group();
-  bomb.add(new Mesh(keep(new SphereGeometry(0.32, 24, 16)), keep(new MeshStandardMaterial({ color: 0x1a1420, roughness: 0.25, metalness: 0.6 }))));
-  const fuse = new Mesh(keep(new CylinderGeometry(0.03, 0.03, 0.2, 6)), keep(new MeshBasicMaterial({ color: 0x8a7a6a })));
-  fuse.position.y = 0.38;
-  const spark = glowSprite(kit, "rgba(255,120,60,1)", 0.55);
-  spark.position.y = 0.5;
-  bomb.add(fuse, spark);
+  bomb.add(new Mesh(keep(new SphereGeometry(0.32, 40, 24)), keep(new MeshPhysicalMaterial({ color: 0x15111c, roughness: 0.32, metalness: 0.85, clearcoat: 0.6, clearcoatRoughness: 0.3 }))));
+  const collar = new Mesh(keep(new CylinderGeometry(0.1, 0.12, 0.1, 24)), keep(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.3 })));
+  collar.position.y = 0.32;
+  const fuse = new Mesh(
+    keep(new TubeGeometry(new CatmullRomCurve3([new Vector3(0, 0.36, 0), new Vector3(0.02, 0.46, 0), new Vector3(0.1, 0.52, 0.02), new Vector3(0.18, 0.5, 0.03)]), 16, 0.018, 6)),
+    keep(new MeshStandardMaterial({ color: 0xb8a68a, roughness: 0.9 })),
+  );
+  const spark = glowSprite(kit, "rgba(255,150,70,1)", 0.5);
+  spark.position.set(0.18, 0.5, 0.03);
+  bomb.add(collar, fuse, spark);
   bomb.position.set(-0.55, -0.85, 0.2);
   field.add(bomb);
   const bladeMaterial = keep(
@@ -828,7 +1068,9 @@ export const gameStacker: PieceBuilder = (kit) => {
   const tower = new Group();
   group.add(tower);
   const height = 0.3;
-  const box = keep(new BoxGeometry(1, 1, 1));
+  // A unit block with rounded corners and a bevel, so every edge catches a line of light.
+  const box = keep(slab(0.9, 0.9, 0.9, 0.07, 0.05));
+  box.rotateX(-Math.PI / 2);
   const from = new Color(0x5a3d8c);
   const mid = new Color(AMETHYST);
   const to = new Color(GOLD);
@@ -840,7 +1082,18 @@ export const gameStacker: PieceBuilder = (kit) => {
   const levels = offsets.map((offset, k) => {
     const alongX = k % 2 === 0;
     const color = k < 5 ? from.clone().lerp(mid, k / 5) : mid.clone().lerp(to, (k - 5) / 4);
-    const material = keep(new MeshStandardMaterial({ color, emissive: color.clone().multiplyScalar(0.25), roughness: 0.35, metalness: 0.15 }));
+    const material = keep(
+      new MeshPhysicalMaterial({
+        color,
+        emissive: color.clone().multiplyScalar(0.3),
+        roughness: 0.14,
+        metalness: 0.15,
+        clearcoat: 1,
+        clearcoatRoughness: 0.12,
+        iridescence: 0.35,
+        envMapIntensity: 1.6,
+      }),
+    );
     const prev = { width, depth, cx, cz };
     if (alongX) {
       width -= Math.abs(offset);
@@ -863,10 +1116,13 @@ export const gameStacker: PieceBuilder = (kit) => {
     tower.add(chip);
     return { mesh, chip, chipAt, at: new Vector3(cx, k * height, cz), alongX, cut: cutSize > 0.001 };
   });
-  const base = new Mesh(keep(slab(2.6, 2.6, 0.2, 0.3, 0.03)), keep(new MeshStandardMaterial({ color: 0x140d24, roughness: 0.4, metalness: 0.4 })));
+  const base = new Mesh(keep(slab(2.6, 2.6, 0.2, 0.3, 0.03)), keep(new MeshPhysicalMaterial({ color: 0x140d24, roughness: 0.3, metalness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.3 })));
   base.rotation.x = -Math.PI / 2;
   base.position.y = -height / 2 - 0.1;
-  tower.add(base);
+  const inlay = new Mesh(keep(new TorusGeometry(1.08, 0.012, 8, 96)), keep(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.25 })));
+  inlay.rotation.x = Math.PI / 2;
+  inlay.position.y = -height / 2 + 0.035;
+  tower.add(base, inlay);
   const first = 4;
   const glow = glowSprite(kit, "rgba(255,195,90,0.5)", 3);
   tower.add(glow);
@@ -876,7 +1132,7 @@ export const gameStacker: PieceBuilder = (kit) => {
     key: new Color(0xfff1dc),
     rim: new Color(AMETHYST),
     place(layout) {
-      group.scale.setScalar(layout === "tall" ? 0.85 : 1);
+      group.scale.setScalar(layout === "tall" ? 0.95 : 1.15);
     },
     update({ t, hold, clock, idle }) {
       const added = (levels.length - first) * hold;
@@ -905,7 +1161,7 @@ export const gameStacker: PieceBuilder = (kit) => {
         chip.rotation.set(alongX ? 0 : fall * 1.5, 0, alongX ? -fall * 1.5 : 0);
       });
       const top = first - 1 + added;
-      tower.position.y = -0.9 - top * height * 0.5;
+      tower.position.y = -0.55 - top * height * 0.5;
       tower.rotation.y = 0.65 + (idle ? clock * 0.12 : hold * 0.6);
       glow.position.y = top * height + 0.3;
       glow.material.opacity = smooth(0.85, 1, hold);

@@ -4,12 +4,16 @@ import {
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
+  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
+  NoColorSpace,
   OctahedronGeometry,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
 } from "three";
 import { THEME_IDS, THEMES } from "@/lib/themes";
 import { coverCards, glowSprite } from "./core";
@@ -165,41 +169,80 @@ const MEDAL_ICONS: ((ctx: CanvasRenderingContext2D) => void)[] = [
   },
 ];
 
-function medalFace(icon: (ctx: CanvasRenderingContext2D) => void) {
-  return paint(256, 256, (ctx) => {
-    const fade = ctx.createRadialGradient(100, 90, 10, 128, 128, 128);
-    fade.addColorStop(0, "#fff1c2");
-    fade.addColorStop(1, "#d98f1a");
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.translate(128, 128);
-    ctx.fillStyle = "#7a4a00";
+/** A height map for a medal's face: the icon stands proud of a finely ringed field (white = raised). */
+function medalRelief(icon: (ctx: CanvasRenderingContext2D) => void) {
+  return paint(512, 512, (ctx) => {
+    ctx.fillStyle = "#5a5a5a";
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = "#4a4a4a";
+    ctx.lineWidth = 2;
+    for (let r = 20; r < 256; r += 9) {
+      ctx.beginPath();
+      ctx.arc(256, 256, r, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.translate(256, 256);
+    ctx.scale(2, 2);
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = "#e8e8e8";
     icon(ctx);
   });
 }
+
+/** Lathe profile of a struck medal (radius, depth): recessed field, raised rim, rounded edge. */
+const MEDAL_PROFILE: [number, number][] = [
+  [0.001, 0.028],
+  [0.35, 0.028],
+  [0.37, 0.062],
+  [0.43, 0.07],
+  [0.465, 0.045],
+  [0.47, 0],
+  [0.465, -0.045],
+  [0.43, -0.07],
+  [0.37, -0.062],
+  [0.35, -0.028],
+  [0.001, -0.028],
+];
 
 export const achievements: PieceBuilder = (kit) => {
   const { keep } = kit;
   const group = new Group();
   const cabinet = new Group();
   group.add(cabinet);
-  const back = new Mesh(keep(slab(4.6, 2.6, 0.12, 0.24, 0.02)), keep(new MeshStandardMaterial({ color: 0x150d22, roughness: 0.45, metalness: 0.4 })));
+  // A velvet-lined display case in a thin gold frame.
+  const back = new Mesh(
+    keep(slab(4.6, 2.6, 0.12, 0.24, 0.02)),
+    keep(new MeshPhysicalMaterial({ color: 0x1c1030, roughness: 0.95, metalness: 0, sheen: 1, sheenRoughness: 0.45, sheenColor: new Color(0x7a5ab8), envMapIntensity: 0.6 })),
+  );
   back.position.z = -0.5;
   cabinet.add(back);
-  const discGeometry = keep(new CylinderGeometry(0.46, 0.46, 0.09, 56));
-  const rimGeometry = keep(new TorusGeometry(0.46, 0.05, 12, 56));
-  const gold = keep(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.22, envMapIntensity: 1.3 }));
+  const frameEdge = new Mesh(keep(slab(4.72, 2.72, 0.06, 0.28)), keep(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.3, envMapIntensity: 1.2 })));
+  frameEdge.position.z = -0.58;
+  cabinet.add(frameEdge);
+  const discGeometry = keep(new LatheGeometry(MEDAL_PROFILE.map(([r, z]) => new Vector2(r, z)), 72));
+  discGeometry.rotateX(Math.PI / 2);
+  const faceGeometry = keep(new CircleGeometry(0.352, 72));
+  // Struck metal by tier; the last medal is the one being earned.
+  const tiers = [0xc58a5a, 0xd9dde8, GOLD, GOLD];
   const ribbonGeometry = keep(slab(0.2, 0.7, 0.02, 0.02));
   const ribbonColors = [AMETHYST, ROSE, 0x4fd6ec, 0x8f86a3];
   const medals = [0, 1, 2, 0].map((icon, i) => {
     const medal = new Group();
-    const front = keep(new MeshStandardMaterial({ map: kit.texture(medalFace(MEDAL_ICONS[icon])), roughness: 0.35, metalness: 0.6 }));
-    const disc = new Mesh(discGeometry, [gold, front, front]);
-    disc.rotation.x = Math.PI / 2;
+    const metalMaterial = keep(new MeshStandardMaterial({ color: tiers[i], metalness: 1, roughness: 0.24, envMapIntensity: 1.35 }));
+    const relief = kit.texture(medalRelief(MEDAL_ICONS[icon]));
+    relief.colorSpace = NoColorSpace;
+    const faceMaterial = keep(new MeshStandardMaterial({ color: tiers[i], metalness: 1, roughness: 0.3, bumpMap: relief, bumpScale: 6, envMapIntensity: 1.35 }));
     const spinner = new Group();
-    spinner.add(disc, new Mesh(rimGeometry, gold));
+    spinner.add(new Mesh(discGeometry, metalMaterial));
+    for (const side of [1, -1]) {
+      const face = new Mesh(faceGeometry, faceMaterial);
+      face.position.z = side * 0.029;
+      if (side < 0) face.rotation.y = Math.PI;
+      spinner.add(face);
+    }
     medal.add(spinner);
-    const ribbonMaterial = keep(new MeshStandardMaterial({ color: ribbonColors[i], roughness: 0.6 }));
+    const ribbonMaterial = keep(new MeshPhysicalMaterial({ color: ribbonColors[i], roughness: 0.55, sheen: 1, sheenRoughness: 0.3, sheenColor: new Color(0xffffff) }));
     for (const dir of [1, -1]) {
       const ribbon = new Mesh(ribbonGeometry, ribbonMaterial);
       ribbon.position.set(dir * 0.13, 0.72, -0.1);
@@ -215,9 +258,10 @@ export const achievements: PieceBuilder = (kit) => {
   burst.position.z = -0.2;
   cabinet.add(burst);
   const coinGeometry = keep(new CylinderGeometry(0.11, 0.11, 0.025, 28));
+  const coinGold = keep(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.22, envMapIntensity: 1.3 }));
   const rand = random(23);
   const coins = Array.from({ length: 10 }, () => {
-    const coin = new Mesh(coinGeometry, gold);
+    const coin = new Mesh(coinGeometry, coinGold);
     cabinet.add(coin);
     return { coin, vx: (rand() * 2 - 1) * 1.2, vy: 1.4 + rand() * 1.2, vz: 0.6 + rand() * 0.6, spin: 3 + rand() * 5 };
   });

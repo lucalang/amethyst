@@ -72,6 +72,31 @@
   align-items: center;
   gap: 1.25rem;
 }
+.tour-switch {
+  display: inline-flex;
+  padding: 0.1875rem;
+  border: 1px solid rgb(var(--accent-rgb) / 0.3);
+  border-radius: 999px;
+  background: rgb(3 2 6 / 0.5);
+}
+.tour-switch-option {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.125rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tour-dim);
+  transition: background-color 0.2s, color 0.2s;
+}
+.tour-switch-option:hover {
+  color: var(--tour-ink);
+}
+.tour-switch-option[aria-current="page"] {
+  background: rgb(var(--accent-rgb) / 0.3);
+  color: var(--tour-ink);
+}
 .tour-count {
   font-family: var(--tour-mono);
   font-size: 0.75rem;
@@ -89,52 +114,97 @@
   opacity: 0.85;
 }
 
-/* Chapter rail */
+/* Chapter rail: hairline ticks on the right edge, out of the scene's way. Only the current
+   chapter is named; hovering or focusing the rail names them all over a soft shade. */
 .tour-rail {
   position: fixed;
-  right: var(--tour-pad);
+  right: clamp(0.75rem, 1.6vw, 1.75rem);
   top: 50%;
   z-index: 15;
   translate: 0 -50%;
 }
+.tour-rail::before {
+  content: "";
+  position: absolute;
+  inset: -2rem -2rem -2rem -14rem;
+  z-index: -1;
+  background: radial-gradient(70% 60% at 100% 50%, rgb(3 2 6 / 0.88), transparent);
+  opacity: 0;
+  transition: opacity 0.35s;
+  pointer-events: none;
+}
+.tour-rail:hover::before,
+.tour-rail:focus-within::before {
+  opacity: 1;
+}
 .tour-rail ol {
   display: grid;
-  gap: 0.25rem;
 }
 .tour-rail a {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  min-height: 2rem;
+  gap: 0.875rem;
+  min-height: 1.125rem;
   padding: 0 0.25rem;
   border-radius: 0.375rem;
   font-family: var(--tour-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.14em;
+  font-size: 0.625rem;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgb(236 232 244 / 0.62);
+  color: rgb(236 232 244 / 0.7);
+  text-shadow: 0 1px 8px rgb(3 2 6 / 0.9);
   transition: color 0.3s;
 }
 .tour-rail a:hover,
+.tour-rail a:focus-visible,
 .tour-rail a[aria-current] {
   color: var(--tour-ink);
 }
+.tour-rail-label {
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0.375rem 0;
+  transition: opacity 0.3s, translate 0.3s;
+}
+.tour-rail a[aria-current] .tour-rail-label,
+.tour-rail:hover .tour-rail-label,
+.tour-rail:focus-within .tour-rail-label {
+  opacity: 1;
+  translate: 0 0;
+}
+.tour-rail:hover a:not(:hover, [aria-current]) .tour-rail-label,
+.tour-rail:focus-within a:not(:focus-visible, [aria-current]) .tour-rail-label {
+  opacity: 0.62;
+}
+/* The number stays for screen readers and hover; the tick is what shows. */
+.tour-rail-index {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0;
+}
 .tour-rail-index::after {
   content: "";
-  display: inline-block;
-  width: 1.5rem;
+  width: 0.75rem;
   height: 1px;
-  margin-left: 0.75rem;
-  vertical-align: middle;
   background: currentColor;
-  opacity: 0.5;
-  transition: width 0.3s, opacity 0.3s;
+  opacity: 0.45;
+  transition: width 0.35s, opacity 0.35s, background-color 0.35s;
+}
+.tour-rail a:hover .tour-rail-index::after {
+  width: 1.25rem;
+  opacity: 0.9;
 }
 .tour-rail a[aria-current] .tour-rail-index::after {
-  width: 2.75rem;
+  width: 2rem;
+  height: 2px;
   opacity: 1;
-  background: var(--amethyst);
+  background: linear-gradient(90deg, var(--amethyst), var(--rose));
+}
+@media (max-height: 30rem) {
+  .tour-rail {
+    display: none;
+  }
 }
 
 /* Chapters */
@@ -176,7 +246,32 @@
 }
 .tour-title {
   --d: 1;
-  clip-path: inset(-0.5em calc((1 - var(--in)) * 100%) -0.5em -0.5em);
+}
+/* Headings rise line by line, each out of its own mask: the title, then its accent. */
+.tour-line {
+  --k: 0;
+  display: block;
+  overflow: clip;
+  /* Room for ascents and descenders inside the mask, given back so the line spacing stays the same. */
+  padding: 0.1em 0.3em 0.22em 0;
+  margin: -0.1em -0.3em -0.22em 0;
+}
+.tour-line + .tour-line {
+  --k: 1;
+}
+.tour-line > span {
+  --line-in: clamp(0, calc((var(--enter, 1) - (1 + var(--k) * 0.9) * 0.1) / 0.55), 1);
+  /* Inline-block: wraps like text, and the accent's gradient spans just its words. */
+  display: inline-block;
+  translate: 0 calc((1 - var(--line-in)) * 110%);
+}
+/* The gradient is clipped to the glyphs, so its box must reach the descenders (g, y, p). */
+.tour-line > .tour-accent {
+  padding-block: 0.06em 0.2em;
+  margin-block: -0.06em -0.2em;
+}
+.tour[data-motion="off"] .tour-line > span {
+  translate: none;
 }
 .tour-body {
   --d: 2;
@@ -425,17 +520,22 @@ h2.tour-title {
   }
 }
 
-@media (max-height: 34rem) {
-  .tour-rail-label {
-    display: none;
-  }
-  .tour-rail a {
-    min-height: 1.5rem;
-  }
-}
-
 @media (max-width: 30rem) {
   .tour-count {
+    display: none;
+  }
+  .tour-bar-end {
+    gap: 0.75rem;
+  }
+  .tour-switch-option {
+    padding: 0 0.625rem;
+  }
+  .tour-bar-end .tour-link,
+  .tour-switch-option {
+    white-space: nowrap;
+  }
+  /* The gem alone: the tour switch needs the room (the link keeps its aria-label). */
+  .tour-brand > span > span:last-child {
     display: none;
   }
 }

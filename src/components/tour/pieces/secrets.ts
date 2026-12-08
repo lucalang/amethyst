@@ -10,6 +10,7 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   LatheGeometry,
   LineBasicMaterial,
   LineSegments,
@@ -17,6 +18,7 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Object3D,
   OctahedronGeometry,
   PlaneGeometry,
   Points,
@@ -26,6 +28,7 @@ import {
   SphereGeometry,
   TorusGeometry,
   Vector2,
+  Vector3,
 } from "three";
 import { radialTexture } from "@/components/showcase/three-kit";
 import { coverCards, glowSprite } from "./core";
@@ -452,6 +455,284 @@ export const sanctum: PieceBuilder = (kit) => {
       });
       position.needsUpdate = true;
       embers.visible = enter > 0.05;
+    },
+  };
+};
+
+const GEM_A = 0xa774ff;
+const GEM_B = 0xff6ad5;
+const GEM_C = 0x7ee8ff;
+const GEO_FONT = "system-ui, sans-serif";
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+/** The Admin Dashboard in its Geode design: a console lit from a split geode, the audit log filling in and a queued override that a gem carries out. */
+export const adminDashboard: PieceBuilder = (kit) => {
+  const { keep } = kit;
+  const group = new Group();
+  const cave = new Group();
+  group.add(cave);
+
+  // The geode: a rough half shell lined with crystals that point into its hollow.
+  const R = 2.5;
+  const shellGeometry = keep(new SphereGeometry(R + 0.12, 48, 24, 0, TAU, 0, Math.PI / 2));
+  shellGeometry.rotateX(-Math.PI / 2);
+  const shell = new Mesh(shellGeometry, keep(new MeshStandardMaterial({ color: 0x1b1424, roughness: 0.95, metalness: 0.1, side: DoubleSide, flatShading: true })));
+  shell.position.z = -1.6;
+  const lip = new Mesh(keep(new TorusGeometry(R + 0.05, 0.16, 10, 72)), keep(new MeshStandardMaterial({ color: 0x2c2238, roughness: 0.8, metalness: 0.2, flatShading: true })));
+  lip.position.z = -1.6;
+  cave.add(shell, lip);
+  const crystalMaterial = keep(
+    new MeshPhysicalMaterial({ color: 0xffffff, emissive: 0x2a1250, emissiveIntensity: 0.6, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, flatShading: true }),
+  );
+  const crystalCount = kit.layout === "tall" ? 110 : 170;
+  const crystals = new InstancedMesh(keep(new OctahedronGeometry(1, 0)), crystalMaterial, crystalCount);
+  const rand = random(29);
+  const dummy = new Object3D();
+  const centre = new Vector3(0, 0, -1.6);
+  const palette = [GEM_A, GEM_B, GEM_C, GEM_A, 0xd9c8ff].map((hex) => new Color(hex));
+  for (let i = 0; i < crystalCount; i++) {
+    // Even spread over the back hemisphere (z <= 0), kept off the rim.
+    const z = -(0.12 + rand() * 0.88);
+    const a = rand() * TAU;
+    const r = Math.sqrt(1 - z * z);
+    const size = 0.1 + rand() * 0.14;
+    const length = size * (2.4 + rand() * 2.2);
+    // Root each crystal in the shell: the octahedron reaches `length` both ways from its centre.
+    const depth = R - length * 0.9 - rand() * 0.1;
+    dummy.position.set(Math.cos(a) * r * depth, Math.sin(a) * r * depth, z * depth - 1.6);
+    dummy.lookAt(centre);
+    dummy.scale.set(size, size, length);
+    dummy.updateMatrix();
+    crystals.setMatrixAt(i, dummy.matrix);
+    crystals.setColorAt(i, palette[Math.floor(rand() * palette.length)]);
+  }
+  cave.add(crystals);
+  const caveGlow = glowSprite(kit, "rgba(167,116,255,0.6)", 5.5);
+  caveGlow.position.set(0, 0, -2.6);
+  cave.add(caveGlow);
+
+  // The console: header, tabs, the four counters and an activity chart, painted once.
+  const consoleFace = kit.texture(
+    paint(1024, 640, (ctx) => {
+      const bg = ctx.createLinearGradient(0, 0, 0, 640);
+      bg.addColorStop(0, "#160d2c");
+      bg.addColorStop(1, "#0b0614");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1024, 640);
+      const iris = ctx.createLinearGradient(0, 0, 1024, 0);
+      iris.addColorStop(0, "#7ee8ff");
+      iris.addColorStop(0.5, "#a774ff");
+      iris.addColorStop(1, "#ff6ad5");
+      ctx.strokeStyle = iris;
+      ctx.lineWidth = 6;
+      roundRect(ctx, 6, 6, 1012, 628, 34);
+      ctx.stroke();
+      ctx.fillStyle = "#f2eefa";
+      ctx.font = `800 46px ${GEO_FONT}`;
+      ctx.fillText("Admin Dashboard", 52, 86);
+      ctx.fillStyle = "rgba(255,211,107,0.16)";
+      roundRect(ctx, 830, 50, 140, 44, 22);
+      ctx.fill();
+      ctx.fillStyle = "#ffd36b";
+      ctx.font = `700 24px ${GEO_FONT}`;
+      ctx.fillText("Geode", 866, 81);
+      let x = 52;
+      ["Overview", "Overrides", "Access", "Players", "Audit"].forEach((tab, i) => {
+        ctx.font = `600 24px ${GEO_FONT}`;
+        const w = ctx.measureText(tab).width + 40;
+        if (i === 0) {
+          ctx.fillStyle = "rgba(167,116,255,0.35)";
+          roundRect(ctx, x, 116, w, 46, 23);
+          ctx.fill();
+        }
+        ctx.fillStyle = i === 0 ? "#f2eefa" : "#a39cb4";
+        ctx.fillText(tab, x + 20, 147);
+        x += w + 12;
+      });
+      [
+        ["Admins", "3", "#a774ff"],
+        ["Queued overrides", "2", "#ffd36b"],
+        ["Overrides used", "14", "#ff6ad5"],
+        ["Audit entries", "286", "#7ee8ff"],
+      ].forEach(([label, value, color], i) => {
+        const tx = 52 + i * 232;
+        ctx.fillStyle = "rgba(255,255,255,0.05)";
+        roundRect(ctx, tx, 192, 212, 150, 22);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.fillRect(tx + 22, 214, 34, 6);
+        ctx.fillStyle = "#f2eefa";
+        ctx.font = `800 58px ${GEO_FONT}`;
+        ctx.fillText(value, tx + 22, 286);
+        ctx.fillStyle = "#cfc7df";
+        ctx.font = `500 21px ${GEO_FONT}`;
+        ctx.fillText(label, tx + 22, 322);
+      });
+      ctx.fillStyle = "#a39cb4";
+      ctx.font = `600 22px ${GEO_FONT}`;
+      ctx.fillText("Activity", 52, 396);
+      const bars = [0.35, 0.5, 0.42, 0.7, 0.55, 0.82, 0.6, 0.95, 0.72, 0.66, 0.88, 0.5, 0.78, 1];
+      bars.forEach((h, i) => {
+        const bar = ctx.createLinearGradient(0, 600, 0, 600 - h * 170);
+        bar.addColorStop(0, "#a774ff");
+        bar.addColorStop(1, i === bars.length - 1 ? "#7ee8ff" : "#ff6ad5");
+        ctx.fillStyle = bar;
+        roundRect(ctx, 52 + i * 66, 600 - h * 170, 44, h * 170, 10);
+        ctx.fill();
+      });
+    }),
+  );
+  const glass = keep(new MeshStandardMaterial({ color: 0x241a38, metalness: 0.6, roughness: 0.25 }));
+  const screen = new Mesh(keep(slab(2.9, 1.82, 0.08, 0.12, 0.02)), [
+    keep(new MeshStandardMaterial({ map: consoleFace, emissiveMap: consoleFace, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.35 })),
+    glass,
+  ]);
+  const consoleGroup = new Group();
+  consoleGroup.add(screen);
+  cave.add(consoleGroup);
+
+  // The audit log: one row per change, sliding in beside the console.
+  const AUDIT: [string, string, string][] = [
+    ["#ffd36b", "queued a Coin Slots override", "now"],
+    ["#a774ff", "granted admin access", "4m"],
+    ["#7ee8ff", "used a Lootbox override", "12m"],
+    ["#ff6ad5", "changed an admin role", "1h"],
+  ];
+  const rowGeometry = keep(slab(1.5, 0.26, 0.04, 0.08));
+  const rows = AUDIT.map(([color, action, when], i) => {
+    const face = kit.texture(
+      paint(576, 100, (ctx) => {
+        ctx.fillStyle = "#130b24";
+        ctx.fillRect(0, 0, 576, 100);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(40, 50, 11, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = "#f2eefa";
+        ctx.font = `600 27px ${GEO_FONT}`;
+        ctx.fillText(action, 68, 60);
+        ctx.fillStyle = "#a39cb4";
+        ctx.font = `500 24px ${GEO_FONT}`;
+        ctx.textAlign = "right";
+        ctx.fillText(when, 548, 60);
+      }),
+    );
+    const row = new Mesh(rowGeometry, [keep(new MeshStandardMaterial({ map: face, emissiveMap: face, emissive: 0xffffff, emissiveIntensity: 0.7, roughness: 0.4 })), glass]);
+    cave.add(row);
+    return { row, i };
+  });
+
+  // The queued override: the card that the gem lifts off.
+  const cardFace = kit.texture(
+    paint(512, 320, (ctx) => {
+      ctx.fillStyle = "#1a0f2e";
+      ctx.fillRect(0, 0, 512, 320);
+      ctx.strokeStyle = "#ffd36b";
+      ctx.lineWidth = 6;
+      roundRect(ctx, 6, 6, 500, 308, 30);
+      ctx.stroke();
+      ctx.fillStyle = "#a39cb4";
+      ctx.font = `700 24px ${GEO_FONT}`;
+      ctx.fillText("NEXT COIN SLOTS SPIN", 40, 70);
+      ctx.fillStyle = "#ffd36b";
+      ctx.font = `800 76px ${GEO_FONT}`;
+      ctx.fillText("Jackpot", 40, 168);
+      ctx.fillStyle = "rgba(126,232,255,0.16)";
+      roundRect(ctx, 40, 212, 232, 56, 28);
+      ctx.fill();
+      ctx.fillStyle = "#7ee8ff";
+      ctx.font = `700 26px ${GEO_FONT}`;
+      ctx.fillText("Queued for you", 62, 249);
+    }),
+  );
+  const cardMaterial = keep(new MeshStandardMaterial({ map: cardFace, emissiveMap: cardFace, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.35 }));
+  const card = new Mesh(keep(slab(1.28, 0.8, 0.05, 0.1, 0.01)), [cardMaterial, glass]);
+  cave.add(card);
+
+  // The gem that carries the override out, and the shards it bursts into.
+  const gemMaterial = keep(
+    new MeshPhysicalMaterial({ color: 0xe8dcff, emissive: GEM_A, emissiveIntensity: 0.55, roughness: 0.05, metalness: 0.1, clearcoat: 1, flatShading: true }),
+  );
+  const gem = new Mesh(keep(new OctahedronGeometry(0.26, 0)), gemMaterial);
+  gem.scale.set(1, 1.45, 1);
+  const gemGlow = glowSprite(kit, "rgba(126,232,255,0.7)", 1.6);
+  cave.add(gem, gemGlow);
+  const shardGeometry = keep(new OctahedronGeometry(0.07, 0));
+  const shards = Array.from({ length: 14 }, (_, i) => {
+    const color = [GEM_A, GEM_B, GEM_C][i % 3];
+    const shard = new Mesh(shardGeometry, keep(new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, flatShading: true })));
+    const a = (i / 14) * TAU + rand() * 0.3;
+    cave.add(shard);
+    return { shard, dir: new Vector3(Math.cos(a), Math.sin(a) * 0.8, 0.3 + rand() * 0.5).normalize(), speed: 1.4 + rand() * 1.1 };
+  });
+  const ripple = new Mesh(keep(new RingGeometry(0.9, 1, 72)), keep(new MeshBasicMaterial({ color: GEM_C, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide })));
+  cave.add(ripple);
+
+  // Where things sit: the card beside the console when wide, the audit log under it (the chapter rail owns the right edge).
+  const at = { card: new Vector3(), rows: new Vector3(), rowStep: 0.3, rowTurn: 0, cardTurn: 0.34, burst: new Vector3() };
+  const burstAt = at.burst;
+
+  return {
+    group,
+    key: new Color(0xeee4ff),
+    rim: new Color(GEM_C),
+    place(layout) {
+      const tall = layout === "tall";
+      cave.scale.setScalar(tall ? 0.62 : 0.72);
+      cave.rotation.y = tall ? 0 : -0.12;
+      consoleGroup.position.set(0, tall ? 0.55 : 0.5, 0.3);
+      at.card.set(tall ? -0.78 : -2.25, tall ? -1.15 : -0.2, 0.75);
+      at.rows.set(tall ? 0.72 : 0.55, tall ? -0.9 : -0.72, 0.85);
+      at.rowStep = 0.3;
+      at.rowTurn = 0;
+      at.cardTurn = tall ? 0 : 0.34;
+      at.burst.set(0, tall ? 1.95 : 1.75, 0.9);
+    },
+    update({ t, hold, clock, idle }) {
+      const enter = easeOut(smooth(-0.8, -0.1, t));
+      const sway = idle ? Math.sin(clock * 0.5) * 0.04 : 0;
+      consoleGroup.scale.setScalar(Math.max(0.001, enter));
+      consoleGroup.rotation.set(idle ? Math.sin(clock * 0.7) * 0.02 : 0, sway, 0);
+      crystals.rotation.z = (idle ? clock * 0.03 : 0) + hold * 0.25;
+      for (const { row, i } of rows) {
+        const k = easeOut(smooth(0.04 + i * 0.07, 0.18 + i * 0.07, hold));
+        row.position.set(at.rows.x + (1 - k) * 1.2, at.rows.y - i * at.rowStep, at.rows.z);
+        row.rotation.y = at.rowTurn;
+        row.scale.set(Math.max(0.001, k), Math.max(0.001, k), 1);
+      }
+      // The override lights up, is pressed, and its gem rises to burst over the console.
+      const lit = smooth(0.3, 0.42, hold);
+      const press = Math.sin(smooth(0.42, 0.52, hold) * Math.PI);
+      card.position.set(at.card.x, at.card.y + (idle ? Math.sin(clock * 1.2) * 0.04 : 0), at.card.z - press * 0.12);
+      card.rotation.set(0, at.cardTurn, 0);
+      card.scale.setScalar(Math.max(0.001, easeOut(smooth(-0.6, -0.05, t))));
+      cardMaterial.emissiveIntensity = 0.6 + lit * 0.5;
+      const rise = easeInOut(smooth(0.5, 0.8, hold));
+      gem.position.set(lerp(at.card.x, burstAt.x, rise), lerp(at.card.y + 0.55, burstAt.y, rise) + Math.sin(rise * Math.PI) * 0.4, lerp(at.card.z + 0.2, burstAt.z, rise));
+      gem.rotation.y = rise * TAU * 2 + (idle ? clock : 0);
+      const shown = smooth(0.48, 0.55, hold) * (1 - smooth(0.8, 0.83, hold));
+      gem.scale.set(shown, shown * 1.45, shown);
+      gem.visible = shown > 0.001;
+      gemGlow.position.copy(gem.position);
+      gemGlow.material.opacity = shown * 0.9;
+      const burst = smooth(0.8, 1, hold);
+      for (const { shard, dir, speed } of shards) {
+        shard.visible = burst > 0 && burst < 1;
+        shard.position.copy(burstAt).addScaledVector(dir, easeOut(burst) * speed);
+        shard.rotation.set(burst * 6, burst * 4, 0);
+        shard.scale.setScalar(Math.max(0.001, 1 - burst));
+      }
+      ripple.visible = burst > 0 && burst < 1;
+      ripple.position.copy(burstAt);
+      ripple.scale.setScalar(0.3 + easeOut(burst) * 2.6);
+      ripple.material.opacity = (1 - burst) * 0.85;
+      const surge = Math.sin(smooth(0.8, 0.98, hold) * Math.PI);
+      crystalMaterial.emissiveIntensity = 0.6 + surge * 1.2 + (idle ? Math.sin(clock * 1.3) * 0.12 : 0);
+      caveGlow.material.opacity = (0.55 + surge * 0.45) * enter;
     },
   };
 };
