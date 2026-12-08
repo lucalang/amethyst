@@ -38,8 +38,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
     // Build workers default to the host's core count, not the container's: on large build hosts that runs dozens
-    // of workers in an 8 GB machine and the build stalls. Matches Vercel's 4 vCPU build machines.
-    cpus: 4,
+    // of workers in an 8 GB machine and the build stalls. Matches Vercel's 2-core build machines.
+    cpus: 2,
+    // Vercel restores the Turbopack cache from the previous deployment. Building on a stale cache peaks at ~11 GB
+    // (vs ~4.5 GB cold), which swaps the 8 GB build machine until the 45-minute timeout. Always build cold.
+    turbopackFileSystemCacheForBuild: false,
   },
   async redirects() {
     return [
