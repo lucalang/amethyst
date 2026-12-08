@@ -2125,6 +2125,10 @@
   display: block;
   pointer-events: none;
   transform-origin: 50% 100%;
+}
+/* Also beats `.art-frame[data-depth]` (sculpted frames' mouse tilt), which would otherwise replace the lift. */
+.home-fan-card,
+.home-fan-card.art-frame[data-depth] {
   transform: translate3d(
       0,
       calc(var(--fan-hover) * var(--fan-lift) * -1 * var(--fan-motion)),
@@ -3756,7 +3760,8 @@
 :root:is([data-motion="off"], [data-motion="subtle"]) .art-frame-motif [data-glow] {
   animation: none;
 }
-:root:is([data-motion="off"], [data-motion="subtle"]) .art-frame[data-depth] {
+/* Fan cards keep their own (motion-scaled) lift. */
+:root:is([data-motion="off"], [data-motion="subtle"]) .art-frame[data-depth]:not(.home-fan-card) {
   transform: none;
 }
 @media (prefers-reduced-motion: reduce) {

@@ -323,6 +323,9 @@ function Workspace({
     const place = (folderId: string | null) => (folderId ? `“${byId.get(folderId)?.name ?? "folder"}”` : "the workspace root");
     try {
       await apiFetch(`/api/nodes/${id}`, { method: "PATCH", json: { parentId } });
+      // Pin the open folders as they are: otherwise the open file's new ancestors would be revealed,
+      // expanding a destination folder that was collapsed.
+      if (!userExpanded) setUserExpanded(new Set(expanded));
       setNodes((previous) => previous.map((candidate) => (candidate.id === id ? { ...candidate, parentId } : candidate)));
       offerUndo({
         message: `Moved “${node.name}” to ${place(parentId)}`,
