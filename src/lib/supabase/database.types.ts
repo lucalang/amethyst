@@ -308,6 +308,12 @@ export type Database = {
               Update: { id?: string; user_id?: string; bet?: number; mine_count?: number; mines?: number[]; revealed?: number[]; status?: string; multiplier?: number; payout?: number; balance_after?: number | null; created_at?: string; settled_at?: string | null }
               Relationships: [{ foreignKeyName: "mines_rounds_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] }]
             },
+            "towers_rounds": {
+              Row: { id: string; user_id: string; bet: number; difficulty: string; traps: number[]; picks: number[]; status: string; multiplier: number; payout: number; balance_after: number | null; created_at: string; settled_at: string | null }
+              Insert: { id: string; user_id: string; bet: number; difficulty: string; traps: number[]; picks?: number[]; status?: string; multiplier?: number; payout?: number; balance_after?: number | null; created_at?: string; settled_at?: string | null }
+              Update: { id?: string; user_id?: string; bet?: number; difficulty?: string; traps?: number[]; picks?: number[]; status?: string; multiplier?: number; payout?: number; balance_after?: number | null; created_at?: string; settled_at?: string | null }
+              Relationships: [{ foreignKeyName: "towers_rounds_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] }]
+            },
             "arcade_reward_rules": {
               Row: { game: string; variant: string; min_score: number; min_seconds: number; points_per_coin: number; flat_coins: number; max_coins: number; max_score_per_second: number; score_allowance: number; max_score: number }
               Insert: { game: string; variant?: string; min_score?: number; min_seconds?: number; points_per_coin?: number; flat_coins?: number; max_coins: number; max_score_per_second: number; score_allowance?: number; max_score: number }
@@ -916,6 +922,18 @@ isOneToOne: false
 { Args: { "p_round": string }; Returns: Json
                            },
 "mines_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"towers_start":
+{ Args: { "p_round": string,"p_bet": number,"p_difficulty": string }; Returns: Json
+                           },
+"towers_pick":
+{ Args: { "p_round": string,"p_floor": number,"p_tile": number }; Returns: Json
+                           },
+"towers_cashout":
+{ Args: { "p_round": string }; Returns: Json
+                           },
+"towers_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "set_game_cosmetic":

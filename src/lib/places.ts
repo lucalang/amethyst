@@ -1,6 +1,7 @@
 import {
   Award,
   Bomb,
+  Castle,
   BookOpen,
   CalendarDays,
   Coins,
@@ -86,6 +87,7 @@ const ARCADE_PLACES: [string, string, LucideIcon, string?][] = [
   ["/arcade/plinko", "Plinko", Triangle, "gambling pegs drop"],
   ["/arcade/crash", "Crash", Rocket, "gambling rocket multiplier"],
   ["/arcade/mines", "Mines", Bomb, "gambling minefield gems"],
+  ["/arcade/towers", "Towers", Castle, "gambling tower climb floors traps"],
   ["/arcade?shelf=gambling", "Gambling", Dices, "casino coin games"],
 ];
 

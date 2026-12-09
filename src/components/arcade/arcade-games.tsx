@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Bomb, Cherry, Dices, Flame, Gamepad2, Layers, Play, Rocket, RotateCcw, Sparkles, Triangle, Trophy } from "lucide-react";
+import { Bomb, Castle, Cherry, Dices, Flame, Gamepad2, Layers, Play, Rocket, RotateCcw, Sparkles, Triangle, Trophy } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { DailyCountdown } from "@/components/arcade/daily";
 import { ARCADE_CABINETS, ArcadePreview } from "@/components/arcade/previews";
@@ -144,6 +144,7 @@ const GAMBLING = [
   { href: "/arcade/plinko", title: "Plinko", genre: "Drop", icon: Triangle, hue: "#c084fc", blurb: "Drop a gem through the pegs into a payout slot. Pick 8, 12 or 16 rows and how risky the board is." },
   { href: "/arcade/crash", title: "Crash", genre: "Timing", icon: Rocket, hue: "#fb7185", blurb: "Cash out while the multiplier climbs, before the rocket crashes. Set an auto cash-out if you like." },
   { href: "/arcade/mines", title: "Mines", genre: "Nerve", icon: Bomb, hue: "#fbbf24", blurb: "Uncover gems for a bigger multiplier and cash out any time. Hit a mine and the bet is lost." },
+  { href: "/arcade/towers", title: "Towers", genre: "Climb", icon: Castle, hue: "#34d399", blurb: "Climb eight floors by picking safe tiles and cash out any time. Five difficulties, from Easy to Master." },
 ];
 
 /**

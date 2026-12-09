@@ -51,6 +51,40 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-09-towers",
+    date: "2026-12-09",
+    title: "Towers",
+    intro: "A new gambling game: climb a tower floor by floor, dodging traps, and cash out whenever you like.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Towers", text: "Pick a safe tile on each of eight floors for a bigger multiplier. Five difficulties, up to about 63,000× on Master." },
+      { kind: "fixed", feature: "Mines", text: "Changing the number of mines after a round now shows straight away." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Towers",
+          body: "Each floor is a row of tiles hiding traps. Pick a safe tile to climb a floor and raise the multiplier, cash out after any floor, or hit a trap and lose the bet. Reaching the top cashes out for you.",
+          points: [
+            "Easy has 4 tiles and 1 trap a floor; Medium 3 and 1; Hard 2 and 1; Expert 3 and 2; Master 4 and 3.",
+            "The top floor pays about 9.7× on Easy, 25× on Medium, 248× on Hard, 6,364× on Expert and 63,569× on Master.",
+            "Same bets as Mines, from 10 to 100,000 coins, with exact odds for every floor and Session Profits/Losses.",
+            "A climb in progress waits for you if you leave, and the traps are revealed when it ends.",
+          ],
+          where: "Arcade → Gambling → Towers",
+          link: { href: "/arcade/towers", label: "Play Towers" },
+        },
+      ],
+      fixed: [
+        {
+          title: "Mines count after a round",
+          body: "After a round ended, changing the number of mines didn't show on screen, and the next round quietly used the new count. The picker now shows the count your next round will use.",
+          where: "Arcade → Mines",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-09-season-2-deep-current",
     date: "2026-12-09",
     title: "Season 2: Deep Current",

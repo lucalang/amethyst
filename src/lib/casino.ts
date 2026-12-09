@@ -148,6 +148,56 @@ export function minesChance(mines: number, safe: number) {
   return value;
 }
 
+/* Towers (supabase/migrations/20261222003800_towers.sql) */
+
+export const TOWERS_FLOORS = 8;
+export const TOWERS_BETS = MINES_BETS;
+export const TOWERS_DIFFICULTIES = ["easy", "medium", "hard", "expert", "master"] as const;
+export type TowersDifficulty = (typeof TOWERS_DIFFICULTIES)[number];
+/** Tiles on each floor and how many of them are traps. */
+export const TOWERS_SHAPES: Record<TowersDifficulty, { label: string; tiles: number; traps: number }> = {
+  easy: { label: "Easy", tiles: 4, traps: 1 },
+  medium: { label: "Medium", tiles: 3, traps: 1 },
+  hard: { label: "Hard", tiles: 2, traps: 1 },
+  expert: { label: "Expert", tiles: 3, traps: 2 },
+  master: { label: "Master", tiles: 4, traps: 3 },
+};
+export const isTowersDifficulty = (value: string): value is TowersDifficulty => (TOWERS_DIFFICULTIES as readonly string[]).includes(value);
+export type TowersRound = {
+  roundId: string;
+  bet: number;
+  difficulty: TowersDifficulty;
+  /** The tile picked on each floor climbed, bottom first; a lost round ends on its trap. */
+  picks: number[];
+  status: MinesStatus;
+  multiplier: number;
+  nextMultiplier: number | null;
+  /** One bitmask per floor, bottom first (bit i = tile i is a trap). Hidden (null) while the round is active. */
+  traps: number[] | null;
+  payout: number;
+  net: number;
+  balanceAfter: number | null;
+  createdAt: string;
+};
+export type TowersResult = TowersRound & { balance: number; replay?: boolean };
+export type TowersState = { balance: number; round: TowersRound | null };
+
+/** The multiplier after climbing `floors` floors, rounded down to 0.01 like the server. */
+export function towersMultiplier(difficulty: TowersDifficulty, floors: number) {
+  if (floors <= 0) return 1;
+  const { tiles, traps } = TOWERS_SHAPES[difficulty];
+  let value = CASINO_RETURN;
+  for (let i = 0; i < floors; i++) value = (value * tiles) / (tiles - traps);
+  return Math.floor(value * 100 + 1e-9) / 100;
+}
+/** Chance of climbing `floors` floors in a row. */
+export const towersChance = (difficulty: TowersDifficulty, floors: number) => {
+  const { tiles, traps } = TOWERS_SHAPES[difficulty];
+  return ((tiles - traps) / tiles) ** floors;
+};
+export const towersPayout = minesPayout;
+export const isTowersTrap = (traps: readonly number[] | null, floor: number, tile: number) => Boolean(traps && (traps[floor] >> tile) & 1);
+
 /* Shared formatting */
 
 export const fmtCoins = (value: number) => value.toLocaleString("en");

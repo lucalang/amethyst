@@ -28,6 +28,17 @@
 .casino-seg .slots-chip {
   text-transform: capitalize;
 }
+/* Five choices: two rows (3 + 2) so the labels never squeeze together. */
+.casino-seg[data-wrap] {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.casino-seg[data-wrap] > * {
+  grid-column: span 2;
+}
+.casino-seg[data-wrap] > :nth-child(4) {
+  grid-column: 2 / span 2;
+}
 
 .casino-stats {
   display: grid;
@@ -404,11 +415,202 @@
   }
 }
 
+/* Towers: a stone keep, eight floors stacked bottom to top, with battlements and a plinth. */
+.towers {
+  --stone: 58 44 92;
+  --mortar: 22 12 44;
+  position: relative;
+  display: grid;
+  gap: clamp(0.3rem, 1.1vw, 0.5rem);
+  width: min(100%, 26rem);
+  margin-inline: auto;
+  padding: clamp(0.55rem, 2vw, 0.9rem) clamp(0.55rem, 2vw, 0.9rem) 0;
+  background:
+    /* Brick courses: staggered vertical joints on alternate rows. */
+    linear-gradient(90deg, rgb(var(--mortar) / 0.55) 1.5px, transparent 1.5px) 0 0 / 2.6rem 1.3rem,
+    linear-gradient(90deg, rgb(var(--mortar) / 0.55) 1.5px, transparent 1.5px) 1.3rem 0.65rem / 2.6rem 1.3rem,
+    linear-gradient(0deg, rgb(var(--mortar) / 0.55) 1.5px, transparent 1.5px) 0 0 / 100% 0.65rem,
+    radial-gradient(120% 60% at 50% 0%, rgb(var(--neon) / 0.14), transparent 70%),
+    linear-gradient(180deg, rgb(var(--stone)), rgb(34 22 62));
+  border-radius: calc(0.5rem * var(--radius-unit, 1)) calc(0.5rem * var(--radius-unit, 1)) 0 0;
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--neon) / 0.25),
+    inset 0 -30px 40px -20px rgb(0 0 0 / 0.6);
+  margin-top: 1.5rem;
+}
+.towers-battlements {
+  position: absolute;
+  left: -0.4rem;
+  right: -0.4rem;
+  bottom: 100%;
+  height: 1.5rem;
+  background: linear-gradient(180deg, rgb(var(--stone)), rgb(48 34 80));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  /* Merlons and crenels. */
+  mask: linear-gradient(90deg, #000 60%, transparent 60%) 0 0 / calc(100% / 7.6) 55% repeat-x, linear-gradient(#000 0 0) 0 100% / 100% 45% no-repeat;
+}
+.towers-base {
+  height: 0.9rem;
+  margin: 0.25rem calc(-1 * clamp(0.55rem, 2vw, 0.9rem) - 0.5rem) 0;
+  border-radius: 0.2rem 0.2rem 0 0;
+  background: linear-gradient(180deg, rgb(70 54 108), rgb(24 14 46));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 16px -8px rgb(0 0 0 / 0.8);
+}
+.towers-floor {
+  display: grid;
+  grid-template-columns: 3.6rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: calc(0.55rem * var(--radius-unit, 1));
+  transition:
+    background 200ms ease,
+    box-shadow 200ms ease;
+}
+.towers-mult {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: right;
+  color: rgb(255 255 255 / 0.45);
+}
+.towers-row {
+  display: grid;
+  grid-template-columns: repeat(var(--tiles), minmax(0, 1fr));
+  gap: clamp(0.3rem, 1.2vw, 0.55rem);
+}
+.towers-floor[data-current] {
+  background: rgb(var(--neon) / 0.14);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--neon) / 0.7),
+    0 0 24px -6px rgb(var(--neon) / 0.7);
+}
+.towers-floor[data-current] .towers-mult {
+  color: #fde68a;
+}
+.towers-floor[data-done] .towers-mult {
+  color: #6ee7b7;
+}
+.towers-floor[data-lost] {
+  background: rgb(244 63 94 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(251 113 133 / 0.7);
+  animation: towers-shake 420ms ease-out;
+}
+.towers-tile {
+  position: relative;
+  display: grid;
+  height: clamp(2.1rem, 6.2vw, 2.7rem);
+  place-items: center;
+  border-radius: calc(0.55rem * var(--radius-unit, 1));
+  background:
+    radial-gradient(80% 60% at 50% 20%, rgb(255 255 255 / 0.12), transparent 70%),
+    linear-gradient(180deg, #3a1a6e, #22104a);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 0 0 1px rgb(var(--neon) / 0.3),
+    0 3px 0 #12072a;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    opacity 200ms ease;
+}
+.towers-tile:disabled:not([data-face]) {
+  opacity: 0.45;
+}
+.towers-floor[data-current] .towers-tile:disabled:not([data-face]) {
+  opacity: 1;
+}
+.towers-tile:enabled {
+  cursor: pointer;
+}
+.towers-tile:enabled:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 0 0 1px rgb(var(--neon) / 0.85),
+    0 5px 0 #12072a,
+    0 0 20px -4px rgb(var(--neon) / 0.7);
+}
+.towers-tile:enabled:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--neon) / 0.8),
+    0 1px 0 #12072a;
+}
+.towers-tile:focus-visible {
+  outline: 2px solid #f0abfc;
+  outline-offset: 2px;
+}
+.towers-tile[data-busy] {
+  animation: slots-pulse 700ms ease-in-out infinite;
+}
+.towers-tile[data-face] {
+  transform: none;
+  background:
+    radial-gradient(70% 80% at 50% 50%, rgb(16 185 129 / 0.25), transparent 75%),
+    #0b1a1a;
+  box-shadow:
+    inset 0 0 0 1px rgb(52 211 153 / 0.35),
+    inset 0 3px 8px rgb(0 0 0 / 0.7);
+}
+.towers-tile[data-face="trap"] {
+  background:
+    radial-gradient(70% 80% at 50% 50%, rgb(244 63 94 / 0.2), transparent 75%),
+    #12030a;
+  box-shadow:
+    inset 0 0 0 1px rgb(244 63 94 / 0.3),
+    inset 0 3px 8px rgb(0 0 0 / 0.7);
+}
+.towers-tile[data-face="trap"]:not([data-ghost]) {
+  background:
+    radial-gradient(70% 80% at 50% 50%, rgb(244 63 94 / 0.6), transparent 80%),
+    #3b0613;
+  box-shadow:
+    inset 0 0 0 2px rgb(251 113 133 / 0.9),
+    0 0 26px -4px rgb(244 63 94 / 0.8);
+}
+.towers-tile[data-ghost] > svg {
+  opacity: 0.4;
+  filter: saturate(0.6);
+}
+.towers-tile > svg {
+  height: 70%;
+  width: auto;
+}
+.towers-tile[data-face="gem"][data-picked] > svg {
+  animation: mines-pop 420ms cubic-bezier(0.3, 1.7, 0.5, 1);
+  filter: drop-shadow(0 0 10px rgb(52 211 153 / 0.9));
+}
+.towers-tile[data-face="trap"][data-picked] > svg {
+  animation: mines-boom 520ms ease-out;
+}
+.towers[data-status="cashed"] .towers-floor[data-done] {
+  background: rgb(16 185 129 / 0.1);
+}
+@keyframes towers-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  45% {
+    transform: translateX(4px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .plinko-slot[data-hit],
   .crash-stage[data-fresh] .crash-mult,
   .mines-tile > svg,
-  .mines-tile[data-busy] {
+  .mines-tile[data-busy],
+  .towers-tile > svg,
+  .towers-tile[data-busy],
+  .towers-floor[data-lost] {
     animation: none !important;
   }
 }

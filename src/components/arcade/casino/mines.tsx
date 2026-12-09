@@ -123,7 +123,8 @@ function MinesGame({ state, history: initialHistory }: Props) {
   const cashValue = round && active ? minesPayout(round.bet, round.multiplier) : 0;
   const nextValue = round && active && round.nextMultiplier ? minesPayout(round.bet, round.nextMultiplier) : null;
   const riskNext = round && active ? round.mineCount / (MINES_TILES - round.revealed.length) : mineCount / MINES_TILES;
-  const shownMines = round?.mineCount ?? mineCount;
+  // A finished round keeps its board on screen, but the controls show the next round's setting.
+  const shownMines = active ? round.mineCount : mineCount;
   const title = !round ? "Mines" : round.status === "lost" ? "Boom" : round.status === "cashed" ? fmtMultiplier(round.multiplier) : round.revealed.length ? fmtMultiplier(round.multiplier) : "Pick a tile";
 
   const recent: RecentRow[] = history.map((row) => ({
