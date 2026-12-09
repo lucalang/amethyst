@@ -114,6 +114,22 @@ export const PROFILE_TITLE_IDS = [
   "title-celestial-cartographer",
   "title-thornbound",
   "title-thornrose-regent",
+  "title-museum-director",
+  "title-master-scribe",
+  "title-perfectionist",
+  "title-checklist-titan",
+  "title-legendary-planner",
+  "title-polymath",
+  "title-sudoku-sage",
+  "title-arcade-lifer",
+  "title-eternal-flame",
+  "title-conqueror",
+  "title-sky-sovereign",
+  "title-serpent-sovereign",
+  "title-skybuilder",
+  "title-midas",
+  "title-case-baron",
+  "title-living-legend",
 ] as const;
 export type ProfileTitleId = (typeof PROFILE_TITLE_IDS)[number];
 export const isProfileTitleId = (value: unknown): value is ProfileTitleId => PROFILE_TITLE_IDS.includes(value as ProfileTitleId);
@@ -134,6 +150,23 @@ export const PROFILE_TITLES: Record<ProfileTitleId, { name: string; description:
   "title-celestial-cartographer": { name: "Celestial Cartographer", description: "The Amethyst title of the Star Case, shown under your name.", source: "case" },
   "title-thornbound": { name: "Thornbound", description: "A title from the Rose Case, shown under your name.", source: "case" },
   "title-thornrose-regent": { name: "Thornrose Regent", description: "The Amethyst title of the Rose Case, shown under your name.", source: "case" },
+  // Platinum tier titles.
+  "title-museum-director": { name: "Museum Director", description: "Earned by creating 30 collections (Collections, Platinum).", source: "achievement" },
+  "title-master-scribe": { name: "Master Scribe", description: "Earned by keeping 250 notes (Notes, Platinum).", source: "achievement" },
+  "title-perfectionist": { name: "Perfectionist", description: "Earned by completing every checklist in 50 entries (Completed Entries, Platinum).", source: "achievement" },
+  "title-checklist-titan": { name: "Checklist Titan", description: "Earned by ticking 2,500 checklist tasks (Checklist Ticks, Platinum).", source: "achievement" },
+  "title-legendary-planner": { name: "Legendary Planner", description: "Earned by completing 1,000 to-dos (To-Dos Done, Platinum).", source: "achievement" },
+  "title-polymath": { name: "Polymath", description: "Earned by setting records in 15 Arcade games (Records Set, Platinum).", source: "achievement" },
+  "title-sudoku-sage": { name: "Sudoku Sage", description: "Earned by finishing 100 daily Sudokus (Daily Sudoku, Platinum).", source: "achievement" },
+  "title-arcade-lifer": { name: "Arcade Lifer", description: "Earned by playing in the Arcade on 365 days (Arcade Days, Platinum).", source: "achievement" },
+  "title-eternal-flame": { name: "Eternal Flame", description: "Earned by a 100-day streak in one game (Daily Streak, Platinum).", source: "achievement" },
+  "title-conqueror": { name: "Conqueror", description: "Earned by winning 50 Front Wars battles (Front Wars Wins, Platinum).", source: "achievement" },
+  "title-sky-sovereign": { name: "Sky Sovereign", description: "Earned by passing 200 obstacles in one Flutter run (Flutter Distance, Platinum).", source: "achievement" },
+  "title-serpent-sovereign": { name: "Serpent Sovereign", description: "Earned by reaching length 150 in one Snake run (Snake Length, Platinum).", source: "achievement" },
+  "title-skybuilder": { name: "Skybuilder", description: "Earned by stacking 60 blocks in one Tower Stacker run (Tower Height, Platinum).", source: "achievement" },
+  "title-midas": { name: "Midas", description: "Earned by earning 250,000 coins outside achievements (Coins Earned, Platinum).", source: "achievement" },
+  "title-case-baron": { name: "Case Baron", description: "Earned by opening 250 cases (Cases Opened, Platinum).", source: "achievement" },
+  "title-living-legend": { name: "Living Legend", description: "Earned by earning 75 achievements (Achievement Hunter, Platinum).", source: "achievement" },
 };
 
 export type EquipItemId = CosmeticId | ProfileBadgeId | ProfileTitleId;

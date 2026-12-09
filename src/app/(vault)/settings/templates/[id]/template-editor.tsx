@@ -30,7 +30,7 @@ import { markdownTaskCounts } from "@/lib/progress/markdown";
 import { MAX_TEMPLATE_TASKS, templatePatchSchema, templateExplorerNodes, type TemplateNode, type WorkspaceTemplate } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 import { itemLabelSchema, MAX_NOTE_LENGTH, nodeNameSchema } from "@/lib/validation/workspace";
-import { ancestorsOf, buildTree, descendantIds, nameTaken, type NodeKind } from "@/lib/workspace/tree";
+import { ancestorsOf, buildTree, descendantIds, nameTaken, topLevelIds, type NodeKind } from "@/lib/workspace/tree";
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 
@@ -55,7 +55,8 @@ export function TemplateEditor({ template }: { template: WorkspaceTemplate }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditState | null>(null);
-  const [moveId, setMoveId] = useState<string | null>(null);
+  const [moveIds, setMoveIds] = useState<readonly string[]>([]);
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [freshFileId, setFreshFileId] = useState<string | null>(null);
@@ -152,16 +153,23 @@ export function TemplateEditor({ template }: { template: WorkspaceTemplate }) {
     return null;
   }
 
-  async function moveNode(id: string, parentId: string | null) {
-    const node = byId.get(id);
-    if (!node) return;
-    if (nameTaken(explorerNodes, parentId, node.name, id)) {
-      const message = `The destination already has an item named “${node.name}”. Rename one of them first.`;
+  async function moveNodes(ids: readonly string[], parentId: string | null) {
+    const moving = topLevelIds(explorerNodes, ids)
+      .map((id) => byId.get(id)!)
+      .filter((node) => node.parentId !== parentId);
+    if (!moving.length) return;
+    const key = (name: string) => name.trim().toLocaleLowerCase();
+    const clash = moving.find(
+      (node, index) => nameTaken(explorerNodes, parentId, node.name, node.id) || moving.some((other, earlier) => earlier < index && key(other.name) === key(node.name)),
+    );
+    if (clash) {
+      const message = `The destination would have two items named “${clash.name}”. Rename one of them first.`;
       toast.error(message);
       throw new Error(message);
     }
-    update(id, { parentId });
+    for (const node of moving) update(node.id, { parentId });
     if (parentId) expand(parentId, true);
+    setMarked(new Set());
   }
 
   function deleteNode(id: string) {
@@ -213,9 +221,11 @@ export function TemplateEditor({ template }: { template: WorkspaceTemplate }) {
       if (current?.mode === "rename") requestAnimationFrame(() => focusTreeRow(current.id, scope()));
     },
     onSubmitName: submitName,
-    onRequestMove: setMoveId,
+    marked,
+    onMarkedChange: setMarked,
+    onRequestMove: setMoveIds,
     onRequestDelete: setDeleteId,
-    onMove: (id: string, parentId: string | null) => void moveNode(id, parentId).catch(() => undefined),
+    onMove: (ids: readonly string[], parentId: string | null) => void moveNodes(ids, parentId).catch(() => undefined),
   };
 
   const deleting = deleteId ? byId.get(deleteId) : undefined;
@@ -280,7 +290,7 @@ export function TemplateEditor({ template }: { template: WorkspaceTemplate }) {
               autoFocus={freshFileId === selected.id}
               onChange={(change) => update(selected.id, change)}
               onRename={() => startRename(selected.id)}
-              onMove={() => setMoveId(selected.id)}
+              onMove={() => setMoveIds([selected.id])}
               onDelete={() => setDeleteId(selected.id)}
               onClose={() => setSelectedId(null)}
             />
@@ -324,7 +334,7 @@ export function TemplateEditor({ template }: { template: WorkspaceTemplate }) {
         </SheetContent>
       </Sheet>
 
-      <MoveDialog nodes={explorerNodes} movingId={moveId} onClose={() => setMoveId(null)} onMove={moveNode} />
+      <MoveDialog nodes={explorerNodes} movingIds={moveIds} onClose={() => setMoveIds([])} onMove={moveNodes} />
 
       <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>

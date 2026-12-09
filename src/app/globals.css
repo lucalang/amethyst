@@ -4840,6 +4840,117 @@
   transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Tiered achievements: a family's medal rim, card edge, pips and meter share the tier's metal. */
+[data-tier="bronze"] {
+  --tier-hi: #f3c9a1;
+  --tier-mid: #c4824f;
+  --tier-lo: #5e3418;
+  --tier-glow: 214 140 90;
+}
+[data-tier="silver"] {
+  --tier-hi: #ffffff;
+  --tier-mid: #b9c2cf;
+  --tier-lo: #545e6c;
+  --tier-glow: 200 210 225;
+}
+[data-tier="gold"] {
+  --tier-hi: #fff0b0;
+  --tier-mid: #e2ac3a;
+  --tier-lo: #6d4a0e;
+  --tier-glow: 231 181 70;
+}
+[data-tier="platinum"] {
+  --tier-hi: #ffffff;
+  --tier-mid: #b6e6f5;
+  --tier-lo: #4e7488;
+  --tier-glow: 170 230 250;
+}
+.ach-badge[data-tier="bronze"] .ach-badge-rim {
+  background: conic-gradient(from 210deg, #ffe0c2, #c98a55 11%, #6b3a17 24%, #e8b083 38%, #8f5427 52%, #f6cfa8 66%, #7a4520 80%, #ffe0c2);
+}
+.ach-badge[data-tier="bronze"] .ach-badge-bevel {
+  background: linear-gradient(160deg, #4a260c, #a8693a 45%, #f8d9bb);
+}
+.ach-badge[data-tier="silver"] .ach-badge-rim {
+  background: conic-gradient(from 210deg, #ffffff, #c4ccd8 11%, #5d6675 24%, #e6ebf2 38%, #8a93a2 52%, #f6f8fb 66%, #6f7887 80%, #ffffff);
+}
+.ach-badge[data-tier="silver"] .ach-badge-bevel {
+  background: linear-gradient(160deg, #3b414b, #a2abb8 45%, #f4f7fb);
+}
+.ach-badge[data-tier="platinum"] .ach-badge-rim {
+  background: conic-gradient(from 210deg, #ffffff, #bfeaf7 11%, #5a8aa0 24%, #e9fbff 38%, #86b8cc 52%, #ffffff 66%, #6d9db2 80%, #ffffff);
+}
+.ach-badge[data-tier="platinum"] .ach-badge-bevel {
+  background: linear-gradient(160deg, #2c4a58, #8fc3d6 45%, #f1fdff);
+}
+/* Gold keeps the default gold rim. */
+
+.ach-tiered {
+  position: relative;
+}
+.ach-tiered[data-tier] {
+  background-image: linear-gradient(180deg, rgb(var(--tier-glow) / 0.08), transparent 45%);
+  box-shadow: 0 0 22px -8px rgb(var(--tier-glow) / 0.55), inset 0 1px 0 rgb(var(--tier-glow) / 0.18);
+}
+.ach-tiered[data-tier]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(150deg, var(--tier-hi), var(--tier-mid) 35%, var(--tier-lo) 70%, var(--tier-mid));
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.ach-tier-label[data-tier] {
+  color: var(--tier-mid);
+}
+.ach-tier-pip {
+  display: block;
+  width: 1.375rem;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(var(--ink-rgb) / 0.1);
+}
+.ach-tier-pip[data-on] {
+  background: var(--tier-mid);
+  box-shadow: 0 0 6px rgb(var(--tier-glow) / 0.6);
+}
+.ach-meter[data-tier] > span {
+  background: linear-gradient(90deg, var(--tier-lo), var(--tier-mid) 55%, var(--tier-hi));
+  box-shadow: 0 0 8px rgb(var(--tier-glow) / 0.5);
+}
+.ach-tier-step {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
+  border-radius: var(--radius-md);
+  padding: 0.5rem 0.25rem;
+  text-align: center;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.ach-tier-step:hover {
+  background: rgb(var(--ink-rgb) / 0.04);
+}
+.ach-tier-step[data-on] {
+  border-color: rgb(var(--tier-glow) / 0.45);
+  background: rgb(var(--tier-glow) / 0.07);
+}
+.ach-tier-step[aria-current] {
+  border-color: var(--tier-mid);
+  box-shadow: 0 0 0 1px var(--tier-mid), 0 0 14px -4px rgb(var(--tier-glow) / 0.7);
+}
+.ach-tier-step:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* Header pips: one notch per achievement. */
 .ach-pip {
   display: block;

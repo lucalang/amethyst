@@ -17,11 +17,15 @@ import { replayAchievementCelebration } from "@/components/achievements/achievem
 import { RewardItemVisual, rewardCustomizeHref, rewardKindLabel } from "@/components/achievements/reward-visual";
 import {
   ACHIEVEMENTS,
+  ACHIEVEMENT_TIERS,
   ARCADE_GAME_FILTERS,
   REWARD_FILTERS,
+  TIER_LABELS,
+  achievementTier,
   matchesRewardFilter,
   type AchievementDefinition,
   type AchievementGroup,
+  type AchievementSeries,
   type RewardFilter,
 } from "@/lib/achievements";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -44,6 +48,43 @@ function formatProgress(value: number, target: number, unit: string) {
 
 function formatGoal(target: number, unit: string) {
   return unit === "%" ? "100% progress" : `${target.toLocaleString("en")} ${unit}`;
+}
+
+/** A family of four tiers as the page shows it: which tiers are earned and which one is next. */
+type SeriesView = {
+  series: AchievementSeries;
+  defs: Definition[];
+  items: (AchievementCardData | undefined)[];
+  /** Index of the highest earned tier, or -1. */
+  top: number;
+};
+
+function seriesView(series: AchievementSeries, byId: Map<string, AchievementCardData>): SeriesView {
+  const defs = series.tiers.map((id) => ACHIEVEMENTS.find((definition) => definition.id === id)!);
+  const items = defs.map((definition) => byId.get(definition.id));
+  let top = -1;
+  items.forEach((item, index) => {
+    if (item?.earnedAt) top = index;
+  });
+  return { series, defs, items, top };
+}
+
+type Unit = { kind: "single"; definition: Definition } | { kind: "series"; view: SeriesView };
+
+/** One card per family (placed where its first matching tier is), the rest as single cards. */
+function toUnits(definitions: readonly Definition[], byId: Map<string, AchievementCardData>): Unit[] {
+  const seen = new Set<string>();
+  const units: Unit[] = [];
+  for (const definition of definitions) {
+    const tier = achievementTier(definition.id);
+    if (!tier) {
+      units.push({ kind: "single", definition });
+    } else if (!seen.has(tier.series.id)) {
+      seen.add(tier.series.id);
+      units.push({ kind: "series", view: seriesView(tier.series, byId) });
+    }
+  }
+  return units;
 }
 
 function tilt(event: PointerEvent<HTMLElement>) {
@@ -208,11 +249,17 @@ export function AchievementsPage({ items, owner }: { items: AchievementCardData[
               </div>
               )}
               <ul className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6", showcase && "ach-case-shelf")}>
-                {groupItems.map((definition) => (
-                  <li key={definition.id} id={definition.id} className="min-w-0 scroll-mt-28">
-                    <AchievementTile definition={definition} item={byId.get(definition.id)!} onOpen={() => openDetail(definition.id)} room={showcase} special={specialPages} />
-                  </li>
-                ))}
+                {toUnits(groupItems, byId).map((unit) =>
+                  unit.kind === "single" ? (
+                    <li key={unit.definition.id} id={unit.definition.id} className="min-w-0 scroll-mt-28">
+                      <AchievementTile definition={unit.definition} item={byId.get(unit.definition.id)!} onOpen={() => openDetail(unit.definition.id)} room={showcase} special={specialPages} />
+                    </li>
+                  ) : (
+                    <li key={unit.view.series.id} id={unit.view.series.id} className="min-w-0 scroll-mt-28">
+                      <TieredTile view={unit.view} onOpen={(id) => openDetail(id)} room={showcase} special={specialPages} />
+                    </li>
+                  ),
+                )}
               </ul>
             </section>
           );
@@ -234,6 +281,11 @@ export function AchievementsPage({ items, owner }: { items: AchievementCardData[
           <AchievementDetails
             definition={detail}
             item={byId.get(detail.id)}
+            tiers={(() => {
+              const tier = achievementTier(detail.id);
+              return tier ? { view: seriesView(tier.series, byId), index: tier.index } : undefined;
+            })()}
+            onSelectTier={setDetailId}
             owner={owner}
             special={specialPages}
             onReplay={() => {
@@ -395,6 +447,72 @@ function Chip({
   );
 }
 
+/** One card for a family: the medal and card edge take the highest earned tier's metal. */
+function TieredTile({ view, onOpen, room = false, special }: { view: SeriesView; onOpen: (id: string) => void; room?: boolean; special: boolean }) {
+  const { series, defs, items, top } = view;
+  const tier = top >= 0 ? ACHIEVEMENT_TIERS[top] : undefined;
+  const nextIndex = top < 3 ? top + 1 : null;
+  const next = nextIndex === null ? null : defs[nextIndex];
+  const nextTier = ACHIEVEMENT_TIERS[nextIndex ?? 3];
+  const progress = next ? Math.min(items[nextIndex!]?.progress ?? 0, next.target) : defs[3].target;
+  const percent = next ? Math.min(100, (progress / next.target) * 100) : 100;
+  const shown = top >= 0 ? defs[top] : defs[0];
+  const earned = top >= 0;
+  const inProgress = Boolean(next) && progress > 0;
+  const badge = <AchievementBadge achievement={shown} earned={earned} tier={tier} size={84} />;
+  return (
+    <button
+      data-shape="keep"
+      type="button"
+      aria-haspopup="dialog"
+      className={cn(
+        special
+          ? "ach-tile"
+          : "flex h-full w-full cursor-pointer flex-col items-center gap-3 rounded-lg border border-border bg-card/70 px-3.5 pt-5 pb-4 text-center transition-colors outline-none hover:border-[rgb(var(--ach-glow)/0.45)] hover:bg-card focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        "ach-tiered",
+      )}
+      data-state={earned ? "earned" : "locked"}
+      data-progress={inProgress || undefined}
+      data-tier={tier}
+      style={badgeVars(shown.group)}
+      // Opens the tier you're working on, or Platinum once every tier is done.
+      onClick={() => onOpen((next ?? defs[3]).id)}
+      onPointerMove={special ? tilt : undefined}
+      onPointerLeave={special ? untilt : undefined}
+    >
+      {room ? (
+        <span className="ach-niche">
+          <span aria-hidden className="ach-niche-beam" />
+          {inProgress && !earned ? <span className="ach-niche-tag">In progress</span> : null}
+          {badge}
+          <span aria-hidden className="ach-niche-plinth" />
+        </span>
+      ) : badge}
+      <span className="mt-1.5 block w-full min-w-0">
+        <span className={cn("block text-[13px] leading-snug font-semibold text-balance sm:text-sm", !earned && "text-foreground/85")}>{series.title}</span>
+        <span className="ach-tier-label mt-0.5 block text-xs leading-snug font-semibold text-muted-foreground" data-tier={tier}>
+          {tier ? `${TIER_LABELS[tier]} · ${shown.name}` : "No tier yet"}
+        </span>
+      </span>
+      <span className="flex gap-1" aria-hidden>
+        {ACHIEVEMENT_TIERS.map((key, index) => (
+          <span key={key} className="ach-tier-pip" data-tier={key} data-on={index <= top || undefined} />
+        ))}
+      </span>
+      <span className="sr-only">{earned ? `${top + 1} of 4 tiers earned.` : "No tiers earned yet."}</span>
+      {next ? <TileRewardPill definition={next} rewardGranted={false} /> : null}
+      <span className="mt-auto block w-full pt-2">
+        <span className="ach-meter block" data-tier={nextTier} aria-hidden>
+          <span style={{ width: `${percent}%` }} />
+        </span>
+        <span className="mt-1.5 block text-[11px] font-medium text-muted-foreground tabular-nums">
+          {next ? `${formatProgress(progress, next.target, next.unit)} to ${TIER_LABELS[nextTier]}` : "All four tiers complete"}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 function TileRewardPill({ definition, rewardGranted }: { definition: Definition; rewardGranted: boolean }) {
   const { coins, items } = definition.reward;
   const firstItem = items[0] ? rewardItemInfo(items[0]) : null;
@@ -505,12 +623,17 @@ function AchievementTile({
 function AchievementDetails({
   definition,
   item,
+  tiers,
+  onSelectTier,
   owner,
   special,
   onReplay,
 }: {
   definition: Definition;
   item: AchievementCardData | undefined;
+  /** Set when the achievement is one tier of a family. */
+  tiers?: { view: SeriesView; index: number };
+  onSelectTier: (id: string) => void;
   owner: CabinetOwner;
   special: boolean;
   onReplay: () => void;
@@ -526,6 +649,7 @@ function AchievementDetails({
   const ratio = progress / definition.target;
   const { emblem: Emblem, label } = BADGE_STYLES[definition.group];
   const game = ARCADE_GAME_FILTERS.find((entry) => entry.id === gameOf(definition));
+  const tier = tiers ? ACHIEVEMENT_TIERS[tiers.index] : undefined;
   const ringSize = 196;
   const radius = ringSize / 2 - 4;
   const circumference = 2 * Math.PI * radius;
@@ -577,11 +701,11 @@ function AchievementDetails({
             />
           </svg>
         ) : null}
-        <AchievementBadge key={definition.id} achievement={definition} earned={earned} size={148} motion="reveal" />
+        <AchievementBadge key={definition.id} achievement={definition} earned={earned} tier={tier} size={148} motion="reveal" />
       </div>
       ) : (
         <div className="flex justify-center border-b border-border bg-muted/20 py-6">
-          <AchievementBadge key={definition.id} achievement={definition} earned={earned} size={120} />
+          <AchievementBadge key={definition.id} achievement={definition} earned={earned} tier={tier} size={120} />
         </div>
       )}
       <div className="px-5 pt-5 pb-4">
@@ -596,6 +720,37 @@ function AchievementDetails({
         <DialogDescription className="mt-1.5 text-sm leading-6">
           {definition.description}
         </DialogDescription>
+
+        {tiers ? (
+          <div className="mt-4">
+            <p className="text-xs font-semibold text-muted-foreground">
+              {tiers.view.series.title} · <span className="ach-tier-label" data-tier={tier}>{TIER_LABELS[tier!]}</span>
+            </p>
+            <ol className="mt-2 grid grid-cols-4 gap-1.5">
+              {tiers.view.defs.map((step, index) => {
+                const key = ACHIEVEMENT_TIERS[index];
+                const done = Boolean(tiers.view.items[index]?.earnedAt);
+                return (
+                  <li key={step.id} className="min-w-0">
+                    <button
+                      type="button"
+                      className="ach-tier-step"
+                      data-tier={key}
+                      data-on={done || undefined}
+                      aria-current={index === tiers.index ? "step" : undefined}
+                      aria-label={`${TIER_LABELS[key]}: ${step.name}, ${formatGoal(step.target, step.unit)}${done ? ", earned" : ""}`}
+                      onClick={() => onSelectTier(step.id)}
+                    >
+                      <span className="ach-tier-pip" data-tier={key} data-on={done || undefined} aria-hidden />
+                      <span className="ach-tier-label mt-1 text-[11px] font-semibold" data-tier={done ? key : undefined}>{TIER_LABELS[key]}</span>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">{step.target.toLocaleString("en")}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ) : null}
 
         <dl className="mt-4 grid gap-3 rounded-md border border-white/[0.08] bg-white/[0.02] p-3.5 text-sm">
           <div className="flex items-baseline justify-between gap-4">

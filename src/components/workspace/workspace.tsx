@@ -42,6 +42,7 @@ import {
   checklistTotals,
   descendantIds,
   nameTaken,
+  topLevelIds,
   type ChecklistItem,
   type NodeDetail,
   type NodeKind,
@@ -121,7 +122,9 @@ function Workspace({
   const [selectedId, setSelectedId] = useState<string | null>(initialFile?.node.id ?? null);
   const [focusedId, setFocusedId] = useState<string | null>(selectedId);
   const [editing, setEditing] = useState<EditState | null>(null);
-  const [moveId, setMoveId] = useState<string | null>(null);
+  const [moveIds, setMoveIds] = useState<readonly string[]>([]);
+  // Rows picked with Ctrl/⌘-click or Shift-click, to move together.
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [freshFileId, setFreshFileId] = useState<string | null>(null);
@@ -311,34 +314,63 @@ function Workspace({
     }
   }
 
-  async function moveNode(id: string, parentId: string | null) {
-    const node = byId.get(id);
-    if (!node) return;
-    if (nameTaken(nodes, parentId, node.name, id)) {
-      const message = `The destination already has an item named “${node.name}”. Rename one of them first.`;
+  /** Moves one item or a selection; items inside a moving folder travel with it. One undo reverses all. */
+  async function moveNodes(ids: readonly string[], parentId: string | null) {
+    const moving = topLevelIds(nodes, ids)
+      .map((id) => byId.get(id)!)
+      .filter((node) => node.parentId !== parentId);
+    if (!moving.length) return;
+    const key = (name: string) => name.trim().toLocaleLowerCase();
+    const clash = moving.find(
+      (node, index) => nameTaken(nodes, parentId, node.name, node.id) || moving.some((other, earlier) => earlier < index && key(other.name) === key(node.name)),
+    );
+    if (clash) {
+      const message = `The destination would have two items named “${clash.name}”. Rename one of them first.`;
       toast.error(message);
       throw new Error(message);
     }
-    const from = node.parentId;
     const place = (folderId: string | null) => (folderId ? `“${byId.get(folderId)?.name ?? "folder"}”` : "the workspace root");
-    try {
-      await apiFetch(`/api/nodes/${id}`, { method: "PATCH", json: { parentId } });
+    const reparent = (to: ReadonlyMap<string, string | null>) =>
+      setNodes((previous) => previous.map((candidate) => (to.has(candidate.id) ? { ...candidate, parentId: to.get(candidate.id)! } : candidate)));
+
+    const moved: WorkspaceNode[] = [];
+    let failure: { node: WorkspaceNode; error: unknown } | null = null;
+    for (const node of moving) {
+      try {
+        await apiFetch(`/api/nodes/${node.id}`, { method: "PATCH", json: { parentId } });
+        moved.push(node);
+      } catch (error) {
+        failure = { node, error };
+        break;
+      }
+    }
+    if (moved.length) {
       // Pin the open folders as they are: otherwise the open file's new ancestors would be revealed,
       // expanding a destination folder that was collapsed.
       if (!userExpanded) setUserExpanded(new Set(expanded));
-      setNodes((previous) => previous.map((candidate) => (candidate.id === id ? { ...candidate, parentId } : candidate)));
+      reparent(new Map(moved.map((node) => [node.id, parentId])));
+      const what = moved.length === 1 ? `“${moved[0].name}”` : `${moved.length} items`;
       offerUndo({
-        message: `Moved “${node.name}” to ${place(parentId)}`,
-        undoneMessage: `Moved back to ${place(from)}`,
+        message: `Moved ${what} to ${place(parentId)}`,
+        undoneMessage: moved.length === 1 ? `Moved back to ${place(moved[0].parentId)}` : `Moved ${moved.length} items back`,
         undo: async () => {
-          await apiFetch(`/api/nodes/${id}`, { method: "PATCH", json: { parentId: from, expectedParentId: parentId } });
-          setNodes((previous) => previous.map((candidate) => (candidate.id === id ? { ...candidate, parentId: from } : candidate)));
+          const back = new Map<string, string | null>();
+          try {
+            for (const node of moved) {
+              await apiFetch(`/api/nodes/${node.id}`, { method: "PATCH", json: { parentId: node.parentId, expectedParentId: parentId } });
+              back.set(node.id, node.parentId);
+            }
+          } finally {
+            reparent(back);
+          }
         },
       });
-    } catch (error) {
-      toast.error(`Could not move “${node.name}”: ${errorMessage(error)}`);
-      throw error;
     }
+    if (failure) {
+      toast.error(`Could not move “${failure.node.name}”: ${errorMessage(failure.error)}`);
+      throw failure.error;
+    }
+    setMarked(new Set());
   }
 
   async function deleteNode(id: string) {
@@ -414,9 +446,11 @@ function Workspace({
     onStartRename: startRename,
     onCancelEdit: cancelEdit,
     onSubmitName: submitName,
-    onRequestMove: setMoveId,
+    marked,
+    onMarkedChange: setMarked,
+    onRequestMove: setMoveIds,
     onRequestDelete: setDeleteId,
-    onMove: (id: string, parentId: string | null) => void moveNode(id, parentId).catch(() => undefined),
+    onMove: (ids: readonly string[], parentId: string | null) => void moveNodes(ids, parentId).catch(() => undefined),
   };
 
   const deleting = deleteId ? byId.get(deleteId) : undefined;
@@ -453,7 +487,7 @@ function Workspace({
             onOpenFiles={() => setSheetOpen(true)}
             onCreate={(kind) => startCreate(kind, null)}
             onRename={startRename}
-            onMove={setMoveId}
+            onMove={(id) => setMoveIds([id])}
             onDelete={setDeleteId}
             onSaved={onSaved}
             onNoteTasksChange={onNoteTasksChange}
@@ -496,7 +530,7 @@ function Workspace({
         </SheetContent>
       </Sheet>
 
-      <MoveDialog nodes={nodes} movingId={moveId} onClose={() => setMoveId(null)} onMove={moveNode} />
+      <MoveDialog nodes={nodes} movingIds={moveIds} onClose={() => setMoveIds([])} onMove={moveNodes} />
 
       <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>

@@ -111,7 +111,77 @@ export const ACHIEVEMENTS = [
   { id: "code-hunter", name: "Code Hunter", description: "Redeem 3 different secret codes.", icon: "Search", group: "Discovery", metric: "codes_redeemed", target: 3, unit: "codes", reward: { coins: 3750, items: [] } },
   { id: "medal-cabinet", name: "Medal Cabinet", description: "Earn 10 achievements.", icon: "Archive", group: "Discovery", metric: "achievements_earned", target: 10, unit: "achievements", reward: { coins: 2500, items: [] } },
   { id: "hall-of-fame", name: "Hall of Fame", description: "Earn 25 achievements.", icon: "Diamond", group: "Discovery", metric: "achievements_earned", target: 25, unit: "achievements", reward: { coins: 7500, items: [] } },
+  // Tiers that complete each family to Bronze, Silver, Gold and Platinum (see ACHIEVEMENT_SERIES).
+  { id: "grand-gallery", name: "Grand Gallery", description: "Create 20 collections.", icon: "Building2", group: "Archive", metric: "collections", target: 20, unit: "collections", reward: { coins: 6000, items: [] } },
+  { id: "museum-of-everything", name: "Museum of Everything", description: "Create 30 collections.", icon: "Landmark", group: "Archive", metric: "collections", target: 30, unit: "collections", reward: { coins: 10000, items: ["title-museum-director"] } },
+  { id: "chronicler", name: "Chronicler", description: "Keep 100 notes in your entry workspaces.", icon: "ScrollText", group: "Archive", metric: "workspace_notes", target: 100, unit: "notes", reward: { coins: 7500, items: [] } },
+  { id: "scriptorium", name: "Scriptorium", description: "Keep 250 notes in your entry workspaces.", icon: "BookOpenText", group: "Archive", metric: "workspace_notes", target: 250, unit: "notes", reward: { coins: 12500, items: ["title-master-scribe"] } },
+  { id: "perfect-archive", name: "Perfect Archive", description: "Tick every checklist task in 50 entries.", icon: "Sparkles", group: "Archive", metric: "entries_completed", target: 50, unit: "completed entries", reward: { coins: 15000, items: ["title-perfectionist"] } },
+  { id: "tick-tock", name: "Tick Tock", description: "Tick 100 checklist tasks across your archive.", icon: "ListChecks", group: "Archive", metric: "checklist_done", target: 100, unit: "tasks", reward: { coins: 2000, items: [] } },
+  { id: "endless-checklist", name: "Endless Checklist", description: "Tick 2,500 checklist tasks across your archive.", icon: "Infinity", group: "Archive", metric: "checklist_done", target: 2500, unit: "tasks", reward: { coins: 15000, items: ["title-checklist-titan"] } },
+  { id: "legendary-planner", name: "Legendary Planner", description: "Complete 1,000 to-dos.", icon: "CalendarClock", group: "Archive", metric: "todos_completed", target: 1000, unit: "to-dos", reward: { coins: 15000, items: ["title-legendary-planner"] } },
+  { id: "arcade-devotee", name: "Arcade Devotee", description: "Finish 500 Arcade runs.", icon: "Swords", group: "Arcade", metric: "arcade_runs", target: 500, unit: "runs", reward: { coins: 7500, items: [] } },
+  { id: "record-setter", name: "Record Setter", description: "Set a record in 3 different Arcade games.", icon: "Medal", group: "Arcade", metric: "record_games", target: 3, unit: "games", reward: { coins: 1500, items: [] } },
+  { id: "master-of-all", name: "Master of All", description: "Set a record in 15 different Arcade games.", icon: "Crown", group: "Arcade", metric: "record_games", target: 15, unit: "games", reward: { coins: 10000, items: ["title-polymath"] } },
+  { id: "sudoku-century", name: "Sudoku Century", description: "Finish 100 daily Sudokus.", icon: "CalendarCheck2", group: "Arcade", metric: "daily_sudokus", target: 100, unit: "daily puzzles", game: "sudoku", reward: { coins: 12500, items: ["title-sudoku-sage"] } },
+  { id: "arcade-fixture", name: "Arcade Fixture", description: "Play in the Arcade on 100 different days.", icon: "Armchair", group: "Arcade", metric: "arcade_days", target: 100, unit: "days", reward: { coins: 7500, items: [] } },
+  { id: "year-at-the-arcade", name: "A Year at the Arcade", description: "Play in the Arcade on 365 different days.", icon: "PartyPopper", group: "Arcade", metric: "arcade_days", target: 365, unit: "days", reward: { coins: 20000, items: ["title-arcade-lifer"] } },
+  { id: "warming-up", name: "Warming Up", description: "Reach a 3-day streak in one Arcade game.", icon: "Sparkle", group: "Arcade", metric: "streak_best", target: 3, unit: "days", reward: { coins: 1000, items: [] } },
+  { id: "eternal-flame", name: "Eternal Flame", description: "Reach a 100-day streak in one Arcade game.", icon: "FlameKindling", group: "Arcade", metric: "streak_best", target: 100, unit: "days", reward: { coins: 20000, items: ["title-eternal-flame"] } },
+  { id: "field-marshal", name: "Field Marshal", description: "Win 25 Front Wars battles.", icon: "Flag", group: "Arcade", metric: "front_wars_wins", target: 25, unit: "wins", game: "front-wars", reward: { coins: 10000, items: [] } },
+  { id: "conqueror", name: "Conqueror", description: "Win 50 Front Wars battles.", icon: "Castle", group: "Arcade", metric: "front_wars_wins", target: 50, unit: "wins", game: "front-wars", reward: { coins: 15000, items: ["title-conqueror"] } },
+  { id: "endless-sky", name: "Endless Sky", description: "Pass 200 obstacles in one Flutter run.", icon: "Feather", group: "Arcade", metric: "flutter_obstacles", target: 200, unit: "obstacles", game: "flutter", reward: { coins: 12500, items: ["title-sky-sovereign"] } },
+  { id: "endless-serpent", name: "Endless Serpent", description: "Reach length 150 in one Snake run.", icon: "Infinity", group: "Arcade", metric: "snake_length", target: 150, unit: "segments", game: "snake", reward: { coins: 12500, items: ["title-serpent-sovereign"] } },
+  { id: "groundwork", name: "Groundwork", description: "Stack 10 blocks in one Tower Stacker run.", icon: "Blocks", group: "Arcade", metric: "stacker_height", target: 10, unit: "blocks", game: "stacker", reward: { coins: 1000, items: [] } },
+  { id: "stratosphere", name: "Stratosphere", description: "Stack 60 blocks in one Tower Stacker run.", icon: "Rocket", group: "Arcade", metric: "stacker_height", target: 60, unit: "blocks", game: "stacker", reward: { coins: 12500, items: ["title-skybuilder"] } },
+  { id: "fortune-builder", name: "Fortune Builder", description: "Earn 50,000 coins outside of achievements.", icon: "Landmark", group: "Discovery", metric: "coins_earned", target: 50000, unit: "coins", reward: { coins: 15000, items: [] } },
+  { id: "midas-touch", name: "Midas Touch", description: "Earn 250,000 coins outside of achievements.", icon: "Crown", group: "Discovery", metric: "coins_earned", target: 250000, unit: "coins", reward: { coins: 25000, items: ["title-midas"] } },
+  { id: "case-hoarder", name: "Case Hoarder", description: "Open 100 cases.", icon: "Boxes", group: "Discovery", metric: "cases_opened", target: 100, unit: "cases", reward: { coins: 7500, items: [] } },
+  { id: "case-baron", name: "Case Baron", description: "Open 250 cases.", icon: "Warehouse", group: "Discovery", metric: "cases_opened", target: 250, unit: "cases", reward: { coins: 12500, items: ["title-case-baron"] } },
+  { id: "trophy-room", name: "Trophy Room", description: "Earn 50 achievements.", icon: "Trophy", group: "Discovery", metric: "achievements_earned", target: 50, unit: "achievements", reward: { coins: 12500, items: [] } },
+  { id: "living-legend", name: "Living Legend", description: "Earn 75 achievements.", icon: "Gem", group: "Discovery", metric: "achievements_earned", target: 75, unit: "achievements", reward: { coins: 20000, items: ["title-living-legend"] } },
 ] as const satisfies readonly AchievementDefinition[];
+
+export const ACHIEVEMENT_TIERS = ["bronze", "silver", "gold", "platinum"] as const;
+export type AchievementTier = (typeof ACHIEVEMENT_TIERS)[number];
+export const TIER_LABELS: Record<AchievementTier, string> = { bronze: "Bronze", silver: "Silver", gold: "Gold", platinum: "Platinum" };
+
+type AchievementId = (typeof ACHIEVEMENTS)[number]["id"];
+export type AchievementSeries = {
+  id: string;
+  title: string;
+  /** Bronze, Silver, Gold, Platinum: the same goal at growing targets. */
+  tiers: readonly [AchievementId, AchievementId, AchievementId, AchievementId];
+};
+
+/** Families of achievements shown as one card with four tiers. Every tier is still its own achievement. */
+export const ACHIEVEMENT_SERIES: readonly AchievementSeries[] = [
+  { id: "library-size", title: "Library Size", tiers: ["shelf-starter", "growing-library", "century-shelf", "grand-library"] },
+  { id: "collections", title: "Collections", tiers: ["curator", "many-wings", "grand-gallery", "museum-of-everything"] },
+  { id: "notes", title: "Notes", tiers: ["note-taker", "prolific-scribe", "chronicler", "scriptorium"] },
+  { id: "completed-entries", title: "Completed Entries", tiers: ["finish-line", "completionist", "hall-of-completion", "perfect-archive"] },
+  { id: "checklist-ticks", title: "Checklist Ticks", tiers: ["tick-tock", "checkmark-marathon", "thousand-ticks", "endless-checklist"] },
+  { id: "todos-done", title: "To-Dos Done", tiers: ["done-and-dusted", "task-master", "unstoppable", "legendary-planner"] },
+  { id: "arcade-runs", title: "Arcade Runs", tiers: ["regular", "arcade-veteran", "arcade-devotee", "arcade-legend"] },
+  { id: "records-set", title: "Records Set", tiers: ["record-setter", "well-rounded", "jack-of-all-games", "master-of-all"] },
+  { id: "daily-sudoku", title: "Daily Sudoku", tiers: ["daily-puzzler", "sudoku-week", "sudoku-month", "sudoku-century"] },
+  { id: "arcade-days", title: "Arcade Days", tiers: ["week-at-the-arcade", "regular-customer", "arcade-fixture", "year-at-the-arcade"] },
+  { id: "daily-streak", title: "Daily Streak", tiers: ["warming-up", "hot-streak", "unbroken", "eternal-flame"] },
+  { id: "front-wars-wins", title: "Front Wars Wins", tiers: ["first-victory", "warlord", "field-marshal", "conqueror"] },
+  { id: "flutter-distance", title: "Flutter Distance", tiers: ["taking-flight", "thread-the-needle", "sky-high", "endless-sky"] },
+  { id: "snake-length", title: "Snake Length", tiers: ["growing-appetite", "running-out-of-room", "serpent-supreme", "endless-serpent"] },
+  { id: "tower-height", title: "Tower Height", tiers: ["groundwork", "skyward", "cloud-scraper", "stratosphere"] },
+  { id: "coins-earned", title: "Coins Earned", tiers: ["coin-collector", "treasure-hoard", "fortune-builder", "midas-touch"] },
+  { id: "cases-opened", title: "Cases Opened", tiers: ["case-cracker", "case-connoisseur", "case-hoarder", "case-baron"] },
+  { id: "achievement-hunter", title: "Achievement Hunter", tiers: ["medal-cabinet", "hall-of-fame", "trophy-room", "living-legend"] },
+];
+
+const TIER_OF = new Map(
+  ACHIEVEMENT_SERIES.flatMap((series) => series.tiers.map((id, index) => [id as string, { series, tier: ACHIEVEMENT_TIERS[index], index }] as const)),
+);
+
+/** The family and tier an achievement belongs to, if it is part of one. */
+export const achievementTier = (id: string) => TIER_OF.get(id);
 
 export type RewardFilter = "all" | "coins" | "cosmetics" | "flair";
 export const REWARD_FILTERS: readonly { id: RewardFilter; label: string }[] = [

@@ -10,7 +10,7 @@ import { useSettings } from "@/components/layout/settings-context";
 import { Button } from "@/components/ui/button";
 import { AchievementBadge, BADGE_STYLES, badgeVars } from "@/components/achievements/achievement-badge";
 import { RewardItemVisual, rewardCustomizeHref, rewardKindLabel } from "@/components/achievements/reward-visual";
-import { achievementDefinition, type AchievementNotice } from "@/lib/achievements";
+import { TIER_LABELS, achievementDefinition, achievementTier, type AchievementNotice } from "@/lib/achievements";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { rewardItemInfo } from "@/lib/cosmetics";
 
@@ -238,6 +238,7 @@ export function AchievementNotifications({ enabled }: { enabled: boolean }) {
   }
 
   const singleDef = active?.kind === "single" ? achievementDefinition(active.id) : undefined;
+  const singleTier = singleDef ? achievementTier(singleDef.id) : undefined;
   const groupForVars = singleDef ? singleDef.group : "Discovery";
 
   return (
@@ -265,7 +266,7 @@ export function AchievementNotifications({ enabled }: { enabled: boolean }) {
                     <span key={index} className="ach-spark" style={style} />
                   ))}
                 </span>
-                <AchievementBadge achievement={singleDef} earned size={68} motion="assemble" />
+                <AchievementBadge achievement={singleDef} earned tier={singleTier?.tier} size={68} motion="assemble" />
               </div>
               <div className="ach-toast-text min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.16em] text-muted-foreground">
@@ -273,6 +274,11 @@ export function AchievementNotifications({ enabled }: { enabled: boolean }) {
                   {active.replay ? "Achievement replay" : `${BADGE_STYLES[singleDef.group].label} unlocked`}
                 </p>
                 <p className="mt-1 font-heading text-lg leading-tight font-bold text-balance">{singleDef.name}</p>
+                {singleTier ? (
+                  <p className="ach-tier-label mt-0.5 text-xs font-semibold" data-tier={singleTier.tier}>
+                    {singleTier.series.title} · {TIER_LABELS[singleTier.tier]}
+                  </p>
+                ) : null}
                 <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{singleDef.description}</p>
 
                 {active.coins > 0 || active.items.length > 0 ? (

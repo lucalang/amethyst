@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  CheckSquare,
   ChevronRight,
   ChevronsDownUp,
   FilePlus2,
@@ -27,8 +28,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { isMac } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
-import { canMoveTo, visibleRows, type NodeKind, type TreeNode, type WorkspaceNode } from "@/lib/workspace/tree";
+import { canMoveAllTo, visibleRows, type NodeKind, type TreeNode, type WorkspaceNode } from "@/lib/workspace/tree";
 import { InlineNameForm } from "./inline-name-form";
 
 export type EditState = { mode: "create"; parentId: string | null; kind: NodeKind } | { mode: "rename"; id: string };
@@ -66,9 +68,12 @@ type ExplorerProps = {
   onStartRename: (id: string) => void;
   onCancelEdit: () => void;
   onSubmitName: (value: string, includeInCoverProgress?: boolean) => Promise<string | null>;
-  onRequestMove: (id: string) => void;
+  /** Rows picked to act on together (Ctrl/⌘-click, Shift-click or the row menu's Select). */
+  marked: ReadonlySet<string>;
+  onMarkedChange: (next: ReadonlySet<string>) => void;
+  onRequestMove: (ids: readonly string[]) => void;
   onRequestDelete: (id: string) => void;
-  onMove: (id: string, parentId: string | null) => void;
+  onMove: (ids: readonly string[], parentId: string | null) => void;
   onHide?: () => void;
   onClose?: () => void;
 };
@@ -76,22 +81,43 @@ type ExplorerProps = {
 type TreeContext = ExplorerProps & {
   menuFor: string | null;
   setMenuFor: (id: string | null) => void;
-  dragId: string | null;
-  setDragId: (id: string | null) => void;
+  dragIds: readonly string[] | null;
+  setDragIds: (ids: readonly string[] | null) => void;
   dropTarget: string | null | undefined;
   setDropTarget: (id: string | null | undefined) => void;
+  toggleMark: (id: string) => void;
+  markRange: (id: string) => void;
 };
 
 /** VS Code-style explorer: nested folders, notes and checklists. */
 export function Explorer(props: ExplorerProps) {
-  const { tree, nodes, expanded, focusedId, editing, scope } = props;
+  const { tree, nodes, expanded, focusedId, editing, scope, marked } = props;
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragIds, setDragIds] = useState<readonly string[] | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null | undefined>(undefined);
-  const ctx: TreeContext = { ...props, menuFor, setMenuFor, dragId, setDragId, dropTarget, setDropTarget };
+  // Where a Shift-click range starts: the last row clicked or toggled.
+  const [anchor, setAnchor] = useState<string | null>(null);
   const creatingAtRoot = editing?.mode === "create" && editing.parentId === null;
   const rows = visibleRows(tree, expanded);
   const tabStop = rows.some((row) => row.id === focusedId) ? focusedId : (rows[0]?.id ?? null);
+  const markedCount = nodes.filter((node) => marked.has(node.id)).length;
+
+  function toggleMark(id: string) {
+    const next = new Set(marked);
+    if (!next.delete(id)) next.add(id);
+    props.onMarkedChange(next);
+    setAnchor(id);
+  }
+
+  function markRange(id: string) {
+    const from = rows.findIndex((row) => row.id === (anchor ?? props.selectedId ?? id));
+    const to = rows.findIndex((row) => row.id === id);
+    if (to < 0) return;
+    const start = from < 0 ? to : from;
+    props.onMarkedChange(new Set(rows.slice(Math.min(start, to), Math.max(start, to) + 1).map((row) => row.id)));
+  }
+
+  const ctx: TreeContext = { ...props, menuFor, setMenuFor, dragIds, setDragIds, dropTarget, setDropTarget, toggleMark, markRange };
 
   function moveFocus(id: string | undefined) {
     if (!id) return;
@@ -129,9 +155,14 @@ export function Explorer(props: ExplorerProps) {
         if (open) props.onToggle(row.id, false);
         else if (row.parentId) moveFocus(row.parentId);
         break;
+      case "Escape":
+        if (markedCount) props.onMarkedChange(new Set());
+        else handled = false;
+        break;
       case "Enter":
       case " ":
-        if (isFolder) props.onToggle(row.id);
+        if (event.key === " " && (event.ctrlKey || event.metaKey)) toggleMark(row.id);
+        else if (isFolder) props.onToggle(row.id);
         else props.onOpenFile(row.id);
         break;
       case "F2":
@@ -178,10 +209,28 @@ export function Explorer(props: ExplorerProps) {
         ) : null}
       </div>
 
+      {markedCount ? (
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border bg-amethyst/8 pr-1.5 pl-3">
+          <p role="status" className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+            {markedCount} selected
+          </p>
+          <button
+            type="button"
+            onClick={() => props.onRequestMove([...marked])}
+            className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-amethyst transition-colors hover:bg-amethyst/12 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:h-9 [&_svg]:size-3.5"
+          >
+            <FolderInput aria-hidden /> Move to…
+          </button>
+          <ToolbarButton label="Clear selection" onClick={() => props.onMarkedChange(new Set())}>
+            <X aria-hidden />
+          </ToolbarButton>
+        </div>
+      ) : null}
+
       <div
         className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain py-1.5", dropTarget === null && "bg-amethyst/5")}
         onDragOver={(event) => {
-          if (dragId && canMoveTo(nodes, dragId, null)) {
+          if (dragIds && canMoveAllTo(nodes, dragIds, null)) {
             event.preventDefault();
             event.dataTransfer.dropEffect = "move";
             setDropTarget(null);
@@ -189,10 +238,10 @@ export function Explorer(props: ExplorerProps) {
         }}
         onDrop={(event) => {
           event.preventDefault();
-          const id = dragId;
-          setDragId(null);
+          const ids = dragIds;
+          setDragIds(null);
           setDropTarget(undefined);
-          if (id && canMoveTo(nodes, id, null)) props.onMove(id, null);
+          if (ids && canMoveAllTo(nodes, ids, null)) props.onMove(ids, null);
         }}
       >
         {tree.length === 0 && !creatingAtRoot ? (
@@ -201,7 +250,7 @@ export function Explorer(props: ExplorerProps) {
             <p className="mt-1">Create a note, checklist or folder with the buttons above.</p>
           </div>
         ) : null}
-        <ul role="tree" aria-label={`Files in ${props.title}`} onKeyDown={onKeyDown} className="pb-6">
+        <ul role="tree" aria-label={`Files in ${props.title}`} aria-multiselectable onKeyDown={onKeyDown} className="pb-6">
           {creatingAtRoot ? <NameInput ctx={ctx} depth={0} kind={editing.kind} initial="" /> : null}
           {tree.map((node) => (
             <TreeItem key={node.id} node={node} ctx={ctx} tabStop={tabStop} />
@@ -234,6 +283,7 @@ function TreeItem({ node, ctx, tabStop }: { node: TreeNode; ctx: TreeContext; ta
   const isFolder = node.kind === "folder";
   const open = isFolder && ctx.expanded.has(node.id);
   const selected = ctx.selectedId === node.id;
+  const marked = ctx.marked.has(node.id);
   const renaming = ctx.editing?.mode === "rename" && ctx.editing.id === node.id;
   const creatingHere = ctx.editing?.mode === "create" && ctx.editing.parentId === node.id;
   const padding = BASE_PADDING + node.depth * INDENT;
@@ -251,7 +301,7 @@ function TreeItem({ node, ctx, tabStop }: { node: TreeNode; ctx: TreeContext; ta
       id={treeRowId(node.id, ctx.scope)}
       aria-level={node.depth + 1}
       aria-expanded={isFolder ? open : undefined}
-      aria-selected={selected}
+      aria-selected={selected || marked}
       aria-label={label}
       tabIndex={tabStop === node.id ? 0 : -1}
       className="outline-none [&:focus-visible>div:first-child]:ring-1 [&:focus-visible>div:first-child]:ring-ring [&:focus-visible>div:first-child]:ring-inset"
@@ -269,14 +319,20 @@ function TreeItem({ node, ctx, tabStop }: { node: TreeNode; ctx: TreeContext; ta
             selected
               ? "bg-[linear-gradient(90deg,rgb(var(--accent-rgb)/0.22),rgb(var(--accent-rgb)/0.06))] font-medium text-foreground"
               : "text-foreground/80 hover:bg-white/[0.055] hover:text-foreground",
+            marked && "bg-amethyst/14 text-foreground ring-1 ring-amethyst/35 ring-inset",
             dropHere && "bg-amethyst/15 ring-1 ring-amethyst/50 ring-inset",
-            ctx.dragId === node.id && "opacity-50",
+            ctx.dragIds?.includes(node.id) && "opacity-50",
           )}
           style={{ paddingLeft: padding }}
           draggable
           onClick={(event) => {
             event.currentTarget.parentElement?.focus();
             ctx.onFocusChange(node.id);
+            if (event.metaKey || event.ctrlKey) return ctx.toggleMark(node.id);
+            if (event.shiftKey) return ctx.markRange(node.id);
+            // On touch, once something is selected, taps add to or remove from the selection.
+            if (ctx.marked.size && (event.nativeEvent as PointerEvent).pointerType === "touch") return ctx.toggleMark(node.id);
+            if (ctx.marked.size) ctx.onMarkedChange(new Set());
             if (isFolder) ctx.onToggle(node.id);
             else ctx.onOpenFile(node.id);
           }}
@@ -286,16 +342,18 @@ function TreeItem({ node, ctx, tabStop }: { node: TreeNode; ctx: TreeContext; ta
             ctx.setMenuFor(node.id);
           }}
           onDragStart={(event) => {
-            event.dataTransfer.setData(DND_TYPE, node.id);
+            // Dragging a selected row carries the whole selection.
+            const ids = marked ? [...ctx.marked] : [node.id];
+            event.dataTransfer.setData(DND_TYPE, ids.join(","));
             event.dataTransfer.effectAllowed = "move";
-            ctx.setDragId(node.id);
+            ctx.setDragIds(ids);
           }}
           onDragEnd={() => {
-            ctx.setDragId(null);
+            ctx.setDragIds(null);
             ctx.setDropTarget(undefined);
           }}
           onDragOver={(event) => {
-            if (ctx.dragId && canMoveTo(ctx.nodes, ctx.dragId, dropParent)) {
+            if (ctx.dragIds && canMoveAllTo(ctx.nodes, ctx.dragIds, dropParent)) {
               event.preventDefault();
               event.stopPropagation();
               event.dataTransfer.dropEffect = "move";
@@ -305,10 +363,10 @@ function TreeItem({ node, ctx, tabStop }: { node: TreeNode; ctx: TreeContext; ta
           onDrop={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            const id = ctx.dragId;
-            ctx.setDragId(null);
+            const ids = ctx.dragIds;
+            ctx.setDragIds(null);
             ctx.setDropTarget(undefined);
-            if (id && canMoveTo(ctx.nodes, id, dropParent)) ctx.onMove(id, dropParent);
+            if (ids && canMoveAllTo(ctx.nodes, ids, dropParent)) ctx.onMove(ids, dropParent);
           }}
         >
           {isFolder ? (
@@ -404,8 +462,12 @@ function RowMenu({ node, ctx, visible }: { node: TreeNode; ctx: TreeContext; vis
         <DropdownMenuItem onSelect={() => ctx.onStartRename(node.id)}>
           <Pencil aria-hidden /> Rename <DropdownMenuShortcut>F2</DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => ctx.onRequestMove(node.id)}>
-          <FolderInput aria-hidden /> Move to…
+        <DropdownMenuItem onSelect={() => ctx.onRequestMove(ctx.marked.has(node.id) ? [...ctx.marked] : [node.id])}>
+          <FolderInput aria-hidden /> {ctx.marked.has(node.id) && ctx.marked.size > 1 ? `Move ${ctx.marked.size} items to…` : "Move to…"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => ctx.toggleMark(node.id)}>
+          <CheckSquare aria-hidden /> {ctx.marked.has(node.id) ? "Unselect" : "Select"}
+          <DropdownMenuShortcut>{isMac() ? "⌘" : "Ctrl"}+Click</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => ctx.onRequestDelete(node.id)}>

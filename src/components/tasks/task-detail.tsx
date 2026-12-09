@@ -262,6 +262,21 @@ function Steps({ task, steps, onAllDone }: { task: Task; steps: TaskStep[]; onAl
 
   return (
     <div className="mt-2">
+      {/* The add field sits above the steps so it stays in reach however long the list gets. */}
+      <form onSubmit={add} className="group/step-add -mx-1.5 flex min-h-10 items-center gap-3 rounded-md px-2">
+        <Plus aria-hidden className="size-[1.05rem] shrink-0 text-amethyst transition-transform duration-300 group-hover/step-add:rotate-90 motion-reduce:transition-none" />
+        <input
+          ref={inputRef}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          maxLength={500}
+          disabled={busy}
+          aria-label={`Add a step to ${task.title}`}
+          placeholder="Add step"
+          className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:font-medium placeholder:text-amethyst focus:placeholder:font-normal focus:placeholder:text-muted-foreground/70 disabled:opacity-60"
+        />
+        {busy ? <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" /> : null}
+      </form>
       {steps.length > 0 ? (
         <ol aria-label="Steps" className="-mx-1.5">
           {steps.map((step, index) => (
@@ -280,20 +295,6 @@ function Steps({ task, steps, onAllDone }: { task: Task; steps: TaskStep[]; onAl
           ))}
         </ol>
       ) : null}
-      <form onSubmit={add} className="group/step-add -mx-1.5 flex min-h-10 items-center gap-3 rounded-md px-2">
-        <Plus aria-hidden className="size-[1.05rem] shrink-0 text-amethyst transition-transform duration-300 group-hover/step-add:rotate-90 motion-reduce:transition-none" />
-        <input
-          ref={inputRef}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          maxLength={500}
-          disabled={busy}
-          aria-label={`Add a step to ${task.title}`}
-          placeholder={steps.length ? "Next step" : "Add step"}
-          className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:font-medium placeholder:text-amethyst focus:placeholder:font-normal focus:placeholder:text-muted-foreground/70 disabled:opacity-60"
-        />
-        {busy ? <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" /> : null}
-      </form>
     </div>
   );
 }

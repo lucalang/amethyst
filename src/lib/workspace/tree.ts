@@ -119,6 +119,22 @@ export function canMoveTo(nodes: readonly WorkspaceNode[], id: string, targetPar
   return !descendantIds(nodes, id).has(targetParentId);
 }
 
+/** The ids worth moving: drops any whose ancestor is also in the set, since it moves along with it. */
+export function topLevelIds(nodes: readonly WorkspaceNode[], ids: Iterable<string>): string[] {
+  const set = new Set(ids);
+  return [...set].filter((id) => nodes.some((node) => node.id === id) && !ancestorsOf(nodes, id).some((ancestor) => set.has(ancestor.id)));
+}
+
+/** Whether a group can move into `targetParentId`: none would end up inside itself, and at least one changes place. */
+export function canMoveAllTo(nodes: readonly WorkspaceNode[], ids: readonly string[], targetParentId: string | null): boolean {
+  let any = false;
+  for (const id of topLevelIds(nodes, ids)) {
+    if (canMoveTo(nodes, id, targetParentId)) any = true;
+    else if (nodes.find((node) => node.id === id)?.parentId !== targetParentId) return false;
+  }
+  return any;
+}
+
 export function nameTaken(nodes: readonly WorkspaceNode[], parentId: string | null, name: string, exceptId?: string): boolean {
   const wanted = name.trim().toLocaleLowerCase();
   return nodes.some((node) => node.parentId === parentId && node.id !== exceptId && node.name.toLocaleLowerCase() === wanted);

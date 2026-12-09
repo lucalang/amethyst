@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { Compass, Joystick, LibraryBig, LockKeyhole, type LucideIcon } from "lucide-react";
 import { AchievementIcon } from "@/components/achievements/achievement-icon";
-import type { AchievementDefinition, AchievementGroup } from "@/lib/achievements";
+import type { AchievementDefinition, AchievementGroup, AchievementTier } from "@/lib/achievements";
 import { cn } from "@/lib/utils";
 
 export type BadgeStyle = {
@@ -62,10 +62,13 @@ export function AchievementBadge({
   size = 96,
   motion,
   className,
+  tier,
 }: {
   achievement: Pick<AchievementDefinition, "icon" | "group">;
   earned: boolean;
   size?: number;
+  /** For a family's tier: the rim is struck in that metal instead of gold. */
+  tier?: AchievementTier;
   /** "assemble" builds the medal piece by piece (celebration); "reveal" swings it into view (details). */
   motion?: BadgeMotion;
   className?: string;
@@ -76,6 +79,7 @@ export function AchievementBadge({
       aria-hidden
       className={cn("ach-badge", motion && `ach-badge--${motion}`, className)}
       data-state={earned ? "earned" : "locked"}
+      data-tier={earned ? tier : undefined}
       style={{ ...badgeVars(achievement.group), "--ach-size": `${size}px` } as CSSProperties}
     >
       <span className="ach-badge-halo" />

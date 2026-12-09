@@ -5,41 +5,42 @@ import { Folder, FolderInput, Loader2, SquareDashed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { buildTree, canMoveTo, type TreeNode, type WorkspaceNode } from "@/lib/workspace/tree";
+import { buildTree, canMoveAllTo, topLevelIds, type TreeNode, type WorkspaceNode } from "@/lib/workspace/tree";
 
 type Option = { id: string | null; name: string; depth: number; disabled: boolean };
 
-function folderOptions(nodes: readonly WorkspaceNode[], movingId: string): Option[] {
-  const options: Option[] = [{ id: null, name: "Workspace root", depth: 0, disabled: !canMoveTo(nodes, movingId, null) }];
+function folderOptions(nodes: readonly WorkspaceNode[], movingIds: readonly string[]): Option[] {
+  const options: Option[] = [{ id: null, name: "Workspace root", depth: 0, disabled: !canMoveAllTo(nodes, movingIds, null) }];
   const walk = (tree: readonly TreeNode[]) => {
     for (const node of tree) {
       if (node.kind !== "folder") continue;
-      options.push({ id: node.id, name: node.name, depth: node.depth + 1, disabled: !canMoveTo(nodes, movingId, node.id) });
-      // Never offer the moving folder's own subtree.
-      if (node.id !== movingId) walk(node.children);
+      options.push({ id: node.id, name: node.name, depth: node.depth + 1, disabled: !canMoveAllTo(nodes, movingIds, node.id) });
+      // Never offer a moving folder's own subtree.
+      if (!movingIds.includes(node.id)) walk(node.children);
     }
   };
   walk(buildTree(nodes));
   return options;
 }
 
-/** Keyboard- and touch-friendly alternative to drag and drop. */
+/** Keyboard- and touch-friendly alternative to drag and drop, for one item or a selection. */
 export function MoveDialog({
   nodes,
-  movingId,
+  movingIds,
   onClose,
   onMove,
 }: {
   nodes: readonly WorkspaceNode[];
-  movingId: string | null;
+  movingIds: readonly string[];
   onClose: () => void;
-  onMove: (id: string, parentId: string | null) => Promise<void>;
+  onMove: (ids: readonly string[], parentId: string | null) => Promise<void>;
 }) {
-  const moving = nodes.find((node) => node.id === movingId);
+  const ids = topLevelIds(nodes, movingIds);
+  const moving = ids.map((id) => nodes.find((node) => node.id === id)!);
   return (
-    <Dialog open={Boolean(moving)} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={moving.length > 0} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        {moving ? <MoveForm key={moving.id} nodes={nodes} moving={moving} onClose={onClose} onMove={onMove} /> : null}
+        {moving.length ? <MoveForm key={ids.join()} nodes={nodes} moving={moving} onClose={onClose} onMove={onMove} /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -52,19 +53,22 @@ function MoveForm({
   onMove,
 }: {
   nodes: readonly WorkspaceNode[];
-  moving: WorkspaceNode;
+  moving: readonly WorkspaceNode[];
   onClose: () => void;
-  onMove: (id: string, parentId: string | null) => Promise<void>;
+  onMove: (ids: readonly string[], parentId: string | null) => Promise<void>;
 }) {
-  const options = folderOptions(nodes, moving.id);
+  const ids = moving.map((node) => node.id);
+  const options = folderOptions(nodes, ids);
   const [target, setTarget] = useState<string | null | undefined>(() => options.find((option) => !option.disabled)?.id);
   const [pending, setPending] = useState(false);
+  const single = moving.length === 1 ? moving[0] : null;
+  const sharedParent = moving.every((node) => node.parentId === moving[0].parentId) ? moving[0].parentId : undefined;
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Move “{moving.name}”</DialogTitle>
-        <DialogDescription>Choose the folder it should live in.</DialogDescription>
+        <DialogTitle>{single ? `Move “${single.name}”` : `Move ${moving.length} items`}</DialogTitle>
+        <DialogDescription>{single ? "Choose the folder it should live in." : "Choose the folder they should live in."}</DialogDescription>
       </DialogHeader>
       <form
         onSubmit={async (event) => {
@@ -72,7 +76,7 @@ function MoveForm({
           if (target === undefined) return;
           setPending(true);
           try {
-            await onMove(moving.id, target);
+            await onMove(ids, target);
             onClose();
           } catch {
             // onMove reports the failure.
@@ -109,7 +113,7 @@ function MoveForm({
                 <Folder aria-hidden className="size-4 text-amethyst/90" />
               )}
               <span className="truncate">{option.name}</span>
-              {option.id === moving.parentId ? <span className="ml-auto text-xs text-muted-foreground">current</span> : null}
+              {option.id === sharedParent ?<span className="ml-auto text-xs text-muted-foreground">current</span> : null}
             </label>
           ))}
         </fieldset>
