@@ -576,6 +576,79 @@ const SPECS: Record<FrameLookId, FrameSpec> = {
     fx: { kind: FX.gilt, a: 0xfff3d0, b: 0xfbebbb },
     glints: (band) => cornerGlints(band, [0.5, 1.9, 3.3, 4.7]),
   },
+  // Season 2: Deep Current.
+  "tidepool-glass": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.35, transmission: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.3 },
+    edge: { color: 0xb8945a, metalness: 0.1, roughness: 0.6 },
+    light: { a: 0x5ad6c8, b: 0xffb48a, mix: 0.5 },
+    fx: { kind: FX.aurora, a: 0xc8f4ec, b: 0xffe8d6 },
+    glints: (band) => cornerGlints(band, [0.8, 2.4, 4.0, 5.6]),
+  },
+  "mariners-rope": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.4 },
+    edge: { color: 0x1e140c, metalness: 0.1, roughness: 0.55 },
+    light: { a: 0xecd49c, b: 0x5a4632, mix: 0.4 },
+    fx: { kind: FX.gilt, a: 0xfff0b8, b: 0xecd49c },
+    glints: (band) => cornerGlints(band, [1.0, 3.0]),
+  },
+  "kelp-drift": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3 },
+    edge: { color: 0x4a5a1c, metalness: 0.2, roughness: 0.45 },
+    light: { a: 0x2c8a5a, b: 0xd2cc62, mix: 0.55 },
+    fx: { kind: FX.aurora, a: 0xa8f0c8, b: 0xf0e88a },
+    glints: (band) => cornerGlints(band, [0.6, 2.6]),
+  },
+  "coral-crown": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0, roughness: 0.4, sheen: 1, sheenColor: 0xff9aa8, sheenRoughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.25 },
+    edge: { color: 0xf4ece0, metalness: 0.2, roughness: 0.25, clearcoat: 0.8 },
+    light: { a: 0x2a8a9a, b: 0xff9aa8, mix: 0.6 },
+    fx: { kind: FX.aurora, a: 0xffd0d8, b: 0xa8f0f4 },
+    glints: (band) => cornerGlints(band, [0.5, 1.7, 2.9, 4.1, 5.3]),
+  },
+  "porthole-brass": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.95, roughness: 0.28, clearcoat: 0.3, clearcoatRoughness: 0.25 },
+    edge: { color: 0x6a440c, metalness: 0.95, roughness: 0.25 },
+    light: { a: 0xfff0b8, b: 0x1a4a6a, mix: 0.5 },
+    fx: { kind: FX.gilt, a: 0xfff6d0, b: 0xe8b84a },
+    glints: (band) => cornerGlints(band, [0.4, 1.6, 2.8, 4.0, 5.2]),
+  },
+  "pearl-nacre": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.1, roughness: 0.18, iridescence: 1, iridescenceIOR: 1.6, clearcoat: 1, clearcoatRoughness: 0.1 },
+    edge: { color: 0xfbf2d6, metalness: 0.9, roughness: 0.2 },
+    light: { a: 0xf0e8ff, b: 0xb8cadc, mix: 0.5 },
+    fx: { kind: FX.holo, a: 0xffffff, b: 0xe8dcff },
+    glints: (band) => cornerGlints(band, [0.5, 1.7, 2.9, 4.1, 5.3]),
+  },
+  "abyssal-lure": {
+    margin: 0.05,
+    relief: 0.006,
+    band: { metalness: 0.2, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.3 },
+    edge: { color: 0x2ab8aa, metalness: 0.2, roughness: 0.3, emissive: 0x0a6a64, emissiveIntensity: 0.6 },
+    light: { a: 0x5af0e0, b: 0x1a2440, mix: 0.7 },
+    fx: { kind: FX.aurora, a: 0x5af0e0, b: 0x8a7ad8 },
+    glints: (band) => cornerGlints(band, [0.7, 2.7]),
+  },
+  leviathan: {
+    margin: 0.055,
+    relief: 0.007,
+    band: { metalness: 0.75, roughness: 0.32, iridescence: 0.6, clearcoat: 0.6, clearcoatRoughness: 0.2 },
+    edge: { color: 0xc8a850, metalness: 0.95, roughness: 0.22 },
+    light: { a: 0x5af0e0, b: 0x8a5aaa, mix: 0.7 },
+    fx: { kind: FX.aurora, a: 0x5af0e0, b: 0xf0e0aa },
+    glints: (band) => cornerGlints(band, [0.4, 1.6, 2.8, 4.0, 5.2]),
+  },
 };
 
 const PLANE_VERTEX = /* glsl */ `
@@ -1037,6 +1110,74 @@ const BANDS: Partial<Record<FrameLookId, { base: readonly string[]; outer: strin
     outer: "#4a3010",
     inner: "#4a3010",
     pattern: (ctx, W, H, M) => dots(ctx, W, H, M * 0.13, Math.max(0.5, M * 0.018), "rgba(90, 50, 10, 0.16)"),
+  },
+  // Season 2: Deep Current.
+  "tidepool-glass": {
+    base: ["#9ae0d6", "#3a9a90", "#c8f4ec", "#5ab8ae"],
+    outer: "#1e5a54",
+    inner: "#d8c08a",
+    pattern: (ctx, W, H, M) => {
+      dots(ctx, W, H, M * 0.22, Math.max(0.6, M * 0.03), "rgba(255, 255, 255, 0.22)");
+      pool(ctx, W, H, W * 0.2, H, "rgba(255, 180, 138, 0.2)");
+    },
+  },
+  "mariners-rope": {
+    base: ["#6a5440", "#2a1c10", "#5a4632"],
+    outer: "#140c06",
+    inner: "#c89a3a",
+    pattern: (ctx, W, H, M) => stripes(ctx, W, H, M * 0.08, Math.max(0.5, M * 0.02), "rgba(20, 10, 4, 0.22)", 0.1),
+  },
+  "kelp-drift": {
+    base: ["#2c5a3a", "#0a2014", "#1e4a2e"],
+    outer: "#061208",
+    inner: "#a8a040",
+    pattern: (ctx, W, H, M) => {
+      stripes(ctx, W, H, M * 0.3, Math.max(0.5, M * 0.04), "rgba(210, 204, 98, 0.1)", -0.3);
+      pool(ctx, W, H, W / 2, 0, "rgba(168, 240, 200, 0.22)");
+    },
+  },
+  "coral-crown": {
+    base: ["#3aa0b0", "#0a3a4a", "#2a8a9a"],
+    outer: "#062a34",
+    inner: "#f4ece0",
+    pattern: (ctx, W, H, M) => {
+      dots(ctx, W, H, M * 0.3, Math.max(0.6, M * 0.035), "rgba(255, 210, 220, 0.25)");
+      pool(ctx, W, H, W / 2, 0, "rgba(255, 154, 168, 0.25)");
+    },
+  },
+  "porthole-brass": {
+    base: ["#f0d488", "#8a5a14", "#e0b84e", "#6a440c"],
+    outer: "#3a2406",
+    inner: "#3a2406",
+    pattern: (ctx, W, H, M) => stripes(ctx, W, H, M * 0.05, Math.max(0.5, M * 0.012), "rgba(255, 255, 255, 0.08)", 0),
+  },
+  "pearl-nacre": {
+    base: ["#ffffff", "#d8e0ec", "#f4ecff", "#c8d8e8"],
+    outer: "#a08c5a",
+    inner: "#a08c5a",
+    pattern: (ctx, W, H, M) => {
+      stripes(ctx, W, H, M * 0.16, Math.max(0.6, M * 0.05), "rgba(200, 180, 255, 0.12)", 0.6);
+      stripes(ctx, W, H, M * 0.2, Math.max(0.6, M * 0.05), "rgba(160, 240, 230, 0.1)", -0.6);
+    },
+  },
+  "abyssal-lure": {
+    base: ["#1a2440", "#02040c", "#0e1428"],
+    outer: "#000000",
+    inner: "#2ab8aa",
+    pattern: (ctx, W, H, M) => {
+      dots(ctx, W, H, M * 0.27, Math.max(0.5, M * 0.025), "rgba(90, 230, 214, 0.55)");
+      pool(ctx, W, H, W / 2, 0, "rgba(90, 240, 224, 0.18)");
+    },
+  },
+  leviathan: {
+    base: ["#3a5a6a", "#0a1a24", "#24404e", "#081218"],
+    outer: "#02080c",
+    inner: "#c8a850",
+    pattern: (ctx, W, H, M) => {
+      dots(ctx, W, H, M * 0.16, Math.max(0.6, M * 0.05), "rgba(90, 138, 154, 0.22)");
+      pool(ctx, W, H, W / 2, H, "rgba(255, 200, 80, 0.16)");
+      pool(ctx, W, H, W / 2, 0, "rgba(90, 240, 224, 0.16)");
+    },
   },
 };
 

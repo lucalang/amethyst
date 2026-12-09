@@ -17,6 +17,13 @@ export const SEASONS: Record<string, { label: string; title: string; tagline: st
     hue: "#8b5cf6",
     glow: "#f0abfc",
   },
+  "season-2": {
+    label: "Season 2",
+    title: "Deep Current",
+    tagline: "Dive fifty tiers down, from the sunlit shallows to the leviathan’s lair. New quests for every game, and every reward is brand new.",
+    hue: "#14b8a6",
+    glow: "#fde68a",
+  },
 };
 export const seasonInfo = (id: string) => {
   const look = SEASONS[id] ?? { label: "Season", title: id, tagline: "", hue: "#8b5cf6", glow: "#f0abfc" };
@@ -32,7 +39,7 @@ export const CADENCE_LABELS: Record<QuestCadence, { title: string; reset: string
 };
 
 /** Most tiers one skip purchase may cover (the database also stops at the last tier). */
-export const MAX_SKIP = 30;
+export const MAX_SKIP = 50;
 
 const kind = z
   .string()
@@ -95,10 +102,14 @@ const gameTitle = (id: string | null) => ARCADE_GAMES.find((game) => game.id ===
 const plural = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 
 /** A quest's objective in words. */
+/** Games where one "run" is one solved puzzle. */
+const PUZZLE_QUEST_GAMES = new Set(["zip", "patches", "tango", "queens"]);
+
 export function questTitle(quest: Pick<SeasonQuest, "kind" | "game" | "target" | "threshold">) {
   switch (quest.kind) {
     case "runs":
       if (quest.game === "sudoku") return `Solve ${plural(quest.target, "Sudoku puzzle")}`;
+      if (quest.game && PUZZLE_QUEST_GAMES.has(quest.game)) return `Solve ${plural(quest.target, `${gameTitle(quest.game)} puzzle`)}`;
       return quest.game ? `Finish ${plural(quest.target, `${gameTitle(quest.game)} run`)}` : `Finish ${plural(quest.target, "run")} in any game`;
     case "score":
       return `Score ${(quest.threshold ?? 0).toLocaleString("en")}+ in ${gameTitle(quest.game)}${quest.target > 1 ? ` ${quest.target} times` : ""}`;

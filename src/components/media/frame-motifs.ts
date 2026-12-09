@@ -268,6 +268,31 @@ const SALON_GILT = ["#fbebbb", "#87622a"] as const;
 const SALON_DEEP = ["#d2a656", "#4a3010"] as const;
 const BOLE = ["#9a4430", "#3a120a"] as const;
 /** An almond leaf one unit long, pointing up from its stalk at the origin (place it with `copies`). */
+// Season 2: Deep Current.
+const SEA_GLASS = ["#c8f4ec", "#3a9a90"] as const;
+const SAND = ["#f4e6c4", "#b8945a"] as const;
+const STARFISH = ["#ffb48a", "#c2502a"] as const;
+const HEMP = ["#ecd49c", "#8a6a34"] as const;
+const TAR_OAK = ["#5a4632", "#1e140c"] as const;
+const KELP = ["#d2cc62", "#4a5a1c"] as const;
+const KELP_DEEP = ["#2c5a3a", "#0a2014"] as const;
+const BUBBLE = ["#f0fffc", "#7ac8c0"] as const;
+const FISH = ["#ffffff", "#8aa4b8"] as const;
+const LAGOON = ["#2a8a9a", "#0a3a4a"] as const;
+const CORAL_PINK = ["#ff9aa8", "#c23a5a"] as const;
+const CORAL_ORANGE = ["#ffc08a", "#d0602a"] as const;
+const RIVET = ["#fff6d0", "#8a5a14"] as const;
+const ABYSS = ["#1a2440", "#02040c"] as const;
+const BIOLUME = ["#c8fff4", "#2ab8aa"] as const;
+const BIOLUME_SPECK = ["#f0fffc", "#5ae6d6"] as const;
+const ABYSS_SCALE = ["#3a5a6a", "#0a1a24"] as const;
+const ABYSS_GOLD = ["#f0e0aa", "#7a6020"] as const;
+const TENTACLE = ["#8a5aaa", "#2a0e3a"] as const;
+const SUCKER = ["#f4d4f4", "#a05aa8"] as const;
+const GILT_GOLD = ["#fff1b8", "#b07a14"] as const;
+const FISH_SHAPE = "M0 0C1.2-.9 2.6-.9 3.6 0C2.6.9 1.2.9 0 0ZM3.4 0L4.6-.8V.8Z";
+const JELLY_BELL = "M0 0C0-2.2 1.4-3.4 3-3.4S6-2.2 6 0C5 .5 4 .2 3 .5C2 .2 1 .5 0 0Z";
+const JELLY_TENTACLES = "M.8 .3C.6 1.6 1.2 2.6.8 3.8M2.2.5C2.4 1.8 1.8 3 2.2 4.4M3.8 .5C3.6 1.8 4.2 3 3.8 4.4M5.2 .3C5.4 1.6 4.8 2.6 5.2 3.8";
 const ALMOND = "M0 0C.42-.22.5-.66 0-1C-.5-.66-.42-.22 0 0Z";
 /** A lobed acanthus leaf about 5.4 long and 4.8 wide, pointing up from its stalk at the origin, and its veins. */
 const ACANTHUS = "M0 0C-1.6-.6-2.4-2-1.8-3.2C-1.4-2.6-1-2.6-.9-3C-1.3-3.8-1-4.8 0-5.4C1-4.8 1.3-3.8.9-3C1-2.6 1.4-2.6 1.8-3.2C2.4-2 1.6-.6 0 0Z";
@@ -768,6 +793,93 @@ export const FRAME_MOULDINGS: Partial<Record<FrameLookId, FrameMoulding>> = {
         { d: "M2.1 1.95V3.4", paint: SALON_DEEP, line: 0.32, lift: 0.05, finish: "metal" },
         { d: `${circle(0.65, 4.68, 0.3)}${circle(1.95, 4.68, 0.3)}`, paint: SALON_GILT, lift: 0, depth: 0.2, finish: "metal" },
       ],
+    },
+  },
+  // Season 2: Deep Current
+  "tidepool-glass": {
+    rails: [rail(0.45, 0.9, SEA_GLASS, "gloss"), rail(4.75, 0.45, SAND, "satin")],
+    // Wave-smoothed pebbles and sea-glass chips along the sandy sight edge.
+    trim: {
+      tile: 3,
+      skip: 8,
+      layers: [
+        { d: ellipse(0.9, 3.85, 0.55, 0.34, 10), paint: ["#eee6d6", "#8a8070"], lift: 0, depth: 0.2, finish: "satin" },
+        { d: ellipse(2.2, 3.65, 0.4, 0.27, -15), paint: SEA_GLASS, lift: 0, depth: 0.15, finish: "gloss" },
+      ],
+    },
+  },
+  "mariners-rope": {
+    rails: [rail(0.45, 0.9, TAR_OAK, "satin"), rail(4.75, 0.45, BRASS, "metal")],
+    // Twisted hemp rope laid along the middle of the band.
+    trim: {
+      tile: 1.2,
+      skip: 6,
+      layers: [
+        { d: ellipse(0.6, 2.6, 0.78, 0.42, -35), paint: HEMP, lift: 0, depth: 0.3, finish: "satin" },
+        { d: "M.05 3.15L1.15 2.05", paint: "#6a4a1c", line: 0.12, lift: 0.3, finish: "satin" },
+      ],
+    },
+  },
+  "kelp-drift": {
+    rails: [rail(0.45, 0.9, KELP_DEEP, "satin"), rail(4.75, 0.45, KELP, "satin")],
+    // Air bubbles rising through the deep-green band.
+    trim: {
+      tile: 3.4,
+      skip: 10,
+      layers: [{ d: `${circle(1, 2.2, 0.35)}${circle(2.3, 3.4, 0.22)}${circle(2.9, 1.5, 0.15)}`, paint: BUBBLE, lift: 0.05, depth: 0.12, finish: "gloss" }],
+    },
+  },
+  "coral-crown": {
+    rails: [rail(0.45, 0.9, LAGOON, "satin"), rail(4.75, 0.45, PEARL, "gloss")],
+    // Pearls strung along the band.
+    trim: {
+      tile: 1.4,
+      skip: 9,
+      layers: [{ d: circle(0.7, 2.5, 0.45), paint: PEARL, lift: 0, depth: 0.3, finish: "gloss" }],
+    },
+  },
+  "porthole-brass": {
+    rails: [rail(0.45, 0.9, BRASS, "metal"), rail(2.5, 0.25, DEEP_BRASS, "metal"), rail(4.75, 0.45, BRASS, "metal")],
+    // Paired rivets either side of the seam.
+    trim: {
+      tile: 2,
+      skip: 6,
+      layers: [{ d: `${circle(1, 1.4, 0.32)}${circle(1, 3.6, 0.32)}`, paint: RIVET, lift: 0, depth: 0.15, finish: "metal" }],
+    },
+  },
+  "pearl-nacre": {
+    rails: [rail(0.45, 0.9, NACRE, "gloss"), rail(4.75, 0.45, WHITE_GOLD, "metal")],
+    // Pearl strands draped in swags along every rail.
+    trim: {
+      tile: 5,
+      skip: 9,
+      layers: [
+        {
+          d: [[0.3, 1.5], [1.1, 2.3], [2, 2.85], [3, 2.85], [3.9, 2.3], [4.7, 1.5]].map(([x, y]) => circle(x, y, 0.36)).join(""),
+          paint: PEARL,
+          lift: 0.05,
+          depth: 0.25,
+          finish: "gloss",
+        },
+      ],
+    },
+  },
+  "abyssal-lure": {
+    rails: [rail(0.45, 0.9, ABYSS, "satin"), rail(4.75, 0.45, BIOLUME, "glow")],
+    // Bioluminescent specks scattered through the ink-black band.
+    trim: {
+      tile: 3.2,
+      skip: 8,
+      layers: [{ d: `${circle(0.8, 1.6, 0.22)}${circle(2.2, 3.1, 0.16)}${circle(2.8, 1.2, 0.12)}`, paint: BIOLUME_SPECK, lift: 0.05, depth: 0.05, finish: "glow" }],
+    },
+  },
+  leviathan: {
+    rails: [rail(0.45, 0.9, ABYSS_SCALE, "metal"), rail(2.6, 0.22, BIOLUME, "glow"), rail(4.75, 0.45, ABYSS_GOLD, "metal")],
+    // Overlapping scales in two rows.
+    trim: {
+      tile: 1.6,
+      skip: 10,
+      layers: [{ d: "M0 1.3A.8 .8 0 0 0 1.6 1.3ZM.8 2.4A.8 .8 0 0 0 2.4 2.4Z", paint: ["#5a8a9a", "#0e2a34"], lift: 0, depth: 0.15, finish: "metal" }],
     },
   },
 };
@@ -2501,5 +2613,269 @@ export const FRAME_MOTIFS: Partial<Record<FrameLookId, readonly MotifPiece[]>> =
     // A shell-crested oval cartouche with a bole-red field, flanked by acanthus, top and bottom.
     { at: ["top"], box: [18, 11], origin: [9, 5], scale: AT, rise: 1.8, layers: SALON_CARTOUCHE },
     { at: ["bottom"], box: [18, 13], origin: [9, 10], scale: AT, rise: 1.8, layers: upsideDown(SALON_CARTOUCHE, 15) },
+  ],
+  // Season 2: Deep Current
+  "tidepool-glass": [
+    {
+      // A starfish clinging over each corner.
+      at: ALL,
+      box: [12, 12],
+      origin: [3, 3],
+      rise: 0.8,
+      layers: [
+        { d: star(5.6, 5.6, 3.7, 1.5), copies: ["rotate(-8 5.6 5.6)"], paint: STARFISH, outline: ["#7a2a10", 0.15], lift: 0, depth: 0.45, finish: "satin" },
+        { d: ring(5.6, 5.6, 1.9, 5, 0.26, -98, 190), paint: "#ffe8d6", lift: 0.45, depth: 0.08, finish: "satin" },
+        { d: circle(5.6, 5.6, 0.55), paint: "#ffe8d6", lift: 0.45, depth: 0.1, finish: "satin" },
+      ],
+    },
+    {
+      // A scallop shell washed up below the bottom edge, with a chip of sea glass.
+      at: ["bottom"],
+      box: [16, 10],
+      origin: [8, 1.5],
+      rise: 1.2,
+      layers: [
+        { d: shell(8, 2, 5, 90, 9, 62).body, paint: ["#fff0e4", "#d88a76"], outline: ["#7a3a2a", 0.12], lift: 0, depth: 0.4, finish: "satin" },
+        { d: shell(8, 2, 5, 90, 9, 62).ribs, paint: "#b0604e", line: 0.16, lift: 0.4, finish: "satin" },
+        { d: ellipse(13.2, 3.4, 1.1, 0.7, 25), paint: SEA_GLASS, lift: 0.1, depth: 0.25, finish: "gloss" },
+      ],
+    },
+  ],
+  "mariners-rope": [
+    {
+      // A brass deck cleat bolted across each corner.
+      at: ALL,
+      box: [10, 10],
+      origin: [2, 2],
+      scale: AT,
+      rise: 0.8,
+      layers: [
+        { d: circle(5, 5, 1.5), paint: DEEP_BRASS, lift: 0, depth: 0.3, finish: "metal" },
+        { d: lens(2.2, 7.8, 7.8, 2.2, 1.7), paint: BRASS, outline: ["#4a3008", 0.12], lift: 0.25, depth: 0.4, finish: "metal" },
+        { d: `${circle(3.6, 3.6, 0.35)}${circle(6.4, 6.4, 0.35)}`, paint: RIVET, lift: 0.3, depth: 0.1, finish: "metal" },
+      ],
+    },
+    {
+      // A brass anchor hanging below the bottom edge on its ring.
+      at: ["bottom"],
+      box: [14, 18],
+      origin: [7, 1],
+      rise: 1.6,
+      layers: [
+        { d: circle(7, 3, 1.1), paint: DEEP_BRASS, line: 0.5, lift: 0, finish: "metal" },
+        { d: "M7 4.1V14.6M4.2 6.2H9.8M2.6 11.6C3.4 15.2 10.6 15.2 11.4 11.6", paint: BRASS, line: 0.9, lift: 0.1, finish: "metal" },
+        { d: "M1.4 12.8L2.6 10.8L3.8 13ZM12.6 12.8L11.4 10.8L10.2 13Z", paint: BRASS, lift: 0.1, depth: 0.3, finish: "metal" },
+        { d: `${circle(4.2, 6.2, 0.5)}${circle(9.8, 6.2, 0.5)}`, paint: DEEP_BRASS, lift: 0.3, depth: 0.15, finish: "metal" },
+        { d: "M7 2C4.5 2.6 3.6 5 4.6 7.4C5.6 9.6 8.4 9.8 9.2 8", paint: HEMP, line: 0.4, lift: 0.4, finish: "satin" },
+      ],
+    },
+  ],
+  "kelp-drift": [
+    {
+      // Golden kelp rising along the side from each lower corner (drawn for the top-left, mirrored).
+      at: ["bl", "br"],
+      box: [10, 30],
+      origin: [3, 3],
+      rise: 1,
+      layers: [
+        { d: "M4 3C5.5 10 3 17 5 27", paint: KELP, line: 0.5, lift: 0, finish: "satin" },
+        {
+          d: `${lens(4.4, 8, 8.4, 11.2, 1.7)}${lens(4.2, 13, 1.2, 16.8, 1.5)}${lens(4.4, 18.4, 8, 21.8, 1.5)}${lens(4.8, 23.4, 2, 26.8, 1.3)}`,
+          paint: KELP,
+          outline: ["#2a3008", 0.12],
+          lift: 0.1,
+          depth: 0.2,
+          finish: "satin",
+        },
+        { d: `${circle(4.4, 8, 0.6)}${circle(4.2, 13, 0.55)}${circle(4.4, 18.4, 0.5)}${circle(4.8, 23.4, 0.45)}`, paint: ["#f0e88a", "#7a7020"], lift: 0.25, depth: 0.2, finish: "gloss" },
+      ],
+    },
+    {
+      // A shoal of silver fish crossing the top edge.
+      at: ["top"],
+      box: [24, 8],
+      origin: [12, 6],
+      rise: 1.4,
+      layers: [
+        {
+          d: FISH_SHAPE,
+          copies: ["translate(3 3.2)", "translate(8.4 1.6) scale(.8)", "translate(12.6 3.6)", "translate(17.2 2) scale(.9)", "translate(20.4 4.2) scale(.7)"],
+          paint: FISH,
+          outline: ["#2a3a4a", 0.12],
+          lift: 0,
+          depth: 0.15,
+          finish: "metal",
+        },
+      ],
+    },
+  ],
+  "coral-crown": [
+    {
+      // Branching coral growing out of each corner.
+      at: ALL,
+      box: [14, 14],
+      origin: [3, 3],
+      rise: 1.1,
+      layers: [
+        { d: "M3 3C5 4.5 7.5 4.8 10 4.4M7.5 4.8C8 6 9 6.6 10.4 6.6M5 4.2C5 2.8 5.6 2 6.4 1.6", paint: CORAL_ORANGE, line: 0.7, lift: 0, finish: "satin" },
+        { d: "M3 3C5 5 6 7 6 10M6 7C7.5 6.5 8.5 5.5 9 4M5 5C3.5 5.5 2.5 7 2.2 8M6 10C6.5 11 7.5 11.5 8.6 11.4M9 4C9.5 3.3 10.4 3 11 3.2", paint: CORAL_PINK, line: 0.9, lift: 0.15, finish: "satin" },
+        { d: [[11, 3.2], [8.6, 11.4], [2.2, 8], [10.4, 6.6], [6.4, 1.6], [10, 4.4]].map(([x, y]) => circle(x, y, 0.42)).join(""), paint: "#ffe4ea", lift: 0.3, depth: 0.1, finish: "satin" },
+      ],
+    },
+    {
+      // A scallop shell crowned by a pearl, rising from the top edge.
+      at: ["top"],
+      box: [16, 12],
+      origin: [8, 9],
+      rise: 2,
+      layers: [
+        { d: shell(8, 9, 6, -90, 9, 62).body, paint: ["#ffe8d8", "#e08a7a"], outline: ["#7a3a2a", 0.12], lift: 0, depth: 0.45, finish: "satin" },
+        { d: shell(8, 9, 6, -90, 9, 62).ribs, paint: "#b05a50", line: 0.18, lift: 0.45, finish: "satin" },
+        { d: circle(8, 8, 1.5), paint: PEARL, lift: 0.5, depth: 0.4, finish: "gloss" },
+      ],
+    },
+  ],
+  "porthole-brass": [
+    {
+      // Bolted brass corner plates.
+      at: ALL,
+      box: [9, 9],
+      origin: [0.3, 0.3],
+      scale: AT,
+      rise: 0.6,
+      layers: [
+        { d: "M0 1A1 1 0 0 1 1 0H7.5V2.4H2.4V7.5H0Z", paint: BRASS, outline: ["#4a3008", 0.12], lift: 0, depth: 0.25, finish: "metal" },
+        { d: `${circle(1.2, 1.2, 0.5)}${circle(5.8, 1.2, 0.4)}${circle(1.2, 5.8, 0.4)}`, paint: RIVET, lift: 0.25, depth: 0.12, finish: "metal" },
+        { d: "M.85 1.2H1.55M5.5 1.2H6.1M1.2 5.5V6.1", paint: "#4a340e", line: 0.12, lift: 0.38, finish: "metal" },
+      ],
+    },
+    {
+      // A porthole set into the top edge: bolted rim, sea-blue glass and a glint.
+      at: ["top"],
+      box: [14, 14],
+      origin: [7, 8],
+      rise: 1.8,
+      layers: [
+        { d: circle(7, 7, 5.5), paint: DEEP_BRASS, outline: ["#3a2406", 0.15], lift: 0, depth: 0.4, finish: "metal" },
+        { d: circle(7, 7, 3.9), paint: ["#bfe8ff", "#1a4a6a"], lift: 0.4, depth: 0.1, finish: "gem" },
+        { d: circle(7, 7, 4.3), paint: BRASS, line: 0.4, lift: 0.45, finish: "metal" },
+        { d: ring(7, 7, 4.95, 8, 0.32), paint: RIVET, lift: 0.4, depth: 0.12, finish: "metal" },
+        { d: "M4.6 5.2C5.4 4.2 6.6 3.8 7.6 3.9", paint: "#ffffff", line: 0.35, opacity: 0.75, lift: 0.55, finish: "gloss" },
+      ],
+    },
+    {
+      // A screwed brass nameplate below the bottom edge.
+      at: ["bottom"],
+      box: [18, 6],
+      origin: [9, 1],
+      rise: 0.8,
+      layers: [
+        { d: "M2.6 1.4H15.4A.6 .6 0 0 1 16 2V4A.6 .6 0 0 1 15.4 4.6H2.6A.6 .6 0 0 1 2 4V2A.6 .6 0 0 1 2.6 1.4Z", paint: BRASS, outline: ["#4a3008", 0.12], lift: 0, depth: 0.25, finish: "metal" },
+        { d: "M4 3H14", paint: "#5a3c10", line: 0.25, lift: 0.25, finish: "metal" },
+        { d: `${circle(2.9, 3, 0.35)}${circle(15.1, 3, 0.35)}`, paint: RIVET, lift: 0.25, depth: 0.1, finish: "metal" },
+      ],
+    },
+  ],
+  "pearl-nacre": [
+    {
+      // White-gold diamond clasps holding a pearl at each corner.
+      at: ALL,
+      box: [8, 8],
+      origin: [1, 1],
+      scale: AT,
+      rise: 0.8,
+      layers: [
+        { d: "M4 .9L7.1 4L4 7.1L.9 4Z", paint: WHITE_GOLD, outline: ["#5a4a20", 0.12], lift: 0, depth: 0.35, finish: "metal" },
+        { d: ring(4, 4, 2.15, 4, 0.3, 45, 405), paint: PEARL, lift: 0.35, depth: 0.12, finish: "gloss" },
+        { d: circle(4, 4, 1.1), paint: PEARL, lift: 0.35, depth: 0.35, finish: "gloss" },
+      ],
+    },
+    {
+      // An open oyster on the top edge with its pearl.
+      at: ["top"],
+      box: [16, 12],
+      origin: [8, 9],
+      rise: 2,
+      layers: [
+        { d: ellipse(8, 8.6, 6, 2.4), paint: ["#cfc7b6", "#5a5040"], outline: ["#3a3428", 0.12], lift: 0, depth: 0.3, finish: "satin" },
+        { d: "M2.4 8C3 4.4 6 2.6 9 3C12 3.4 13.8 5.4 13.6 7.6C11 6.4 6 6.6 2.4 8Z", paint: ["#dcd4c4", "#6a6050"], outline: ["#3a3428", 0.12], lift: 0.1, depth: 0.25, finish: "satin" },
+        { d: ellipse(8, 8.2, 4.8, 1.6), paint: NACRE, lift: 0.3, depth: 0.08, finish: "gloss" },
+        { d: circle(8, 7.4, 1.7), paint: PEARL, lift: 0.35, depth: 0.45, finish: "gloss" },
+      ],
+    },
+  ],
+  "abyssal-lure": [
+    {
+      // A small cluster of glowing specks over each corner.
+      at: ALL,
+      box: [8, 8],
+      origin: [1, 1],
+      scale: AT,
+      layers: [
+        { d: ring(4, 4, 2, 6, 0.32), paint: BIOLUME_SPECK, lift: 0, depth: 0.08, finish: "glow" },
+        { d: circle(4, 4, 0.8), paint: BIOLUME, lift: 0, depth: 0.12, finish: "glow" },
+      ],
+    },
+    {
+      // An anglerfish lure curling down over the top edge, its bulb glowing.
+      at: ["top"],
+      box: [12, 14],
+      origin: [6, 10],
+      rise: 2,
+      layers: [
+        { d: "M6 10C6 6 8.5 4.2 9.6 5.6C10.4 6.6 9.6 8.4 8.6 8.6", paint: ["#3a4a6a", "#0a1020"], line: 0.4, lift: 0, finish: "satin" },
+        { d: circle(8.6, 9.3, 2.3), paint: ["#5af0e0", "#0a4a4a"], opacity: 0.35, lift: 0.1, depth: 0.05, finish: "glow" },
+        { d: circle(8.6, 9.3, 1.3), paint: ["#ffffff", "#5af0e0"], lift: 0.15, depth: 0.3, finish: "glow" },
+      ],
+    },
+    {
+      // Two pale jellies drifting below the bottom edge.
+      at: ["bottom"],
+      box: [22, 14],
+      origin: [11, 1],
+      rise: 1.4,
+      layers: [
+        { d: JELLY_TENTACLES, copies: ["translate(3.6 6.4) scale(.9)", "translate(14 9) scale(.65)"], paint: BIOLUME_SPECK, line: 0.15, opacity: 0.75, lift: 0, finish: "glow" },
+        { d: JELLY_BELL, copies: ["translate(3.6 6.4) scale(.9)", "translate(14 9) scale(.65)"], paint: ["#f4ecff", "#8a7ad8"], opacity: 0.9, lift: 0.05, depth: 0.2, finish: "glow" },
+      ],
+    },
+  ],
+  leviathan: [
+    {
+      // A great tentacle curling along both rails from each corner, its suckers catching the light.
+      at: ALL,
+      box: [20, 20],
+      origin: [5, 5],
+      scale: 1.3,
+      rise: 2,
+      layers: bothRails([
+        { d: "M5 5C9 2 15 1.6 18 4C19.8 5.6 18.6 8 16.6 7.4C15.4 7 15.8 5.4 17 5.6C15.4 3.6 10.6 4.4 6.4 7Z", paint: TENTACLE, outline: ["#14061e", 0.15], lift: 0, depth: 0.5, finish: "satin" },
+        { d: `${circle(9, 4.9, 0.55)}${circle(12, 4.2, 0.5)}${circle(14.8, 4.25, 0.42)}${circle(16.9, 5.4, 0.3)}`, paint: SUCKER, lift: 0.5, depth: 0.1, finish: "satin" },
+      ]),
+    },
+    {
+      // A gold trident rising from the top edge.
+      at: ["top"],
+      box: [14, 18],
+      origin: [7, 14],
+      rise: 2.2,
+      layers: [
+        { d: "M7 17V5M3 8C3 10.4 4.8 11.6 7 11.6S11 10.4 11 8M3 8V3.4M7 11.6V1.6M11 8V3.4", paint: GILT_GOLD, line: 0.65, lift: 0, finish: "metal" },
+        { d: "M3 1.8L2.1 4H3.9ZM7 0L6.05 2.3H7.95ZM11 1.8L10.1 4H11.9Z", paint: GILT_GOLD, outline: ["#4a3008", 0.1], lift: 0, depth: 0.3, finish: "metal" },
+        { d: circle(7, 12.8, 0.85), paint: ["#a8fff4", "#1a8a8a"], lift: 0.3, depth: 0.25, finish: "gem" },
+      ],
+    },
+    {
+      // A slit-pupilled eye watching from below the bottom edge.
+      at: ["bottom"],
+      box: [16, 10],
+      origin: [8, 1],
+      rise: 1.5,
+      layers: [
+        { d: lens(1.6, 5, 14.4, 5, 4.6), paint: ["#2a1a3a", "#0a0410"], outline: ["#8a5aaa", 0.2], lift: 0, depth: 0.3, finish: "satin" },
+        { d: circle(8, 5, 2.1), paint: ["#ffe680", "#d86a10"], lift: 0.3, depth: 0.1, finish: "glow" },
+        { d: ellipse(8, 5, 0.45, 1.75), paint: "#0a0004", lift: 0.4, depth: 0.05, finish: "gloss" },
+      ],
+    },
   ],
 };

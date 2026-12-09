@@ -68,6 +68,8 @@ function SourceLine({ source }: { source: ItemSource }) {
         return ["Granted by secret codes in the Vault. Codes aren’t announced, so one may not be active right now.", "Open the Vault"];
       case "tournament":
         return ["Won by placing near the top of a Daily Tournament in the Arcade.", "Open Daily Tournaments"];
+      case "season":
+        return [`Unlocks at tier ${source.tier} of ${source.name}${source.track === "premium" ? " on the Premium track" : ", free for everyone"}.`, "Open the Season Pass"];
     }
   })();
   return (

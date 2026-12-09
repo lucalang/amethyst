@@ -1899,6 +1899,113 @@
   filter: drop-shadow(0 4px 5px rgb(var(--shadow-rgb) / 0.35));
 }
 
+/* Ukiyo-e Woodblock (Season 2 reward): washi paper, Prussian-blue key-block lines,
+ * flat colour with soft bokashi fades, a great wave behind the board and a vermilion seal. */
+[data-look-style="ukiyo-e"] {
+  --ukiyo-ink: #1d3557;
+  --ukiyo-paper: #f3e9d2;
+  --ukiyo-seal: #c8361d;
+}
+[data-look-style="ukiyo-e"] .puzzle-board {
+  isolation: isolate;
+  overflow: visible;
+  border-radius: 0.25rem;
+  border-color: var(--ukiyo-ink);
+}
+[data-look-style="ukiyo-e"] .puzzle-board:not(.puzzle-board-solved) {
+  box-shadow:
+    0 0 0 2px var(--ukiyo-ink),
+    0 0 0 calc(0.7rem + 2px) var(--ukiyo-paper),
+    0 0 0 calc(0.7rem + 3.5px) var(--ukiyo-ink),
+    0 18px 36px -12px rgb(29 53 87 / 0.75);
+}
+/* The print's mat: seigaiha, overlapping wave rings in Prussian blue on washi, mounted under the board. */
+[data-look-style="ukiyo-e"] .puzzle-board::before {
+  content: "";
+  position: absolute;
+  inset: -0.7rem;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 0.35rem;
+  background-color: var(--ukiyo-ink);
+  background-image:
+    radial-gradient(circle at 100% 150%, var(--ukiyo-ink) 24%, var(--ukiyo-paper) 24% 28%, var(--ukiyo-ink) 28% 36%, var(--ukiyo-paper) 36% 40%, transparent 40%),
+    radial-gradient(circle at 0 150%, var(--ukiyo-ink) 24%, var(--ukiyo-paper) 24% 28%, var(--ukiyo-ink) 28% 36%, var(--ukiyo-paper) 36% 40%, transparent 40%),
+    radial-gradient(circle at 50% 100%, var(--ukiyo-paper) 10%, var(--ukiyo-ink) 10% 23%, var(--ukiyo-paper) 23% 30%, var(--ukiyo-ink) 30% 43%, var(--ukiyo-paper) 43% 50%, var(--ukiyo-ink) 50% 63%, var(--ukiyo-paper) 63% 71%, transparent 71%),
+    radial-gradient(circle at 100% 50%, var(--ukiyo-paper) 5%, var(--ukiyo-ink) 5% 15%, var(--ukiyo-paper) 15% 20%, var(--ukiyo-ink) 20% 29%, var(--ukiyo-paper) 29% 34%, var(--ukiyo-ink) 34% 44%, var(--ukiyo-paper) 44% 49%, transparent 49%),
+    radial-gradient(circle at 0 50%, var(--ukiyo-paper) 5%, var(--ukiyo-ink) 5% 15%, var(--ukiyo-paper) 15% 20%, var(--ukiyo-ink) 20% 29%, var(--ukiyo-paper) 29% 34%, var(--ukiyo-ink) 34% 44%, var(--ukiyo-paper) 44% 49%, transparent 49%);
+  background-size: 28px 14px;
+  /* Only the ring outside the board: the cells stay clean. */
+  padding: 0.7rem;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+/* A vermilion hanko seal stamped over the top-right corner. */
+[data-look-style="ukiyo-e"] .puzzle-board::after {
+  content: "";
+  position: absolute;
+  top: -1.05rem;
+  right: -1.05rem;
+  z-index: 3;
+  width: 1.9rem;
+  height: 1.9rem;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='3' fill='%23c8361d'/%3E%3Crect x='3.5' y='3.5' width='25' height='25' rx='1.5' fill='none' stroke='%23f3e9d2' stroke-width='1.4'/%3E%3Cpath d='M7 22c3-1 4-4 4-8c0-3 2-6 6-6c3.5 0 5.5 2.5 5 5c-.4 2-3 3-4.4 1.4c-1-1.2 0-3 1.4-2.6M7 26h18M16 18c2 2 5 3 9 2' fill='none' stroke='%23f3e9d2' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+  transform: rotate(5deg);
+}
+[data-look-style="ukiyo-e"] .tango-board {
+  border-radius: 0.25rem;
+  background-image:
+    linear-gradient(180deg, rgb(29 53 87 / 0.14), transparent 40%),
+    repeating-linear-gradient(0deg, rgb(120 90 40 / 0.05) 0 1px, transparent 1px 4px);
+}
+[data-look-style="ukiyo-e"] :is(.tango-cell, .patches-clue, .puzzle-sign) {
+  border-radius: 0.15rem;
+}
+[data-look-style="ukiyo-e"] :is(.tango-cell, .zip-cell):not(.puzzle-hinted, .puzzle-cell-bad) {
+  border-color: rgb(29 53 87 / 0.55);
+}
+[data-look-style="ukiyo-e"] .tango-cell:not(.puzzle-cell-bad, .tango-cell-sun, .tango-cell-moon, .puzzle-cell-given) {
+  background-color: color-mix(in srgb, var(--ukiyo-paper) 55%, var(--surface-raised));
+}
+/* Bokashi: each piece fades from deep at the top to pale at the foot, like hand-wiped ink on the block. */
+[data-look-style="ukiyo-e"] :is(.patch:not(.patch-bad, .patch-preview, .patch-hint), .queens-cell, .tango-cell)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(29 53 87 / 0.22), transparent 55%),
+    repeating-linear-gradient(90deg, rgb(120 90 40 / 0.06) 0 1px, transparent 1px 3px);
+}
+[data-look-style="ukiyo-e"] .patch {
+  border-radius: 0.2rem;
+}
+[data-look-style="ukiyo-e"] .patch:not(.patch-bad, .patch-preview, .patch-hint) {
+  box-shadow:
+    inset 0 0 0 2px var(--ukiyo-ink),
+    inset 0 0 0 4px color-mix(in srgb, var(--patch) 70%, var(--ukiyo-paper));
+}
+[data-look-style="ukiyo-e"] .queens-cell:not(.queens-cell-bad) {
+  box-shadow: inset 0 0 0 0.5px rgb(29 53 87 / 0.5);
+}
+[data-look-style="ukiyo-e"] .zip-path-glow {
+  stroke: rgb(200 54 29 / 0.3);
+  stroke-width: 0.6;
+}
+[data-look-style="ukiyo-e"] .puzzle-sign:not(.puzzle-sign-bad) {
+  border-color: var(--ukiyo-ink);
+  background: var(--ukiyo-paper);
+  color: var(--ukiyo-ink);
+}
+[data-look-style="ukiyo-e"] .queens-cell:not(.queens-cell-bad) .queens-crown,
+[data-look-style="ukiyo-e"] .tango-mark svg {
+  filter: drop-shadow(1px 0 0 var(--ukiyo-ink)) drop-shadow(-1px 0 0 var(--ukiyo-ink)) drop-shadow(0 1px 0 var(--ukiyo-ink)) drop-shadow(0 -1px 0 var(--ukiyo-ink));
+}
+
 /* ---------------------------------------------------------------------------
  * Puzzle expansion: more celebrations, Zip / Patches / Tango / Queens items and
  * one art style made for each puzzle.

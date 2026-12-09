@@ -40,12 +40,15 @@ export const FRAMES_BY_CASE = {
   atelier: ["walnut-bead", "pewter-flute", "bronze-laurel", "silver-guilloche", "acanthus-gilt", "ebony-inlay", "verdigris-ribbon", "ivory-rocaille", "damascene-steel", "grand-salon"],
 } as const;
 export const CASE_FRAME_IDS = [...FRAMES_BY_CASE.observatory, ...FRAMES_BY_CASE.thornrose, ...FRAMES_BY_CASE.atelier] as const;
-export const UNLOCKABLE_FRAME_IDS = [...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
-export const ARTWORK_FRAME_IDS = [...FREE_FRAME_IDS, ...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS] as const;
+/** Frames awarded only by a Season Pass (Season 2: Deep Current). */
+export const SEASON_FRAME_IDS = ["tidepool-glass", "mariners-rope", "kelp-drift", "coral-crown", "porthole-brass", "pearl-nacre", "abyssal-lure", "leviathan"] as const;
+export const UNLOCKABLE_FRAME_IDS = [...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS, ...SEASON_FRAME_IDS] as const;
+export const ARTWORK_FRAME_IDS = [...FREE_FRAME_IDS, ...SHOP_FRAME_IDS, ...ACHIEVEMENT_FRAME_IDS, ...CASE_FRAME_IDS, ...SEASON_FRAME_IDS] as const;
 export type ArtworkFrameId = (typeof ARTWORK_FRAME_IDS)[number];
 export type ShopFrameId = (typeof SHOP_FRAME_IDS)[number];
 export type AchievementFrameId = (typeof ACHIEVEMENT_FRAME_IDS)[number];
 export type CaseFrameId = (typeof CASE_FRAME_IDS)[number];
+export type SeasonFrameId = (typeof SEASON_FRAME_IDS)[number];
 export type UnlockableFrameId = (typeof UNLOCKABLE_FRAME_IDS)[number];
 export const DEFAULT_ARTWORK_FRAME: ArtworkFrameId = "none";
 /** Frames still in design: the frame renderers draw them, but nobody can select or save them yet. */
@@ -58,6 +61,7 @@ export const isArtworkFrameId = (value: unknown): value is ArtworkFrameId => ART
 export const isShopFrameId = (value: unknown): value is ShopFrameId => SHOP_FRAME_IDS.includes(value as ShopFrameId);
 export const isAchievementFrameId = (value: unknown): value is AchievementFrameId => ACHIEVEMENT_FRAME_IDS.includes(value as AchievementFrameId);
 export const isCaseFrameId = (value: unknown): value is CaseFrameId => CASE_FRAME_IDS.includes(value as CaseFrameId);
+export const isSeasonFrameId = (value: unknown): value is SeasonFrameId => SEASON_FRAME_IDS.includes(value as SeasonFrameId);
 /** The case a case-only frame comes from, or null for any other frame. */
 export const frameCaseId = (value: unknown): keyof typeof FRAMES_BY_CASE | null =>
   (Object.keys(FRAMES_BY_CASE) as (keyof typeof FRAMES_BY_CASE)[]).find((id) => (FRAMES_BY_CASE[id] as readonly string[]).includes(value as string)) ?? null;
@@ -131,4 +135,13 @@ export const ARTWORK_FRAMES: Record<ArtworkFrameId, ArtworkFrameInfo> = {
   "ivory-rocaille": { name: "Ivory rocaille", description: "Ivory lacquer with a pale white-gold beaded edge, scallop shells and C-scrolls at the corners and a shell cartouche top and bottom." },
   "damascene-steel": { name: "Damascened steel", description: "Heat-blued steel inlaid with a gold arabesque vine, eight-point star medallions at the corners and on each rail." },
   "grand-salon": { name: "Grand salon", description: "The case's crown: a deep two-tone gilt salon frame with a leaf-and-tongue cove, beaded sight edge, shell-and-acanthus corners and a cartouche top and bottom." },
+  // Season 2: Deep Current.
+  "tidepool-glass": { name: "Tidepool", description: "Frosted sea-glass in teal and aqua, a starfish and a spiral shell at the corners and pebbles along a sandy sight edge." },
+  "mariners-rope": { name: "Mariner's rope", description: "Twisted hemp rope running all the way round a tarred-oak band, brass cleats at the corners and an anchor hanging below." },
+  "kelp-drift": { name: "Kelp drift", description: "Deep-green water with golden kelp fronds rising from the bottom corners, air bladders bobbing and a shoal of silver fish on top." },
+  "coral-crown": { name: "Coral crown", description: "Branching pink and orange coral growing from every corner, a scallop shell crowned with a pearl on top and a pearl-beaded rail." },
+  "porthole-brass": { name: "Porthole", description: "A heavy riveted brass ship's band with bolted corner plates, a porthole rim at the top and a nameplate below." },
+  "pearl-nacre": { name: "Pearl & nacre", description: "Shimmering mother-of-pearl with draped pearl strands, an open oyster on top and white-gold clasps at the corners.", animated: true },
+  "abyssal-lure": { name: "Abyssal lure", description: "The midnight zone: an ink-black band with glowing bioluminescent specks, an anglerfish lure dangling on top and pale jellies drifting below.", animated: true },
+  leviathan: { name: "Leviathan", description: "The season's crown: scaled abyssal plate, giant tentacles curling from every corner, a trident crest on top and a glowing eye watching from below." },
 };

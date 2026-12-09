@@ -56,7 +56,7 @@ export function ProfileForm({ displayName, motto, avatarUrl }: { displayName: st
   const visibleTitles = PROFILE_TITLE_IDS.filter(
     (id) => cosmetics.owned.includes(id) || PROFILE_TITLES[id].source === "achievement" || PROFILE_TITLES[id].source === "tournament",
   );
-  const [flairSource, setFlairSource] = useState<"all" | "achievement" | "vault" | "tournament">("all");
+  const [flairSource, setFlairSource] = useState<"all" | "achievement" | "vault" | "tournament" | "season">("all");
   const [badges, setBadges] = useState<ProfileBadgeId[]>(() => [...cosmetics.badges]);
   const [badgeNote, setBadgeNote] = useState("");
   const badgesFull = badges.length >= MAX_PROFILE_BADGES;
@@ -160,6 +160,7 @@ export function ProfileForm({ displayName, motto, avatarUrl }: { displayName: st
             ["shop", "Shop"],
             ["achievement", "Achievements"],
             ["vault", "The Vault"],
+            ["season", "Season Pass"],
           ] as const).map(([value, label]) => (
             <FilterChip key={value} pressed={decorationSource === value} onClick={() => setDecorationSource(value)}>
               {label}
@@ -247,6 +248,7 @@ export function ProfileForm({ displayName, motto, avatarUrl }: { displayName: st
               ["achievement", "Achievements"],
               ["vault", "The Vault"],
               ["tournament", "Tournaments"],
+              ["season", "Season Pass"],
             ] as const).map(([value, label]) => (
               <FilterChip key={value} pressed={flairSource === value} onClick={() => setFlairSource(value)}>
                 {label}

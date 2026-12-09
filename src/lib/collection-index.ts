@@ -3,6 +3,7 @@ import { GAME_SHOPS, shopHref } from "@/lib/game-cosmetics";
 import { COLLECTIBLE_IDS, describeItem, registrySource, type CollectibleItem } from "@/lib/inventory";
 import { caseOdds, lootCaseInfo, type LootCase } from "@/lib/lootboxes";
 import { isRarity, type RarityId } from "@/lib/rarities";
+import { seasonRewardSource } from "@/lib/season-rewards";
 
 /**
  * The Index: every collectible in the catalogue with this account's ownership and the ways to get it.
@@ -16,7 +17,8 @@ export type ItemSource =
   /** A secret the account doesn't own: the case lists it only as a hidden reward. */
   | { kind: "hidden-case"; name: string; href: string }
   | { kind: "vault"; href: string }
-  | { kind: "tournament"; href: string };
+  | { kind: "tournament"; href: string }
+  | { kind: "season"; name: string; tier: number; track: "free" | "premium"; href: string };
 
 /** `uncertain`: only secret Vault codes (or hidden case rewards) grant it, and which codes are live isn't public. */
 export type Availability = "obtainable" | "uncertain" | "unavailable";
@@ -72,8 +74,10 @@ export function buildCollectionIndex(rows: readonly CatalogRow[], owned: Readonl
     }
     if (source === "vault") sources.push({ kind: "vault", href: "/vault" });
     if (source === "tournament") sources.push({ kind: "tournament", href: "/arcade/tournaments" });
+    const season = seasonRewardSource(id);
+    if (season) sources.push({ kind: "season", name: season.label, tier: season.tier, track: season.track, href: "/arcade/season" });
 
-    const availability: Availability = sources.some((entry) => entry.kind === "shop" || entry.kind === "achievement" || entry.kind === "case" || entry.kind === "tournament")
+    const availability: Availability = sources.some((entry) => entry.kind === "shop" || entry.kind === "achievement" || entry.kind === "case" || entry.kind === "tournament" || entry.kind === "season")
       ? "obtainable"
       : sources.length
         ? "uncertain"

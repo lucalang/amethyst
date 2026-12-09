@@ -19,6 +19,7 @@ import { ApiError, apiFetch } from "@/lib/api-client";
 import { catalogMatcher, ownershipMatches, type Ownership } from "@/lib/catalog-search";
 import type { GameShopData } from "@/lib/data/shop";
 import { GAME_SHOPS, type GameCategory, type GameLook } from "@/lib/game-cosmetics";
+import { seasonRewardSource } from "@/lib/season-rewards";
 import { cn } from "@/lib/utils";
 import { useUiSound } from "@/components/layout/ui-sound";
 import { CATEGORY_ICONS } from "./category-icons";
@@ -76,7 +77,7 @@ function StateBadge({ entry }: { entry: Entry }) {
         {entry.slug ? "Owned" : "Free"}
       </span>
     );
-  if (!entry.available) return <span className="idx-status">Unavailable</span>;
+  if (!entry.available) return <span className="idx-status">{entry.id && seasonRewardSource(entry.id) ? "Season reward" : "Unavailable"}</span>;
   return <Price value={entry.price} className="text-sm" />;
 }
 
@@ -220,9 +221,10 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
       );
     }
     if (!entry.available) {
+      const season = entry.id ? seasonRewardSource(entry.id) : undefined;
       return (
         <Button size="sm" variant="outline" disabled className={cn("border-dashed text-muted-foreground disabled:opacity-65", wide && "w-full sm:w-auto")}>
-          Not available
+          {season ? `${season.label.split(":")[0]} · ${season.track === "premium" ? "Premium" : "Free"} tier ${season.tier}` : "Not available"}
         </Button>
       );
     }
@@ -326,7 +328,7 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
             <p className="text-xs font-medium text-muted-foreground">{category.label}</p>
             <p className="mt-0.5 flex items-center justify-between gap-3 text-base font-semibold text-foreground">
               {focus.name}
-              {focus.owned ? null : <Price value={focus.price} />}
+              {focus.owned || (!focus.available && focus.price === 0) ? null : <Price value={focus.price} />}
             </p>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">{action(focus, true)}</div>

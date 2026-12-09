@@ -435,6 +435,254 @@ function CathedralHalo({ id }: { id: string }) {
   );
 }
 
+// Season 2: Deep Current.
+const BUBBLES = [
+  [200, 62, 5.2], [214, 66, 3], [226, 60, 2.2], [236, 64, 4], [250, 61, 2.6], [262, 66, 3.4],
+  [-20, 63, 4.4], [-34, 59, 2.4], [-44, 65, 3.2], [-58, 61, 2], [-70, 66, 2.8], [-84, 60, 1.8], [-150, 64, 2.2], [160, 62, 3],
+] as const;
+
+function BubbleRing({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${id}-bubble`} cx="0.35" cy="0.3" r="0.75">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="0.35" stopColor="#c8f4ff" stopOpacity="0.35" />
+          <stop offset="0.85" stopColor="#5ac8e0" stopOpacity="0.15" />
+          <stop offset="1" stopColor="#bff4ff" stopOpacity="0.9" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="57" fill="none" stroke="#7ad8e8" strokeOpacity="0.35" strokeWidth="1" strokeDasharray="2 5" />
+      {BUBBLES.map(([deg, r, size]) => {
+        const [x, y] = at(r, deg);
+        return (
+          <g key={`${deg}-${r}`}>
+            <circle cx={x} cy={y} r={size} fill={`url(#${id}-bubble)`} stroke="#e8fbff" strokeOpacity="0.8" strokeWidth="0.5" />
+            <path d={`M${x - size * 0.45},${y - size * 0.1} a${size * 0.5},${size * 0.5} 0 0 1 ${size * 0.4},${-size * 0.38}`} fill="none" stroke="#fff" strokeWidth="0.5" strokeLinecap="round" />
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+/** One kelp frond: a stipe curving up from the bottom with blades and air bladders, mirrored for the other side. */
+function KelpFrond({ id, side }: { id: string; side: 1 | -1 }) {
+  return (
+    <g transform={side === 1 ? undefined : "translate(100 0) scale(-1 1)"}>
+      <path d="M38,112 C14,100 2,76 6,46 C8,30 16,14 26,4" fill="none" stroke="#6a6a1c" strokeWidth="1.8" strokeLinecap="round" />
+      {[
+        [20, 104, 210], [8, 84, 245], [4, 62, 262], [8, 40, 285], [18, 18, 300],
+      ].map(([x, y, rot]) => (
+        <g key={y} transform={`translate(${x} ${y}) rotate(${rot})`}>
+          <path d="M0,0 C4,-4 12,-5 18,-1 C12,2 5,3 0,0 Z" fill={`url(#${id}-kelp)`} stroke="#3a4210" strokeWidth="0.4" />
+          <path d="M1,0 C6,-1.5 11,-1.6 16,-0.8" fill="none" stroke="#f0e88a" strokeOpacity="0.5" strokeWidth="0.4" />
+          <circle r="2" fill="#e8dc6a" stroke="#6a6010" strokeWidth="0.4" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function KelpCrown({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-kelp`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#b8b040" />
+          <stop offset="1" stopColor="#6a7a20" />
+        </linearGradient>
+      </defs>
+      <KelpFrond id={id} side={1} />
+      <KelpFrond id={id} side={-1} />
+    </>
+  );
+}
+
+/** A coral branch: a thick base forking into rounded tips. */
+function CoralBranch({ x, y, rot, scale, color, tip }: { x: number; y: number; rot: number; scale: number; color: string; tip: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${scale})`} strokeLinecap="round" fill="none">
+      <path d="M0,0 C0,-6 -1,-10 -4,-14 M-1,-7 C2,-10 5,-11 7,-15 M-3,-11 C-6,-13 -8,-14 -10,-17 M4,-12 C3,-15 3,-17 4,-20" stroke={color} strokeWidth="3" />
+      {[[-4, -14], [7, -15], [-10, -17], [4, -20]].map(([cx, cy]) => (
+        <circle key={`${cx}`} cx={cx} cy={cy} r="1.5" fill={tip} />
+      ))}
+    </g>
+  );
+}
+
+function CoralWreath() {
+  return (
+    <>
+      <path d={`M${at(60, 160).join(",")} A60,60 0 0 0 ${at(60, 20).join(",")}`} fill="none" stroke="#2a8a9a" strokeOpacity="0.55" strokeWidth="2" />
+      <CoralBranch x={at(60, 150)[0]} y={at(60, 150)[1]} rot={-60} scale={1.1} color="#ff8a9a" tip="#ffe4ea" />
+      <CoralBranch x={at(61, 125)[0]} y={at(61, 125)[1]} rot={-30} scale={0.9} color="#ffa86a" tip="#fff0d8" />
+      <CoralBranch x={at(60, 30)[0]} y={at(60, 30)[1]} rot={60} scale={1.1} color="#ff8a9a" tip="#ffe4ea" />
+      <CoralBranch x={at(61, 55)[0]} y={at(61, 55)[1]} rot={30} scale={0.9} color="#ffa86a" tip="#fff0d8" />
+      <g transform="translate(50 112)">
+        <path d="M0,4 L-9,-5 A3,3 0 0 1 -5,-8 A3,3 0 0 1 0,-9 A3,3 0 0 1 5,-8 A3,3 0 0 1 9,-5 Z" fill="#ffe0d0" stroke="#c0604e" strokeWidth="0.7" />
+        <path d="M0,3 L-6,-6 M0,3 L-2.4,-8.4 M0,3 L2.4,-8.4 M0,3 L6,-6" stroke="#c0604e" strokeWidth="0.5" />
+        <circle cx="0" cy="-3.6" r="2.6" fill="#fffaf2" stroke="#c8beb0" strokeWidth="0.4" />
+      </g>
+    </>
+  );
+}
+
+const PEARLS_OUTER = Array.from({ length: 23 }, (_, index) => 20 + index * (140 / 22));
+const PEARLS_INNER = Array.from({ length: 17 }, (_, index) => 36 + index * (108 / 16));
+
+function PearlStrand({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${id}-pearl`} cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.6" stopColor="#ece4f4" />
+          <stop offset="1" stopColor="#a89cb8" />
+        </radialGradient>
+        <GoldGradient id={id} />
+      </defs>
+      <path d={`M${at(63, 20).join(",")} A63,63 0 0 1 ${at(63, 160).join(",")}`} fill="none" stroke={`url(#${id}-gold)`} strokeWidth="0.5" />
+      {PEARLS_OUTER.map((deg, index) => {
+        const [x, y] = at(63, deg);
+        const size = 2.1 + Math.sin((index / (PEARLS_OUTER.length - 1)) * Math.PI) * 1.3;
+        return <circle key={deg} cx={x} cy={y} r={size} fill={`url(#${id}-pearl)`} stroke="#9a8eaa" strokeWidth="0.25" />;
+      })}
+      {PEARLS_INNER.map((deg) => {
+        const [x, y] = at(57.5, deg);
+        return <circle key={deg} cx={x} cy={y} r="1.6" fill={`url(#${id}-pearl)`} stroke="#9a8eaa" strokeWidth="0.2" />;
+      })}
+      <g transform={`translate(${at(61, -90).join(" ")})`}>
+        <path d="M-3.6,0 L0,-4.4 L3.6,0 L0,4.4 Z" fill={`url(#${id}-gold)`} stroke="#6a440c" strokeWidth="0.5" />
+        <circle r="2" fill="#2a4aa8" stroke="#a8c8ff" strokeWidth="0.5" />
+      </g>
+      <path d={`M${at(61, 20).join(",")} A61,61 0 0 0 ${at(61, -86).join(",")} M${at(61, -94).join(",")} A61,61 0 0 0 ${at(61, 160).join(",")}`} fill="none" stroke={`url(#${id}-gold)`} strokeWidth="0.8" />
+    </>
+  );
+}
+
+const WHEEL_SPOKES = Array.from({ length: 8 }, (_, index) => index * 45 + 22.5);
+
+function ShipWheel({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-teak`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#c88a4a" />
+          <stop offset="0.5" stopColor="#8a5428" />
+          <stop offset="1" stopColor="#5a3418" />
+        </linearGradient>
+        <GoldGradient id={id} />
+      </defs>
+      {WHEEL_SPOKES.map((deg) => {
+        const [x1, y1] = at(52, deg);
+        const [x2, y2] = at(72, deg);
+        const [hx, hy] = at(75, deg);
+        return (
+          <g key={deg}>
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={`url(#${id}-teak)`} strokeWidth="3.4" strokeLinecap="round" />
+            <ellipse cx={hx} cy={hy} rx="2.6" ry="4.4" transform={`rotate(${deg + 90} ${hx} ${hy})`} fill={`url(#${id}-teak)`} stroke="#3a2010" strokeWidth="0.5" />
+          </g>
+        );
+      })}
+      <circle cx="50" cy="50" r="58" fill="none" stroke="#3a2010" strokeWidth="7.5" />
+      <circle cx="50" cy="50" r="58" fill="none" stroke={`url(#${id}-teak)`} strokeWidth="6" />
+      <circle cx="50" cy="50" r="55.4" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="1" />
+      <circle cx="50" cy="50" r="60.6" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="1" />
+      {WHEEL_SPOKES.map((deg) => {
+        const [x, y] = at(58, deg);
+        return <circle key={deg} cx={x} cy={y} r="1.3" fill="#fff1b8" stroke="#6a440c" strokeWidth="0.4" />;
+      })}
+    </>
+  );
+}
+
+const JELLIES = [
+  { x: 14, y: -6, s: 0.8, turn: -18 },
+  { x: 50, y: -20, s: 1.05, turn: 0 },
+  { x: 86, y: -6, s: 0.8, turn: 18 },
+];
+
+function JellyfishHalo({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${id}-jelly`} cx="0.5" cy="0.35" r="0.7">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="0.5" stopColor="#e4d4ff" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#8a7ad8" stopOpacity="0.55" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="60" fill="none" stroke="#8af0ff" strokeOpacity="0.25" strokeWidth="5" />
+      {JELLIES.map(({ x, y, s, turn }) => (
+        <g key={x} transform={`translate(${x} ${y}) rotate(${turn}) scale(${s})`} style={{ filter: "drop-shadow(0 0 3px #a8f4ff)" }}>
+          <path d="M-5,6 C-6,12 -3,16 -5,22 M-1.6,7 C-1,13 -3,18 -1.4,24 M1.6,7 C1,13 3,18 1.4,24 M5,6 C6,12 3,16 5,22" fill="none" stroke="#c8f4ff" strokeOpacity="0.8" strokeWidth="0.7" strokeLinecap="round" />
+          <path d="M-9,6 C-9,-3 -5,-8 0,-8 C5,-8 9,-3 9,6 C6,7.4 3,6 0,7.2 C-3,6 -6,7.4 -9,6 Z" fill={`url(#${id}-jelly)`} stroke="#f4ecff" strokeWidth="0.5" />
+          <path d="M-4,1 C-3,-3 3,-3 4,1" fill="none" stroke="#c49cff" strokeOpacity="0.7" strokeWidth="0.8" />
+        </g>
+      ))}
+    </>
+  );
+}
+
+const COMPASS_TICKS = Array.from({ length: 64 }, (_, index) => index * 5.625);
+
+function CompassDial({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <GoldGradient id={id} />
+      </defs>
+      <circle cx="50" cy="50" r="61" fill="none" stroke="#1a2a48" strokeWidth="10" />
+      <circle cx="50" cy="50" r="56" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="1.4" />
+      <circle cx="50" cy="50" r="66" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="1.6" />
+      {COMPASS_TICKS.map((deg, index) => {
+        const long = index % 4 === 0;
+        const [x1, y1] = at(long ? 57 : 59.5, deg);
+        const [x2, y2] = at(65, deg);
+        return <line key={deg} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#e8c870" strokeWidth={long ? 0.9 : 0.4} />;
+      })}
+      {[0, 90, 180, 270].map((deg) => {
+        const [x, y] = at(61, deg);
+        return <path key={deg} d={`M${x},${y} m0,-3.2 l1.2,3.2 -1.2,3.2 -1.2,-3.2 Z`} transform={`rotate(${deg} ${x} ${y})`} fill="#fff1b8" />;
+      })}
+      <g transform="translate(50 -16)">
+        <path d="M0,-6 C2.6,-3 3,0 0,3 C-3,0 -2.6,-3 0,-6 Z M0,3 C3,1 6,2 6.4,4.6 C4.6,3.6 2.4,4 0,5 C-2.4,4 -4.6,3.6 -6.4,4.6 C-6,2 -3,1 0,3 Z" fill={`url(#${id}-gold)`} stroke="#6a440c" strokeWidth="0.5" />
+        <rect x="-4" y="4.6" width="8" height="1.6" rx="0.6" fill={`url(#${id}-gold)`} stroke="#6a440c" strokeWidth="0.4" />
+      </g>
+    </>
+  );
+}
+
+const TENTACLES = [
+  { d: "M14,112 C-8,96 -16,62 -4,36 C2,24 12,22 14,30 C15,36 9,38 7,34", suckers: [[2, 88], [-5, 70], [-6, 52], [-1, 38]] },
+  { d: "M86,112 C108,96 116,62 104,36 C98,24 88,22 86,30 C85,36 91,38 93,34", suckers: [[98, 88], [105, 70], [106, 52], [101, 38]] },
+  { d: "M30,120 C20,124 10,122 6,114 C4,110 8,106 11,109", suckers: [[20, 123], [10, 119]] },
+] as const;
+
+function KrakenGrasp({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-kraken`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#9a6aba" />
+          <stop offset="1" stopColor="#3a1450" />
+        </linearGradient>
+      </defs>
+      {TENTACLES.map(({ d, suckers }) => (
+        <g key={d}>
+          <path d={d} fill="none" stroke="#14061e" strokeWidth="9" strokeLinecap="round" />
+          <path d={d} fill="none" stroke={`url(#${id}-kraken)`} strokeWidth="7.4" strokeLinecap="round" />
+          <path d={d} fill="none" stroke="#d8a8f0" strokeOpacity="0.35" strokeWidth="1.2" strokeLinecap="round" transform="translate(-1 -1)" />
+          {suckers.map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="1.7" fill="#f4d4f4" stroke="#a05aa8" strokeWidth="0.5" style={{ filter: "drop-shadow(0 0 1.5px #ffb8ff)" }} />
+          ))}
+        </g>
+      ))}
+    </>
+  );
+}
+
 /**
  * A decoration drawn around (never over the middle of) a round avatar. The box extends 30% past
  * the avatar on every side; the avatar image itself is untouched.
@@ -470,6 +718,22 @@ export function AvatarDecoration({ decoration, className }: { decoration: Avatar
         <RoseHalo id={id} />
       ) : decoration === "cathedral-halo" ? (
         <CathedralHalo id={id} />
+      ) : decoration === "bubble-ring" ? (
+        <BubbleRing id={id} />
+      ) : decoration === "kelp-crown" ? (
+        <KelpCrown id={id} />
+      ) : decoration === "coral-wreath" ? (
+        <CoralWreath />
+      ) : decoration === "pearl-strand" ? (
+        <PearlStrand id={id} />
+      ) : decoration === "ship-wheel" ? (
+        <ShipWheel id={id} />
+      ) : decoration === "jellyfish-halo" ? (
+        <JellyfishHalo id={id} />
+      ) : decoration === "compass-dial" ? (
+        <CompassDial id={id} />
+      ) : decoration === "kraken-grasp" ? (
+        <KrakenGrasp id={id} />
       ) : (
         <Crown id={id} />
       )}

@@ -160,7 +160,7 @@ export type AdminDraft = { id: string; label: string; config: unknown; updatedAt
 export type CatalogItem = {
   id: string;
   kind: "frame" | "avatar_decoration" | "game" | "badge" | "title";
-  source: "shop" | "vault" | "achievement" | "case";
+  source: "shop" | "vault" | "achievement" | "case" | "tournament" | "season";
   secret: boolean;
   available: boolean;
   price: number;

@@ -1,4 +1,4 @@
-import { ARTWORK_FRAMES, UNLOCKABLE_FRAME_IDS, isAchievementFrameId, isCaseFrameId, type UnlockableFrameId } from "@/lib/frames";
+import { ARTWORK_FRAMES, UNLOCKABLE_FRAME_IDS, isAchievementFrameId, isCaseFrameId, isSeasonFrameId, type UnlockableFrameId } from "@/lib/frames";
 import { CASE_THEME_IDS, THEMES, type CaseThemeId } from "@/lib/themes";
 import {
   PROFILE_BANNER_ITEM_IDS,
@@ -27,11 +27,20 @@ export const AVATAR_DECORATION_IDS = [
   "thorn-circlet",
   "rose-halo",
   "cathedral-halo",
+  // Season 2: Deep Current.
+  "bubble-ring",
+  "kelp-crown",
+  "coral-wreath",
+  "pearl-strand",
+  "ship-wheel",
+  "jellyfish-halo",
+  "compass-dial",
+  "kraken-grasp",
 ] as const;
 export type AvatarDecorationId = (typeof AVATAR_DECORATION_IDS)[number];
 export const isAvatarDecorationId = (value: unknown): value is AvatarDecorationId => AVATAR_DECORATION_IDS.includes(value as AvatarDecorationId);
 
-export type CosmeticSource = "shop" | "achievement" | "vault" | "case" | "tournament";
+export type CosmeticSource = "shop" | "achievement" | "vault" | "case" | "tournament" | "season";
 export type CosmeticKind = "frame" | "avatar_decoration" | "profile_banner" | "profile_frame" | "theme";
 export type CosmeticId = UnlockableFrameId | AvatarDecorationId | ProfileBannerItemId | ProfileFrameId | CaseThemeId;
 export const COSMETIC_IDS: readonly CosmeticId[] = [...UNLOCKABLE_FRAME_IDS, ...AVATAR_DECORATION_IDS, ...PROFILE_BANNER_ITEM_IDS, ...PROFILE_FRAME_IDS, ...CASE_THEME_IDS];
@@ -53,6 +62,14 @@ export const AVATAR_DECORATIONS: Record<AvatarDecorationId, { name: string; desc
   "thorn-circlet": { name: "Thorn circlet", description: "A briar of dark thorns wound around your picture with two red roses in bloom.", source: "case" },
   "rose-halo": { name: "Rose halo", description: "A gilded halo carrying a garland of seven roses and their leaves.", source: "case" },
   "cathedral-halo": { name: "Cathedral halo", description: "A stained-glass rose window around your picture, its jewel panes set in gold tracery.", source: "case" },
+  "bubble-ring": { name: "Bubble ring", description: "Glassy sea bubbles of every size drifting up around your picture.", source: "season" },
+  "kelp-crown": { name: "Kelp crown", description: "Golden-green kelp fronds swaying up both sides, buoyed by little air bladders.", source: "season" },
+  "coral-wreath": { name: "Coral wreath", description: "Branching pink and orange coral around the lower rim, with a scallop shell and a pearl.", source: "season" },
+  "pearl-strand": { name: "Pearl strand", description: "Two loops of graduated pearls on a fine gold chain, closed by a sapphire clasp.", source: "season" },
+  "ship-wheel": { name: "Helm wheel", description: "A ship’s wheel of oiled teak and brass behind your picture, its eight handles turning outward.", source: "season" },
+  "jellyfish-halo": { name: "Jellyfish drift", description: "Three glowing moon jellies drifting above your picture, trailing soft tentacles.", source: "season" },
+  "compass-dial": { name: "Mariner’s compass", description: "An engraved brass compass ring with a sixteen-point rose and a north fleur-de-lis.", source: "season" },
+  "kraken-grasp": { name: "Kraken’s grasp", description: "Deep-violet tentacles curling up around your picture, suckers glowing faintly.", source: "season" },
 };
 
 /**
@@ -73,6 +90,15 @@ export const PROFILE_BADGE_IDS = [
   "badge-eclipse",
   "badge-thornrose",
   "badge-rose-window",
+  // Season 2: Deep Current.
+  "badge-anchor",
+  "badge-compass-rose",
+  "badge-lighthouse",
+  "badge-nautilus",
+  "badge-pearl",
+  "badge-jellyfish",
+  "badge-trident",
+  "badge-kraken",
 ] as const;
 export type ProfileBadgeId = (typeof PROFILE_BADGE_IDS)[number];
 export const isProfileBadgeId = (value: unknown): value is ProfileBadgeId => PROFILE_BADGE_IDS.includes(value as ProfileBadgeId);
@@ -81,7 +107,7 @@ export const MAX_PROFILE_BADGES = 5;
 /** Known, unique badge ids in order, capped at MAX_PROFILE_BADGES. */
 export const toProfileBadges = (values: readonly unknown[] | null | undefined): ProfileBadgeId[] =>
   [...new Set((values ?? []).filter(isProfileBadgeId))].slice(0, MAX_PROFILE_BADGES);
-export const PROFILE_BADGES: Record<ProfileBadgeId, { name: string; description: string; source: "vault" | "achievement" | "tournament" | "case" }> = {
+export const PROFILE_BADGES: Record<ProfileBadgeId, { name: string; description: string; source: "vault" | "achievement" | "tournament" | "case" | "season" }> = {
   "badge-keyhole": { name: "Keyhole", description: "A brass keyhole with violet light behind it.", source: "vault" },
   "badge-comet": { name: "Comet", description: "A comet with a long amethyst tail.", source: "vault" },
   "badge-lantern": { name: "Lantern", description: "A small lantern for late nights in the archive.", source: "vault" },
@@ -95,6 +121,14 @@ export const PROFILE_BADGES: Record<ProfileBadgeId, { name: string; description:
   "badge-eclipse": { name: "Eclipse", description: "A black sun in a gold corona, from the Star Case.", source: "case" },
   "badge-thornrose": { name: "Thornrose", description: "A red rose on a thorned stem, from the Rose Case.", source: "case" },
   "badge-rose-window": { name: "Rose Window", description: "A tiny stained-glass rose window, from the Rose Case.", source: "case" },
+  "badge-anchor": { name: "Anchor", description: "A bronze anchor wrapped in rope. Season 2: Deep Current.", source: "season" },
+  "badge-compass-rose": { name: "Compass Rose", description: "An eight-point compass rose pointing true north. Season 2: Deep Current.", source: "season" },
+  "badge-lighthouse": { name: "Lighthouse", description: "A striped lighthouse throwing a warm beam across the night sea. Season 2: Deep Current.", source: "season" },
+  "badge-nautilus": { name: "Nautilus", description: "A pearly nautilus shell in a golden spiral. Season 2: Deep Current.", source: "season" },
+  "badge-pearl": { name: "Black Pearl", description: "A dark Tahitian pearl in an open shell. Season 2: Deep Current.", source: "season" },
+  "badge-jellyfish": { name: "Moon Jelly", description: "A glowing jellyfish adrift in the deep. Season 2: Deep Current.", source: "season" },
+  "badge-trident": { name: "Trident", description: "A gold trident rising from a crest of foam. Season 2: Deep Current.", source: "season" },
+  "badge-kraken": { name: "Kraken", description: "A kraken's great eye among coiling tentacles. Season 2: Deep Current.", source: "season" },
 };
 
 export const PROFILE_TITLE_IDS = [
@@ -130,10 +164,25 @@ export const PROFILE_TITLE_IDS = [
   "title-midas",
   "title-case-baron",
   "title-living-legend",
+  // Season 2: Deep Current.
+  "title-tide-runner",
+  "title-deep-diver",
+  "title-lighthouse-keeper",
+  "title-pearl-hunter",
+  "title-stormchaser",
+  "title-wavebreaker",
+  "title-reef-warden",
+  "title-tide-cartographer",
+  "title-siren-song",
+  "title-abyss-walker",
+  "title-kraken-tamer",
+  "title-admiral-of-the-deep",
+  "title-leviathan",
+  "title-current-sovereign",
 ] as const;
 export type ProfileTitleId = (typeof PROFILE_TITLE_IDS)[number];
 export const isProfileTitleId = (value: unknown): value is ProfileTitleId => PROFILE_TITLE_IDS.includes(value as ProfileTitleId);
-export const PROFILE_TITLES: Record<ProfileTitleId, { name: string; description: string; source: "vault" | "achievement" | "case" | "tournament" }> = {
+export const PROFILE_TITLES: Record<ProfileTitleId, { name: string; description: string; source: "vault" | "achievement" | "case" | "tournament" | "season" }> = {
   "title-vault-keeper": { name: "Vault Keeper", description: "A title from the Vault, shown under your name.", source: "vault" },
   "title-code-breaker": { name: "Code Breaker", description: "A title from the Vault, shown under your name.", source: "vault" },
   "title-night-archivist": { name: "Night Archivist", description: "A title from the Vault, shown under your name.", source: "vault" },
@@ -167,6 +216,21 @@ export const PROFILE_TITLES: Record<ProfileTitleId, { name: string; description:
   "title-midas": { name: "Midas", description: "Earned by earning 250,000 coins outside achievements (Coins Earned, Platinum).", source: "achievement" },
   "title-case-baron": { name: "Case Baron", description: "Earned by opening 250 cases (Cases Opened, Platinum).", source: "achievement" },
   "title-living-legend": { name: "Living Legend", description: "Earned by earning 75 achievements (Achievement Hunter, Platinum).", source: "achievement" },
+  // Season 2: Deep Current.
+  "title-tide-runner": { name: "Tide Runner", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-deep-diver": { name: "Deep Diver", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-lighthouse-keeper": { name: "Lighthouse Keeper", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-pearl-hunter": { name: "Pearl Hunter", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-stormchaser": { name: "Stormchaser", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-wavebreaker": { name: "Wavebreaker", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-reef-warden": { name: "Reef Warden", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-tide-cartographer": { name: "Tide Cartographer", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-siren-song": { name: "Siren Song", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-abyss-walker": { name: "Abyss Walker", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-kraken-tamer": { name: "Kraken Tamer", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-admiral-of-the-deep": { name: "Admiral of the Deep", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-leviathan": { name: "Leviathan", description: "A Season 2: Deep Current title, shown under your name.", source: "season" },
+  "title-current-sovereign": { name: "Sovereign of the Current", description: "The last title of Season 2: Deep Current, shown under your name.", source: "season" },
 };
 
 export type EquipItemId = CosmeticId | ProfileBadgeId | ProfileTitleId;
@@ -188,7 +252,7 @@ export const COSMETICS: Record<CosmeticId, CosmeticInfo> = {
       {
         kind: "frame",
         ...ARTWORK_FRAMES[id],
-        source: isAchievementFrameId(id) ? ("achievement" as const) : isCaseFrameId(id) ? ("case" as const) : ("shop" as const),
+        source: isAchievementFrameId(id) ? ("achievement" as const) : isCaseFrameId(id) ? ("case" as const) : isSeasonFrameId(id) ? ("season" as const) : ("shop" as const),
       },
     ]),
   ) as Record<UnlockableFrameId, CosmeticInfo>),

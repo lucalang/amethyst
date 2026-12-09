@@ -51,6 +51,56 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-09-season-2-deep-current",
+    date: "2026-12-09",
+    title: "Season 2: Deep Current",
+    intro: "A new Arcade season with fifty tiers, sixty brand-new ocean cosmetics and quests for every game.",
+    icon: "trophy",
+    notice: "Season 1 has ended. Tiers you reached and quests you finished stay claimable: the Season Pass shows a Season 1 button while you have rewards left. Season 1 Premium holders get Season 2 Premium free.",
+    highlights: [
+      { kind: "new", feature: "Season 2: Deep Current", text: "Fifty tiers from the sunlit shallows to the leviathan's lair, running until 22 February." },
+      { kind: "new", feature: "60 new cosmetics", text: "Artwork frames, avatar decorations, badges, banners, profile frames, titles and a Ukiyo-e art style for the logic puzzles. Nothing is reused." },
+      { kind: "new", feature: "More quests", text: "30 new quests for Zip, Patches, Tango, Queens, Sumbreak, Gem Chase, Space Blaster and Paper Trails, and four daily and four weekly quests instead of three." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Season 2: Deep Current",
+          body: "The second Arcade season has fifty tiers of 1,500 Season XP each. The free track pays 50 Coins on most tiers and a cosmetic every fifth tier; Premium (4,000 Coins) adds a cosmetic on every tier.",
+          points: [
+            "You now get four daily and four weekly quests instead of three.",
+            "Ten season quests run all season, such as 250 runs, 45 days played, 12 different games and 30 solves each of Zip, Queens, Tango and Patches.",
+            "You can skip up to 50 tiers at once.",
+          ],
+          where: "Arcade → Season Pass",
+          link: { href: "/arcade/season", label: "Open the Season Pass" },
+        },
+        {
+          title: "Sixty ocean cosmetics",
+          body: "Every reward is new and found only in the Season Pass.",
+          points: [
+            "8 artwork frames: Tidepool Glass, Mariner's Rope, Kelp Drift, Coral Crown, Porthole Brass, Pearl & Nacre and Abyssal Lure (both animated), and the mythic Leviathan.",
+            "8 avatar decorations, including Bubble ring, Helm wheel, Jellyfish drift and Kraken's grasp.",
+            "8 badges, 10 banners with new bubble, scale and current patterns, 8 profile frames and 14 titles.",
+            "Ukiyo-e Woodblock, an art style for Zip, Patches, Tango and Queens: washi paper, Prussian-blue ink lines, a great wave and a vermilion seal.",
+          ],
+          where: "Arcade → Season Pass",
+        },
+        {
+          title: "Quests for every game",
+          body: "Daily and weekly quests now cover all fourteen Arcade games that pay Coins, with score goals tuned to how people actually play.",
+          where: "Arcade → Season Pass → Quests",
+        },
+      ],
+      improved: [
+        {
+          title: "Season rewards in the Index and shops",
+          body: "The Index shows the tier and track each season reward unlocks at, game shops label them as season rewards instead of Not available, and Settings can filter decorations, badges and titles by Season Pass.",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-09-tiered-achievements-faster-amethyst",
     date: "2026-12-09",
     title: "Tiered achievements, a faster Amethyst and multi-select notes",

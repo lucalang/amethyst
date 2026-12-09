@@ -67,6 +67,7 @@ const PUZZLE_STYLES: GameCategory = {
     item("sketch", "Sketchbook", 350, "Wobbly hand-drawn shapes, pencil hatching and a handwritten font."),
     item("clay", "Soft Clay", 400, "Puffy, rounded pieces with soft sculpted shading."),
     item("glass", "Frosted Glass", 450, "Translucent panes with a glossy sheen."),
+    item("ukiyo-e", "Ukiyo-e Woodblock", 0, "Washi paper, Prussian-blue ink outlines, vermilion seals and a great wave curling behind the board. Season 2 reward."),
   ],
 };
 

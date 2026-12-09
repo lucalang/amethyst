@@ -383,6 +383,7 @@ function CosmeticPicker({ value, onChange, context, idPrefix }: EditorProps) {
                     {item.source === "vault" ? <span className="cs-flag">Vault exclusive</span> : null}
                     {item.source === "achievement" ? <span className="cs-flag">Achievement</span> : null}
                     {item.source === "case" ? <span className="cs-flag">Case exclusive</span> : null}
+                    {item.source === "season" ? <span className="cs-flag">Season reward</span> : null}
                     {item.source === "shop" && !item.available ? <span className="cs-flag">Not in shop</span> : null}
                   </span>
                 </span>

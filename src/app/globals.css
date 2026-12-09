@@ -3828,7 +3828,15 @@
     [data-frame="verdigris-ribbon"],
     [data-frame="ivory-rocaille"],
     [data-frame="damascene-steel"],
-    [data-frame="grand-salon"]
+    [data-frame="grand-salon"],
+    [data-frame="tidepool-glass"],
+    [data-frame="mariners-rope"],
+    [data-frame="kelp-drift"],
+    [data-frame="coral-crown"],
+    [data-frame="porthole-brass"],
+    [data-frame="pearl-nacre"],
+    [data-frame="abyssal-lure"],
+    [data-frame="leviathan"]
   ) {
   --fw: clamp(5px, 3.8cqi, 13px);
   --line: max(1px, calc(var(--fw) * 0.16));
@@ -3874,7 +3882,15 @@
     [data-frame="verdigris-ribbon"],
     [data-frame="ivory-rocaille"],
     [data-frame="damascene-steel"],
-    [data-frame="grand-salon"]
+    [data-frame="grand-salon"],
+    [data-frame="tidepool-glass"],
+    [data-frame="mariners-rope"],
+    [data-frame="kelp-drift"],
+    [data-frame="coral-crown"],
+    [data-frame="porthole-brass"],
+    [data-frame="pearl-nacre"],
+    [data-frame="abyssal-lure"],
+    [data-frame="leviathan"]
   )
   .art-frame-deco {
   filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.4));
@@ -4296,6 +4312,107 @@
     radial-gradient(circle, rgb(90 50 10 / 0.16) 0 0.5px, transparent 1px) 0 0 / 3px 3px,
     linear-gradient(160deg, #e4c47c, #7a5420 40%, #c89c50 62%, #6a4416);
 }
+/* Season 2: Deep Current. Sea glass, rope, kelp, coral, brass, nacre and the abyss. */
+.art-frame[data-frame="tidepool-glass"] {
+  --frame-outer: #1e5a54;
+  --frame-inner: #d8c08a;
+}
+.art-frame[data-frame="tidepool-glass"] .art-frame-ring {
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.22) 0 0.7px, transparent 1.2px) 0 0 / 7px 7px,
+    radial-gradient(80% 60% at 15% 100%, rgb(255 180 138 / 0.25), transparent 70%),
+    linear-gradient(160deg, #9ae0d6, #3a9a90 45%, #c8f4ec 70%, #5ab8ae);
+}
+.art-frame[data-frame="mariners-rope"] {
+  --frame-outer: #140c06;
+  --frame-inner: #c89a3a;
+}
+.art-frame[data-frame="mariners-rope"] .art-frame-ring {
+  background:
+    repeating-linear-gradient(95deg, rgb(20 10 4 / 0.22) 0 1px, transparent 1px 5px),
+    linear-gradient(160deg, #6a5440, #2a1c10 55%, #5a4632);
+}
+.art-frame[data-frame="kelp-drift"] {
+  --frame-outer: #061208;
+  --frame-inner: #a8a040;
+}
+.art-frame[data-frame="kelp-drift"] .art-frame-ring {
+  background:
+    radial-gradient(70% 50% at 50% 0%, rgb(168 240 200 / 0.25), transparent 70%),
+    repeating-linear-gradient(70deg, rgb(210 204 98 / 0.1) 0 2px, transparent 2px 14px),
+    linear-gradient(170deg, #2c5a3a, #0a2014 60%, #1e4a2e);
+}
+.art-frame[data-frame="coral-crown"] {
+  --frame-outer: #062a34;
+  --frame-inner: #f4ece0;
+}
+.art-frame[data-frame="coral-crown"] .art-frame-ring {
+  background:
+    radial-gradient(70% 50% at 50% 0%, rgb(255 154 168 / 0.3), transparent 70%),
+    radial-gradient(circle, rgb(255 210 220 / 0.25) 0 0.8px, transparent 1.4px) 0 0 / 9px 9px,
+    linear-gradient(160deg, #3aa0b0, #0a3a4a 55%, #2a8a9a);
+}
+.art-frame[data-frame="porthole-brass"] {
+  --frame-outer: #3a2406;
+  --frame-inner: #3a2406;
+}
+.art-frame[data-frame="porthole-brass"] .art-frame-ring {
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.08) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #f0d488, #8a5a14 40%, #e0b84e 62%, #6a440c);
+}
+.art-frame[data-frame="pearl-nacre"] {
+  --frame-outer: #a08c5a;
+  --frame-inner: #a08c5a;
+}
+.art-frame[data-frame="pearl-nacre"] .art-frame-ring {
+  background:
+    linear-gradient(115deg, transparent 20%, rgb(200 180 255 / 0.35) 35%, rgb(160 240 230 / 0.3) 50%, rgb(255 220 240 / 0.3) 65%, transparent 80%) 0 0 / 300% 100%,
+    linear-gradient(160deg, #ffffff, #d8e0ec 40%, #f4ecff 65%, #c8d8e8);
+  animation: deep-nacre 9s ease-in-out infinite alternate;
+}
+.art-frame[data-frame="abyssal-lure"] {
+  --frame-outer: #000000;
+  --frame-inner: #2ab8aa;
+}
+.art-frame[data-frame="abyssal-lure"] .art-frame-ring {
+  background:
+    radial-gradient(circle, rgb(90 230 214 / 0.7) 0 0.6px, transparent 1.1px) 0 0 / 11px 13px,
+    radial-gradient(circle, rgb(138 122 216 / 0.55) 0 0.5px, transparent 1px) 5px 7px / 17px 15px,
+    radial-gradient(70% 50% at 50% 0%, rgb(90 240 224 / 0.2), transparent 70%),
+    linear-gradient(170deg, #1a2440, #02040c 60%, #0e1428);
+  animation: deep-glow 4s ease-in-out infinite alternate;
+}
+.art-frame[data-frame="leviathan"] {
+  --frame-outer: #02080c;
+  --frame-inner: #c8a850;
+}
+.art-frame[data-frame="leviathan"] .art-frame-ring {
+  background:
+    radial-gradient(circle at 50% 0, rgb(90 138 154 / 0.35) 0 2px, transparent 2.6px) 0 0 / 6px 5px,
+    radial-gradient(60% 40% at 50% 100%, rgb(255 200 80 / 0.2), transparent 70%),
+    radial-gradient(60% 40% at 50% 0%, rgb(90 240 224 / 0.2), transparent 70%),
+    linear-gradient(160deg, #3a5a6a, #0a1a24 50%, #24404e 70%, #081218);
+}
+[data-motion="subtle"] .art-frame:is([data-frame="pearl-nacre"], [data-frame="abyssal-lure"]) .art-frame-ring {
+  animation-duration: 18s;
+}
+@keyframes deep-nacre {
+  from {
+    background-position: 0% 0, 0 0;
+  }
+  to {
+    background-position: 100% 0, 0 0;
+  }
+}
+@keyframes deep-glow {
+  from {
+    filter: brightness(0.85);
+  }
+  to {
+    filter: brightness(1.15);
+  }
+}
 /* Five ribbons: blush satin with lace dots and a rose-gold line. */
 .art-frame[data-frame="five-ribbons"] {
   --frame-outer: #e8638f;
@@ -4546,6 +4663,26 @@
 .artwork-viewer:is([data-frame="acanthus-gilt"], [data-frame="ivory-rocaille"], [data-frame="grand-salon"]) {
   --viewer-glow-rgb: 240 220 160;
   --viewer-floor-rgb: 160 120 60;
+}
+.artwork-viewer:is([data-frame="tidepool-glass"], [data-frame="coral-crown"]) {
+  --viewer-glow-rgb: 154 224 214;
+  --viewer-floor-rgb: 255 154 168;
+}
+.artwork-viewer:is([data-frame="mariners-rope"], [data-frame="porthole-brass"]) {
+  --viewer-glow-rgb: 240 212 136;
+  --viewer-floor-rgb: 26 74 106;
+}
+.artwork-viewer[data-frame="kelp-drift"] {
+  --viewer-glow-rgb: 168 240 200;
+  --viewer-floor-rgb: 210 204 98;
+}
+.artwork-viewer[data-frame="pearl-nacre"] {
+  --viewer-glow-rgb: 232 220 255;
+  --viewer-floor-rgb: 184 202 220;
+}
+.artwork-viewer:is([data-frame="abyssal-lure"], [data-frame="leviathan"]) {
+  --viewer-glow-rgb: 90 240 224;
+  --viewer-floor-rgb: 138 90 170;
 }
 .artwork-viewer[data-frame="lavender-north"] {
   --viewer-glow-rgb: 165 139 240;

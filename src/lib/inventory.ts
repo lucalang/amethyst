@@ -17,6 +17,7 @@ import type { UnlockableFrameId } from "@/lib/frames";
 import { GAME_COSMETIC_IDS, GAME_SHOPS, gameCosmetic, type ShopGame } from "@/lib/game-cosmetics";
 import type { ProfileBannerItemId, ProfileFrameId } from "@/lib/profile-cosmetics";
 import type { RarityId } from "@/lib/rarities";
+import { isSeasonRewardItem } from "@/lib/season-rewards";
 import type { CaseThemeId } from "@/lib/themes";
 
 /**
@@ -70,6 +71,7 @@ export function describeItem(id: string): CollectibleItem | null {
 
 /** How the registries say an item is obtained (the database's `cosmetic_items.source` is authoritative). */
 export function registrySource(id: string): CosmeticSource | null {
+  if (isSeasonRewardItem(id)) return "season";
   if (gameCosmetic(id)) return "shop";
   if (isProfileBadgeId(id)) return PROFILE_BADGES[id].source;
   if (isProfileTitleId(id)) return PROFILE_TITLES[id].source;

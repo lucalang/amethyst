@@ -6,7 +6,7 @@
  * for a new edge, a `[data-pf-edge]` block. Both need a cosmetic_items row.
  */
 
-export type BannerPattern = "none" | "waves" | "lattice" | "stars" | "rays" | "dots";
+export type BannerPattern = "none" | "waves" | "lattice" | "stars" | "rays" | "dots" | "bubbles" | "scales" | "current";
 /** Space-separated RGB channels, used directly as the showcase's accent tokens. */
 type Rgb = `${number} ${number} ${number}`;
 type BannerPalette = { accent: Rgb; soft: Rgb; detail: Rgb };
@@ -107,7 +107,78 @@ export const PROFILE_BANNERS = {
     pattern: "waves",
     source: "case",
   },
-} as const satisfies Record<string, { name: string; description: string; palette: BannerPalette | null; pattern: BannerPattern; source?: "case" }>;
+  // Season 2: Deep Current.
+  "banner-shallows": {
+    name: "Shallows",
+    description: "Clear turquoise water over pale sand, with sunlight rippling across it.",
+    palette: { accent: "26 182 176", soft: "128 226 214", detail: "238 206 140" },
+    pattern: "waves",
+    source: "season",
+  },
+  "banner-kelp-forest": {
+    name: "Kelp Forest",
+    description: "Green-gold light slanting through swaying kelp.",
+    palette: { accent: "88 150 64", soft: "176 210 120", detail: "222 196 90" },
+    pattern: "current",
+    source: "season",
+  },
+  "banner-coral-reef": {
+    name: "Coral Reef",
+    description: "Living coral pink against lagoon teal, bubbles rising through it.",
+    palette: { accent: "240 104 130", soft: "255 176 188", detail: "42 170 184" },
+    pattern: "bubbles",
+    source: "season",
+  },
+  "banner-pearl-diver": {
+    name: "Pearl Diver",
+    description: "Lilac nacre and pearl white, layered like the inside of a shell.",
+    palette: { accent: "150 128 214", soft: "214 204 246", detail: "160 226 218" },
+    pattern: "scales",
+    source: "season",
+  },
+  "banner-storm-front": {
+    name: "Storm Front",
+    description: "Slate-grey squalls split by flashes of yellow lightning.",
+    palette: { accent: "96 120 150", soft: "160 180 204", detail: "250 214 70" },
+    pattern: "rays",
+    source: "season",
+  },
+  "banner-lighthouse": {
+    name: "Lighthouse Beam",
+    description: "A warm lamp sweeping its beam across a blue night sea.",
+    palette: { accent: "52 92 190", soft: "132 164 236", detail: "255 206 90" },
+    pattern: "rays",
+    source: "season",
+  },
+  "banner-sunken-gold": {
+    name: "Sunken Gold",
+    description: "Treasure gold glinting through deep teal water, scaled like old coins.",
+    palette: { accent: "214 168 64", soft: "236 210 140", detail: "30 140 140" },
+    pattern: "scales",
+    source: "season",
+  },
+  "banner-midnight-zone": {
+    name: "Midnight Zone",
+    description: "The black-blue deep, lit only by drifting bioluminescent specks.",
+    palette: { accent: "40 190 180", soft: "120 236 222", detail: "150 120 240" },
+    pattern: "stars",
+    source: "season",
+  },
+  "banner-tidecaller": {
+    name: "Tidecaller",
+    description: "Indigo and aqua currents pulling in long, slow curves.",
+    palette: { accent: "84 96 220", soft: "150 164 246", detail: "80 220 220" },
+    pattern: "current",
+    source: "season",
+  },
+  "banner-abyssal": {
+    name: "Abyssal Glow",
+    description: "Black-violet depths with magenta glow rising in bubbles from below.",
+    palette: { accent: "190 70 210", soft: "226 150 240", detail: "70 230 214" },
+    pattern: "bubbles",
+    source: "season",
+  },
+} as const satisfies Record<string, { name: string; description: string; palette: BannerPalette | null; pattern: BannerPattern; source?: "case" | "season" }>;
 
 export type ProfileBannerId = keyof typeof PROFILE_BANNERS;
 /** The banner themes sold as cosmetics (everything except the free default). */
@@ -131,7 +202,7 @@ export function profileBannerStyle(id: ProfileBannerId): Record<string, string> 
 }
 
 export type FrameEdge = "double" | "stepped" | "dotted" | "dashed";
-export type FrameMetal = "gilt" | "silver" | "bronze" | "accent" | "iron" | "rose";
+export type FrameMetal = "gilt" | "silver" | "bronze" | "accent" | "iron" | "rose" | "pearl" | "verdigris";
 /** Corner ornament in a 48×48 box with the outer corner at 0,0 (mirrored for the other corners). */
 type FrameCorner = { lines: string; gem: string };
 
@@ -242,6 +313,87 @@ export const PROFILE_FRAMES = {
       gem: "M18 13a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM33 13.4a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8zM13.4 33a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0z",
     },
   },
+  // Season 2: Deep Current.
+  "profile-frame-shell": {
+    name: "Scallop shell",
+    description: "A ribbed scallop shell at each corner with a pearl in its hinge, framed by a double rule.",
+    metal: "pearl",
+    edge: "double",
+    corner: {
+      lines: "M3 46V20M20 3h26M6 6l14 2M6 6l12 6M6 6l9 9M6 6l6 12M6 6l2 14M20 8a14 14 0 0 1-12 12",
+      gem: "M5 2.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z",
+    },
+  },
+  "profile-frame-wave": {
+    name: "Breaking wave",
+    description: "A curling wave crest breaking into foam at each corner, in your banner’s colour.",
+    metal: "accent",
+    edge: "dashed",
+    corner: {
+      lines: "M3 46V26M26 3h20M3 26C3 12 12 3 26 3M8 30c0-12 7-19 18-19c-5 2-8 6-7 10c1 3 5 3 6 0M8 38c0-6 2-8 5-9",
+      gem: "M27 19.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8zM31 15.6a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM30.4 21.6a.8.8 0 1 0 0 1.6a.8.8 0 1 0 0-1.6z",
+    },
+  },
+  "profile-frame-anchor": {
+    name: "Anchor & rope",
+    description: "A bronze anchor at each corner with rope coiled along a beaded edge.",
+    metal: "bronze",
+    edge: "dotted",
+    corner: {
+      lines: "M3 46V3h43M14 9v22M9 14h10M7 25c1 6 13 6 14 0M5 27l2-3 2 3M19 27l2-3 2 3M24 7c3 0 4 2 6 2s3-2 6-2s4 2 6 2M7 24c0 3 2 4 2 6s-2 3-2 6s2 4 2 6",
+      gem: "M14 5.4a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z",
+    },
+  },
+  "profile-frame-coral": {
+    name: "Coral branch",
+    description: "Rose-gold coral branching out of each corner, its tips beaded, on a dotted rule.",
+    metal: "rose",
+    edge: "dotted",
+    corner: {
+      lines: "M3 3c8 6 10 12 10 22M8 7c4 0 8-1 12-5M10 12c5 2 10 2 16-1M13 18c-3 2-5 5-6 9M13 25c3 2 4 5 4 9M20 2c2 0 4 1 5 3",
+      gem: "M26 9.6a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2zM5.6 27a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0zM15.4 34a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z",
+    },
+  },
+  "profile-frame-compass": {
+    name: "Compass rose",
+    description: "A gilt compass rose in each corner, its north point gem-set, on a stepped rule.",
+    metal: "gilt",
+    edge: "stepped",
+    corner: {
+      lines: "M3 46V3h43M17 5l3 12l12 3l-12 3l-3 12l-3-12l-12-3l12-3zM17 11l1.5 7.5M23 20l-4.5 1.5M17 29l-1.5-7.5M11 20l4.5-1.5M10 13l5 5M24 13l-5 5M24 27l-5-5M10 27l5-5",
+      gem: "M17 3.2l1.6 4.4h-3.2z",
+    },
+  },
+  "profile-frame-porthole": {
+    name: "Porthole",
+    description: "A riveted brass porthole at each corner with sea-blue glass, framed by a double rule.",
+    metal: "bronze",
+    edge: "double",
+    corner: {
+      lines: "M3 46V30M30 3h16M16 4a12 12 0 1 0 0 24a12 12 0 1 0 0-24zM16 7.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM16 2.6v1.4M28 16h1.4M16 29.4V28M2.6 16H4M24.5 7.5l1-1M24.5 24.5l1 1M7.5 24.5l-1 1M7.5 7.5l-1-1",
+      gem: "M16 9a7 7 0 1 0 0 14a7 7 0 1 0 0-14z",
+    },
+  },
+  "profile-frame-trident": {
+    name: "Trident",
+    description: "A gold trident rising from crested foam at each corner, on a double rule.",
+    metal: "gilt",
+    edge: "double",
+    corner: {
+      lines: "M3 46V3h43M8 8l20 20M8 18c0 4 2 8 8 8M18 8c4 0 8 2 8 8M8 18l-3-2M18 8l-2-3M30 30c3-2 6-1 8 1c1-3 4-4 7-3",
+      gem: "M5 5l5 1.6l-3.4 3.4z",
+    },
+  },
+  "profile-frame-kraken": {
+    name: "Kraken",
+    description: "Iron-dark tentacles curling out of each corner, suckers glowing crimson, on a stepped rule.",
+    metal: "iron",
+    edge: "stepped",
+    corner: {
+      lines: "M3 3c6 2 9 8 8 15c-1 5-5 7-8 5c-2-2 0-5 2-4M3 3c2 6 8 9 15 8c5-1 7-5 5-8c-2-2-5 0-4 2M3 3c10 4 16 12 18 24c1 6-2 10-6 9c-3-1-2-5 1-4",
+      gem: "M9.4 13a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM13 9.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM16.2 21a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z",
+    },
+  },
 } as const satisfies Record<string, { name: string; description: string; metal: FrameMetal; edge: FrameEdge; corner: FrameCorner }>;
 
 export type ProfileFrameId = keyof typeof PROFILE_FRAMES;
@@ -255,7 +407,17 @@ export const PROFILE_BANNER_ITEMS = Object.fromEntries(
     const banner = PROFILE_BANNERS[id];
     return [id, { name: banner.name, description: banner.description, source: "source" in banner ? banner.source : ("shop" as const) }];
   }),
-) as Record<ProfileBannerItemId, { name: string; description: string; source: "shop" | "case" }>;
+) as Record<ProfileBannerItemId, { name: string; description: string; source: "shop" | "case" | "season" }>;
+const SEASON_PROFILE_FRAMES: readonly ProfileFrameId[] = [
+  "profile-frame-shell",
+  "profile-frame-wave",
+  "profile-frame-anchor",
+  "profile-frame-coral",
+  "profile-frame-compass",
+  "profile-frame-porthole",
+  "profile-frame-trident",
+  "profile-frame-kraken",
+];
 const CASE_PROFILE_FRAMES: readonly ProfileFrameId[] = [
   "profile-frame-starfiligree",
   "profile-frame-astrolabe",
@@ -267,6 +429,10 @@ const CASE_PROFILE_FRAMES: readonly ProfileFrameId[] = [
 export const PROFILE_FRAME_ITEMS = Object.fromEntries(
   PROFILE_FRAME_IDS.map((id) => [
     id,
-    { name: PROFILE_FRAMES[id].name, description: PROFILE_FRAMES[id].description, source: CASE_PROFILE_FRAMES.includes(id) ? ("case" as const) : ("shop" as const) },
+    {
+      name: PROFILE_FRAMES[id].name,
+      description: PROFILE_FRAMES[id].description,
+      source: CASE_PROFILE_FRAMES.includes(id) ? ("case" as const) : SEASON_PROFILE_FRAMES.includes(id) ? ("season" as const) : ("shop" as const),
+    },
   ]),
-) as Record<ProfileFrameId, { name: string; description: string; source: "shop" | "case" }>;
+) as Record<ProfileFrameId, { name: string; description: string; source: "shop" | "case" | "season" }>;
