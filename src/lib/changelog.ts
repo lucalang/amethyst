@@ -51,6 +51,118 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-09-tiered-achievements-faster-amethyst",
+    date: "2026-12-09",
+    title: "Tiered achievements, a faster Amethyst and multi-select notes",
+    intro: "Achievements now climb from Bronze to Platinum, pages load noticeably faster, and you can select several notes at once and move them together.",
+    icon: "medal",
+    highlights: [
+      { kind: "new", feature: "Tiered achievements", text: "18 achievement families show as one card that climbs Bronze, Silver, Gold and Platinum, with 28 new tiers to earn." },
+      { kind: "new", feature: "Platinum titles", text: "Every family's Platinum tier awards a new profile title: 16 in all." },
+      { kind: "new", feature: "Select several notes", text: "Ctrl/⌘-click or Shift-click notes and folders, then move them all at once by menu or by dragging." },
+      { kind: "improved", feature: "Faster loading", text: "Pages, actions and the first open of the day respond much faster, and Home's animated scenes run smoother." },
+      { kind: "improved", feature: "Add step on top", text: "A task's Add step field now sits above its steps, so new steps are quick to add on long lists." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Tiered achievements",
+          body: "Achievements that measure the same thing at growing goals are now one family on a single card: Bronze, Silver, Gold and Platinum. Every tier is still its own achievement with its own reward, so nothing you already earned changes.",
+          points: [
+            "The card's medal and border take the metal of your highest tier, with four pips, a bar towards the next tier and the next tier's reward.",
+            "28 new tiers fill every family to four, from Grand Gallery and Chronicler to Midas Touch and Living Legend.",
+            "Open a card to see all four tiers and jump between them; unlock pop-ups name the family and tier, such as \"Library Size · Gold\".",
+            "Tiers you have already reached are awarded the next time you open Amethyst.",
+          ],
+          where: "Achievements",
+          link: { href: "/achievements", label: "Open Achievements" },
+        },
+        {
+          title: "Platinum titles",
+          body: "Each family's Platinum tier awards a profile title shown under your name, such as Museum Director, Checklist Titan, Sudoku Sage, Serpent Sovereign, Midas and Living Legend.",
+          where: "Achievements → a family's Platinum tier",
+        },
+        {
+          title: "Select several notes and folders",
+          body: "In an entry's notes, Ctrl/⌘-click to add a note or folder to the selection, or Shift-click to select a range. On touch, tap items once something is selected.",
+          points: [
+            "A bar shows how many items are selected, with Move to… and Clear selection.",
+            "Drag any selected item to move the whole selection, or use Move N items to… in the row menu.",
+            "One Undo puts everything back. Name clashes are checked before anything moves.",
+            "Esc clears the selection; Ctrl/⌘+Space selects the focused row. Template notes work the same way.",
+          ],
+          where: "An entry → Notes",
+        },
+      ],
+      improved: [
+        {
+          title: "Faster loading",
+          body: "Amethyst's server now runs in the same region as its database, so every page, save and refresh spends far less time waiting.",
+          points: [
+            "Opening Amethyst for the first time in a session no longer bounces through two redirects when it starts on Home.",
+            "The code every page shares is about 40% smaller: dialogs such as New collection, Arrange collections and Quick capture load when you open them.",
+            "Quick capture still opens instantly; its form loads quietly in the background.",
+          ],
+        },
+        {
+          title: "Smoother Home scenes",
+          body: "The Rainy window, Starfield and Aurora scenes behind Home draw about twice as fast, especially while scrolling, and look exactly as before.",
+          where: "Home → Customize → Scene",
+        },
+        {
+          title: "Add step on top",
+          body: "In a task's details the Add step field sits above the steps, so you can keep adding without scrolling past a long list.",
+          where: "To Do → a task → Steps",
+        },
+      ],
+      fixed: [
+        {
+          title: "Fruit Slice Precision achievement",
+          body: "Precision (slice 25 fruit without hitting a bomb) only counted Classic runs. Clean Arcade and Daily runs that end on time now count too; Zen has no bombs and doesn't count.",
+          where: "Arcade → Fruit Slice",
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-08-arcade-tour",
+    date: "2026-12-08",
+    title: "The Arcade Tour",
+    intro: "A second 3D tour walks through every Arcade game, and the main tour grows new chapters with smoother transitions.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Arcade Tour", text: "A scrolling 3D tour of every Arcade game: minigames, logic puzzles, guessing games and Full Games." },
+      { kind: "improved", feature: "The Tour", text: "New chapters for power tools, the Time Machine, Home, the Shop and cases, profiles and Version History, with smoother transitions." },
+      { kind: "fixed", feature: "Frames and folders", text: "Ornamented frames react to hover on Home's cover fan, and moving a note into a folder no longer opens the folder." },
+    ],
+    details: {
+      new: [
+        {
+          title: "The Arcade Tour",
+          body: "Scroll through every Arcade game in 3D, from 2048, Flutter and Snake to the logic puzzles, the Guess The ... games and the Full Games, ending with streaks and high scores. It's open to everyone, signed in or not.",
+          link: { href: "/tour/arcade", label: "Take the Arcade Tour" },
+        },
+      ],
+      improved: [
+        {
+          title: "A bigger, smoother Tour",
+          body: "The main tour now covers the Archive's power tools, the Time Machine, Home, the Shop and cases, profiles, customization and Version History. Scenes move between chapters more smoothly and look richer throughout.",
+          link: { href: "/tour", label: "Take the Tour" },
+        },
+      ],
+      fixed: [
+        {
+          title: "Ornamented frames on the cover fan",
+          body: "Frames with ornaments now show their hover effects on Home's cover fan like every other frame.",
+        },
+        {
+          title: "Moving a note into a folder",
+          body: "Dropping a note into a closed folder no longer expands that folder.",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-08-plinko-crash-mines",
     date: "2026-12-08",
     title: "Plinko, Crash and Mines in the Arcade",
@@ -80,6 +192,7 @@ const RELEASES: readonly Release[] = [
             "Set an auto cash-out before launch and it pays as soon as the multiplier reaches it, even if you leave the page.",
             "A flight reaches any multiplier x with a chance of 0.97 ÷ x; the odds table lists common targets. Top multiplier 1,000×.",
             "The server's clock decides your cash-out, so you are always paid at least what you see.",
+            "Bets go up to 100,000 coins: on top of the usual amounts you can stake 25,000, 50,000 or 100,000.",
           ],
           where: "Arcade → Crash",
           link: { href: "/arcade/crash", label: "Play Crash" },
@@ -90,6 +203,7 @@ const RELEASES: readonly Release[] = [
           points: [
             "More mines means bigger steps up and a higher chance to hit one; the payouts table shows both for every number of gems.",
             "A round in progress waits for you if you leave or reload.",
+            "Bets go up to 100,000 coins (25,000, 50,000 and 100,000 join the usual amounts); one round pays at most 100,000,000 coins.",
           ],
           where: "Arcade → Mines",
           link: { href: "/arcade/mines", label: "Play Mines" },
@@ -5762,9 +5876,27 @@ const RELEASES: readonly Release[] = [
 type Consolidation = { ids: readonly [string, ...string[]]; title: string };
 
 const CONSOLIDATIONS: readonly Consolidation[] = [
-  { ids: ["2026-11-06-scene-performance", "2026-11-06-home-default-order", "2026-11-06-flashy-update"], title: "Home and scene refinements" },
-  { ids: ["2026-11-06-everyday-polish", "2026-11-06-stats-evolution"], title: "Everyday improvements and Stats history" },
-  { ids: ["2026-11-06-streak-flame", "2026-11-06-snake-blender-unranked", "2026-11-06-profile-banners-frames"], title: "Arcade and profile looks" },
+  { ids: ["2026-12-08-plinko-crash-mines", "2026-12-08-arcade-tour"], title: "Plinko, Crash, Mines and the Arcade Tour" },
+  { ids: ["2026-12-04-restore-undo-saved-filters", "2026-12-04-bulk-quick-progress-palette", "2026-12-04-import-export-mobile-random", "2026-12-04-duplicates-default-views-pasted-images"], title: "Undo, bulk edits, import and export, and much more" },
+  { ids: ["2026-12-03-personalization-expansion", "2026-12-03-fifty-achievements"], title: "Make Amethyst yours, plus 50 new achievements" },
+  { ids: ["2026-12-03-focused-version-demos", "2026-12-03-lab-experiments", "2026-12-03-atelier-case"], title: "Playable versions, Lab experiments and the Atelier Case" },
+  { ids: ["2026-11-21-minigame-shops-expansion", "2026-11-21-guess-the-new-modes", "2026-11-21-who-am-i-shop", "2026-11-21-sumbreak-shop", "2026-11-21-ascent-shop", "2026-11-21-descent-shop"], title: "Bigger game shops and new Guess The ... modes" },
+  { ids: ["2026-11-20-the-ascent", "2026-11-20-the-descent", "2026-11-20-blank-atlas", "2026-11-20-detailed-worlds", "2026-11-20-guess-the", "2026-11-20-paper-trails", "2026-11-20-spin-wheel"], title: "New games: The Ascent, The Descent, Guess The ..., Paper Trails and Spin Wheel" },
+  { ids: ["2026-11-20-arcade-polish", "2026-11-20-arcade-fit-screen", "2026-11-20-front-wars-shop", "2026-11-20-sumbreak-colours", "2026-11-20-who-am-i-table", "2026-11-20-streak-restore", "2026-11-20-streak-every-game"], title: "A brighter Arcade, new shops and streak moments" },
+  { ids: ["2026-11-20-button-shape", "2026-11-20-todo-list-reorder", "2026-11-20-collection-film-exit", "2026-11-20-password-reset-fix"], title: "Button Shape, drag to reorder and fixes" },
+  { ids: ["2026-11-19-time-machine", "2026-11-19-slim-amethyst", "2026-11-19-workspace-themes", "2026-11-19-ui-pass"], title: "The Time Machine, Slim Amethyst and a clearer look" },
+  { ids: ["2026-11-19-who-am-i", "2026-11-19-sumbreak", "2026-11-19-puzzle-levels"], title: "Who Am I?, Sumbreak and puzzle levels" },
+  { ids: ["2026-11-19-front-wars-battles", "2026-11-19-front-wars-fronts", "2026-11-19-front-wars-arsenal"], title: "Front Wars: battles, fronts and an arsenal" },
+  { ids: ["2026-11-18-front-wars", "2026-11-18-arcade-categories", "2026-11-18-admin-dashboard-flashy"], title: "Front Wars, Arcade categories and a flashy Admin Dashboard" },
+  { ids: ["2026-11-15-admin-player-tools", "2026-11-14-admin-dashboard-blockers"], title: "Admin Dashboard: player tools and content blockers" },
+  { ids: ["2026-11-12-admin-dashboard", "2026-11-12-mobile-fixes"], title: "The Admin Dashboard, also on phones" },
+  { ids: ["2026-11-12-coin-slots-rework", "2026-11-12-quality-of-life"], title: "Coin Slots reworked and quality-of-life fixes" },
+  { ids: ["2026-11-10-tournaments-wagers", "2026-11-10-vault-admin-colours"], title: "Tournaments, Wagers and new colours" },
+  { ids: ["2026-11-07-guest-mode-quick-nav-sounds", "2026-11-07-season-pass-polish-streak-fix", "2026-11-07-lab-redesign"], title: "Guest mode, a clearer Season Pass and a new Lab" },
+  { ids: ["2026-11-06-six-new-minigames", "2026-11-06-minigame-shops", "2026-11-06-space-blaster-roguelite", "2026-11-06-gem-chase-polish", "2026-11-06-zip-difficulties", "2026-11-06-tango-polish", "2026-11-06-queens-patches-polish", "2026-11-06-puzzle-hints"], title: "Six new Arcade games, more shops and puzzle polish" },
+  { ids: ["2026-11-06-lootboxes", "2026-11-06-inventory", "2026-11-06-index", "2026-11-06-shop-and-case-refunds", "2026-11-06-luck-boosters", "2026-11-06-rarities-and-rare-pulls", "2026-11-06-season-pass-and-quests"], title: "Lootboxes, the Shop, the Index and the Season Pass" },
+  { ids: ["2026-11-06-site-refresh", "2026-11-06-flashy-update", "2026-11-06-scene-performance", "2026-11-06-home-default-order", "2026-11-06-tools-menu", "2026-11-06-other-settings-cutscene-archive"], title: "A fresh look, the Flashy update and smoother scenes" },
+  { ids: ["2026-11-06-everyday-polish", "2026-11-06-stats-evolution", "2026-11-06-streak-flame", "2026-11-06-snake-blender-unranked", "2026-11-06-profile-banners-frames"], title: "Everyday fixes, Stats history and profile looks" },
   { ids: ["2026-11-05-profile-showcase", "2026-11-05-multiple-badges", "2026-11-05-member-profiles", "2026-11-05-quick-notes-and-stats"], title: "Your profile and personal tools" },
   { ids: ["2026-11-05-arcade-streaks", "2026-11-05-sudoku-sizes", "2026-11-05-snake-daily", "2026-11-05-visible-achievements", "2026-11-05-arcade-leaderboards", "2026-11-05-arcade-trophy-door"], title: "The Arcade: play, compete and earn" },
   { ids: ["2026-11-05-early-history-previews", "2026-11-05-launch-preview", "2026-11-05-public-version-history", "2026-11-05-version-history-chronometer"], title: "Explore Amethyst history" },
