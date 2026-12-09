@@ -15,15 +15,34 @@
   overflow: hidden;
   pointer-events: none;
   contain: strict;
-  opacity: calc(0.6 + 0.4 * var(--theme-dark, 1));
+  /* Light themes show the scene at 60%. Folded into the scrim below instead of `opacity` on this element, which
+     made the browser redraw the whole screen into an extra layer every frame (about half the frame rate). */
+  --amb-fade: calc(0.6 + 0.4 * var(--theme-dark, 1));
 }
-/* Readability: darken (or lighten, in light themes) toward the page colour. */
+/* Readability: darken (or lighten, in light themes) toward the page colour. Each stop is
+   100% - (100% - stop) * fade, which looks exactly like the old scrim over a faded scene. */
 .ambient-scene::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to bottom, color-mix(in srgb, var(--background) 8%, transparent), color-mix(in srgb, var(--background) 30%, transparent) 60%, color-mix(in srgb, var(--background) 48%, transparent));
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--background) calc(100% - 92% * var(--amb-fade)), transparent),
+      color-mix(in srgb, var(--background) calc(100% - 70% * var(--amb-fade)), transparent) 60%,
+      color-mix(in srgb, var(--background) calc(100% - 52% * var(--amb-fade)), transparent)
+    );
+}
+/* Blur over a moving scene is recomputed every frame. The top bar (85% black) and Home's cards are near-opaque,
+   so with a scene they skip the blur and look the same (Firefox already does this for the bar). */
+html:has(.ambient-scene) .app-bar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: rgb(0 0 0 / 0.9);
+}
+[data-home-style]:has(> .ambient-scene) .ui-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .amb-layer {
   position: absolute;

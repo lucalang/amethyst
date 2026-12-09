@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowRight, CalendarClock, Check, Gem, History, LayoutGrid, LibraryBig, NotebookPen, Pin, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import { AchievementBadge } from "@/components/achievements/achievement-badge";
@@ -34,6 +36,8 @@ import { loadCoinBalance } from "@/lib/data/shop";
 import { measureServer } from "@/lib/data/timing";
 import type { HomeSectionId } from "@/lib/preferences";
 import { entryProgress } from "@/lib/progress/library";
+import { startupPath } from "@/lib/data/startup";
+import { OPENING_HEADER } from "@/lib/startup";
 import { requireUser } from "@/lib/supabase/auth";
 import { dateInZone } from "@/lib/tasks/model";
 import { cn } from "@/lib/utils";
@@ -295,6 +299,8 @@ function FeaturedImage({ url, caption }: { url: string; caption: string }) {
 export default async function HomePage() {
   const ctx = await measureServer("home.auth", requireUser);
   const preferenceRead = measureServer("home.preferences", () => loadPreferences(ctx));
+  // First Home visit of a session: continue to the startup destination from Settings, unless that is Home.
+  if ((await headers()).get(OPENING_HEADER) === "1" && (await preferenceRead).startup !== "home") redirect(await startupPath(ctx));
   const [preferences, home, achievementCards, coinBalance, myDay, quickNotes] = await Promise.all([
     preferenceRead,
     measureServer("home.archive", () =>

@@ -93,7 +93,7 @@ type Hooks = {
   onScore: (score: number, misses: number, fruitsSliced: number, maxCombo: number) => void;
   onTime: (secondsLeft: number | null) => void;
   onStart: (runDate: string | null) => void;
-  onOver: (score: number, reason: Reason, fruitsSliced: number, maxCombo: number, variant: string) => void;
+  onOver: (score: number, reason: Reason, fruitsSliced: number, maxCombo: number, variant: string, run: { mode: Mode; bombsHit: number }) => void;
   live: () => { play: (name: SoundName, pitch?: number) => void; effects: MotionLevel; theme: FruitTheme };
 };
 
@@ -123,6 +123,8 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
   let scheduledFruit = 0;
   let fruitsSliced = 0;
   let maxCombo = 0;
+  /** Bombs sliced this run (Arcade and Daily go on after one; Classic ends). */
+  let bombsHit = 0;
   let time = 0;
   let nextWave = 600;
   let lastSecond: number | null = null;
@@ -159,6 +161,7 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
     scheduledFruit = 0;
     fruitsSliced = 0;
     maxCombo = 0;
+    bombsHit = 0;
     time = 0;
     nextWave = 600;
     runDate = null;
@@ -250,7 +253,7 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
     overAt = performance.now();
     setPhase("over");
     trail = [];
-    hooks.onOver(score, reason, fruitsSliced, maxCombo, variantOf(mode, runDate));
+    hooks.onOver(score, reason, fruitsSliced, maxCombo, variantOf(mode, runDate), { mode, bombsHit });
     if (reason !== "bomb") window.setTimeout(() => hooks.live().play("over"), 200);
   }
 
@@ -278,6 +281,7 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
     flyers = flyers.filter((item) => item !== flyer);
     const kind = flyer.kind;
     if (!kind) {
+      bombsHit += 1;
       if (effects !== "off") burst(x, y, "#ffb347", effects === "full" ? 22 : 8, 420);
       if (rules().bombs === "end") {
         flash("#ffffff", effects === "full" ? 0.55 : 0.2);
@@ -666,11 +670,11 @@ export default function GameFruit({ records: initialRecords }: { records: Record
     live.current = { play, effects, theme };
   });
 
-  const finish = useEffectEvent((final: number, why: Reason, sliced: number, combo: number, variant: string) => {
+  const finish = useEffectEvent((final: number, why: Reason, sliced: number, combo: number, variant: string, run: { mode: Mode; bombsHit: number }) => {
     setReason(why);
     submit(final, { variant });
     finishRun(final, { fruitsSliced: sliced, maxCombo: combo });
-    sendAchievementEvent({ type: "run_finished", game: "fruit-slice", fruitsSliced: sliced, maxCombo: Math.min(100, combo), reason: why });
+    sendAchievementEvent({ type: "run_finished", game: "fruit-slice", fruitsSliced: sliced, maxCombo: Math.min(100, combo), reason: why, mode: run.mode, bombsHit: Math.min(10_000, run.bombsHit) });
   });
 
   useEffect(() => {
@@ -684,7 +688,7 @@ export default function GameFruit({ records: initialRecords }: { records: Record
       },
       onTime: setTimeLeft,
       onStart: setRunDate,
-      onOver: (final, why, sliced, combo, variant) => finish(final, why, sliced, combo, variant),
+      onOver: (final, why, sliced, combo, variant, run) => finish(final, why, sliced, combo, variant, run),
       live: () => live.current,
     });
     gameRef.current = game;

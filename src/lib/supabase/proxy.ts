@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { STARTUP_COOKIE, STARTUP_PATH, startupCookieOptions } from "@/lib/startup";
+import { OPENING_HEADER, STARTUP_COOKIE, startupCookieOptions } from "@/lib/startup";
 import { isBrowserDemoPath } from "@/lib/browser-version-demos";
 import { GUEST_HOME, GUEST_INFO, guestMayCall, guestMayOpen } from "@/lib/guest";
 import type { Database } from "./database.types";
@@ -90,9 +90,15 @@ export async function updateSession(request: NextRequest) {
   }
 
   // The first page of a browser session: opening Home goes to the startup destination chosen in Settings.
+  // Home itself decides (it has the preferences loaded anyway), so the default "Home" start costs no redirect.
   if (signedIn && !pathname.startsWith("/api/") && !isPublic(pathname) && !request.cookies.has(STARTUP_COOKIE)) {
     const opening = pathname === "/" && request.method === "GET" && request.headers.get("sec-fetch-dest") === "document";
-    const target = opening ? withSessionCookies(NextResponse.redirect(new URL(STARTUP_PATH, request.url)), response) : response;
+    let target = response;
+    if (opening) {
+      const headers = new Headers(request.headers);
+      headers.set(OPENING_HEADER, "1");
+      target = withSessionCookies(NextResponse.next({ request: { headers } }), response);
+    }
     target.cookies.set(STARTUP_COOKIE, "1", startupCookieOptions(request.nextUrl.protocol === "https:"));
     return target;
   }

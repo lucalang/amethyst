@@ -15,10 +15,11 @@ import { dateInZone, shiftDate, type TaskList } from "@/lib/tasks/model";
 import { cn } from "@/lib/utils";
 import { MAX_QUICK_CAPTURE_LENGTH } from "@/lib/validation/quick-notes";
 
-export type CaptureMode = "note" | "task";
+import { CAPTURE_MODE_KEY as MODE_KEY, type CaptureMode } from "./capture-mode";
+
+export { readCaptureMode, type CaptureMode } from "./capture-mode";
 type Due = "none" | "today" | "tomorrow";
 
-const MODE_KEY = "archive:capture-mode";
 const LIST_KEY = "archive:capture-list";
 const draftKey = (place: string, mode: CaptureMode) => `archive:capture-draft:${place}:${mode}`;
 const MAX_TASKS = 50;
@@ -30,11 +31,6 @@ function taskTitles(text: string): string[] {
     .split("\n")
     .map((line) => line.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/, "").replace(/\s+/g, " ").trim())
     .filter(Boolean);
-}
-
-/** The mode used last on this device (browser only). */
-export function readCaptureMode(): CaptureMode {
-  return readLocal(MODE_KEY) === "task" ? "task" : "note";
 }
 
 /**

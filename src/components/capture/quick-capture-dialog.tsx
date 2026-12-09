@@ -1,14 +1,25 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { PenLine } from "lucide-react";
+import { Loader2, PenLine } from "lucide-react";
 import { useSettings } from "@/components/layout/settings-context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OPEN_CAPTURE_EVENT, shortcutParts } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
-import { QuickCaptureForm, readCaptureMode, type CaptureMode } from "./quick-capture";
+import { readCaptureMode, type CaptureMode } from "./capture-mode";
+
+// The form (editor helpers, task lists, image paste) only downloads once quick capture is opened.
+const QuickCaptureForm = dynamic(() => import("./quick-capture").then((module) => module.QuickCaptureForm), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-32 items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+      <Loader2 aria-hidden className="size-4 animate-spin" /> Opening…
+    </div>
+  ),
+});
 
 export function openQuickCapture(mode?: CaptureMode) {
   window.dispatchEvent(new CustomEvent(OPEN_CAPTURE_EVENT, { detail: mode }));
@@ -26,7 +37,12 @@ export function QuickCaptureDialog() {
       setOpen(true);
     };
     window.addEventListener(OPEN_CAPTURE_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_CAPTURE_EVENT, onOpen);
+    // Fetch the form once the page is idle, so opening is instant without slowing the first load.
+    const idle = window.requestIdleCallback?.(() => void import("./quick-capture"), { timeout: 8000 });
+    return () => {
+      window.removeEventListener(OPEN_CAPTURE_EVENT, onOpen);
+      if (idle !== undefined) window.cancelIdleCallback?.(idle);
+    };
   }, []);
 
   return (

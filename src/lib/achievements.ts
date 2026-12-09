@@ -45,7 +45,7 @@ export const ACHIEVEMENTS = [
   { id: "first-solution", name: "First Solution", description: "Correctly complete a Sudoku puzzle.", icon: "Grid3X3", group: "Arcade", metric: "sudoku_solved", target: 1, unit: "puzzle", game: "sudoku", reward: { coins: 2250, items: [] } },
   { id: "hard-thinking", name: "Hard Thinking", description: "Correctly complete a Hard Sudoku puzzle.", icon: "Brain", group: "Arcade", metric: "sudoku_hard_solved", target: 1, unit: "puzzle", game: "sudoku", reward: { coins: 0, items: ["title-logic-master"] } },
   { id: "combo-starter", name: "Combo Starter", description: "Slice at least three fruits in one combo.", icon: "Cherry", group: "Arcade", metric: "fruit_combo", target: 3, unit: "fruit combo", game: "fruit-slice", reward: { coins: 1500, items: [] } },
-  { id: "precision", name: "Precision", description: "Finish a run with at least 25 fruits sliced and no bomb hits.", icon: "Crosshair", group: "Arcade", metric: "fruit_precision", target: 1, unit: "clean run", game: "fruit-slice", reward: { coins: 0, items: ["title-blade-dancer"] } },
+  { id: "precision", name: "Precision", description: "Finish a Classic, Arcade or Daily run with at least 25 fruits sliced and no bomb hits.", icon: "Crosshair", group: "Arcade", metric: "fruit_precision", target: 1, unit: "clean run", game: "fruit-slice", reward: { coins: 0, items: ["title-blade-dancer"] } },
   { id: "skyward", name: "Skyward", description: "Stack 20 blocks successfully in one Tower Stacker run.", icon: "Castle", group: "Arcade", metric: "stacker_height", target: 20, unit: "blocks", game: "stacker", reward: { coins: 2500, items: [] } },
   { id: "perfect-alignment", name: "Perfect Alignment", description: "Make five perfect placements consecutively in one Tower Stacker run.", icon: "Layers", group: "Arcade", metric: "stacker_streak", target: 5, unit: "perfect placements", game: "stacker", reward: { coins: 0, items: ["title-master-builder"] } },
   { id: "first-chapter", name: "First Chapter", description: "Create and save a non-empty Markdown note.", icon: "Feather", group: "Archive", metric: "first_chapter", target: 1, unit: "saved note", reward: { coins: 1500, items: [] } },
@@ -221,7 +221,7 @@ const runFinished = z.discriminatedUnion("game", [
   z.object({ type: z.literal("run_finished"), game: z.literal("2048"), maxTile: z.number().int().min(0).max(1_048_576) }).strict(),
   z.object({ type: z.literal("run_finished"), game: z.literal("flutter"), obstacles: z.number().int().min(0).max(100_000) }).strict(),
   z.object({ type: z.literal("run_finished"), game: z.literal("snake"), length: z.number().int().min(3).max(10000) }).strict(),
-  z.object({ type: z.literal("run_finished"), game: z.literal("fruit-slice"), fruitsSliced: z.number().int().min(0).max(100_000), maxCombo: z.number().int().min(0).max(100), reason: z.enum(["bomb", "misses", "time"]) }).strict(),
+  z.object({ type: z.literal("run_finished"), game: z.literal("fruit-slice"), fruitsSliced: z.number().int().min(0).max(100_000), maxCombo: z.number().int().min(0).max(100), reason: z.enum(["bomb", "misses", "time"]), mode: z.enum(["classic", "arcade", "zen", "daily"]).optional(), bombsHit: z.number().int().min(0).max(10_000).optional() }).strict(),
   z.object({ type: z.literal("run_finished"), game: z.literal("stacker"), height: z.number().int().min(0).max(100_000), perfectStreak: z.number().int().min(0).max(100_000) }).strict(),
 ]);
 const runProgress = z.discriminatedUnion("game", [

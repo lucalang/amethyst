@@ -6,8 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IntentLink as Link } from "./intent-link";
 import { usePathname } from "next/navigation";
 import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, Megaphone, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
-import { ArrangeCollectionsButton } from "@/components/categories/arrange-collections";
-import { NewCategoryButton } from "@/components/categories/collection-actions";
+import dynamic from "next/dynamic";
 import { WhatsNewButton } from "@/components/layout/whats-new";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +27,10 @@ import { useSettings } from "./settings-context";
 import { useSlimMode } from "./slim";
 import { slimHides } from "@/lib/slim";
 import type { AvatarDecorationId } from "@/lib/cosmetics";
+
+// Only archive pages show these, so their dialogs (icon picker, cover fan, frames) stay out of every other page's bundle.
+const ArrangeCollectionsButton = dynamic(() => import("@/components/categories/arrange-collections").then((module) => module.ArrangeCollectionsButton));
+const NewCategoryButton = dynamic(() => import("@/components/categories/collection-actions").then((module) => module.NewCategoryButton));
 import { ProfileAvatar } from "./profile-avatar";
 import { ProfileFlair } from "./profile-flair";
 import { BrandMark } from "./brand-mark";
