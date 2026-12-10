@@ -83,6 +83,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox" }, ...shared],
       },
       {
+        // Game sound effects: static and reused in every game.
+        source: "/sfx/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+      },
+      {
         // The image proxy and note-image redirects set their own private caching headers.
         source: "/api/:path((?!image$|artwork$|attachments/).*)",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],

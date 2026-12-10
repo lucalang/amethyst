@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/arcade";
 import { dailyDate, dailyVariant, seedFrom, seededRandom } from "@/lib/arcade-daily";
 import type { MotionLevel } from "@/lib/preferences";
-import { CoinReward, useArcadeRun } from "./coin-reward";
+import { useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { useCompetitionBoard } from "./competition";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { fitWorld, observeCanvas, random, startLoop, withAlpha, type CanvasSize } from "./engine";
@@ -643,7 +644,7 @@ const isActive = (phase: Phase) => phase === "playing" || phase === "paused";
 export default function GameFruit({ records: initialRecords }: { records: Record<string, number> }) {
   const { play, effects, look } = useArcade();
   const theme = useMemo(() => fruitTheme(look), [look]);
-  const { records, submit } = useRecords("fruit-slice", initialRecords);
+  const { records, before, submit } = useRecords("fruit-slice", initialRecords);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<FruitGame | null>(null);
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -657,6 +658,7 @@ export default function GameFruit({ records: initialRecords }: { records: Record
   const [misses, setMisses] = useState(0);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [reason, setReason] = useState<Reason>("misses");
+  const [tally, setTally] = useState({ sliced: 0, combo: 0 });
   const today = useDailyDate();
   const { begin: beginRun, finish: finishRun, coins } = useArcadeRun("fruit-slice");
 
@@ -672,6 +674,7 @@ export default function GameFruit({ records: initialRecords }: { records: Record
 
   const finish = useEffectEvent((final: number, why: Reason, sliced: number, combo: number, variant: string, run: { mode: Mode; bombsHit: number }) => {
     setReason(why);
+    setTally({ sliced, combo });
     submit(final, { variant });
     finishRun(final, { fruitsSliced: sliced, maxCombo: combo });
     sendAchievementEvent({ type: "run_finished", game: "fruit-slice", fruitsSliced: sliced, maxCombo: Math.min(100, combo), reason: why, mode: run.mode, bombsHit: Math.min(10_000, run.bombsHit) });
@@ -860,11 +863,17 @@ export default function GameFruit({ records: initialRecords }: { records: Record
             Score {score}
           </GameOverlay>
         ) : phase === "over" ? (
-          <GameOverlay title={overTitle} actions={<Button size="sm" onClick={restart}>{daily ? "Retry run" : "Play again"}</Button>}>
-            Score {score}
-            {score > 0 && score >= best ? " · new best!" : ` · best ${shownBest}`}
-            <CoinReward state={coins} />
-          </GameOverlay>
+          <EndScreen
+            title={overTitle}
+            score={score}
+            before={before[variant] ?? null}
+            facts={[
+              { label: "Fruit sliced", value: tally.sliced.toLocaleString("en") },
+              { label: "Best combo", value: tally.combo > 1 ? `×${tally.combo}` : "—" },
+            ]}
+            coins={coins}
+            actions={<Button onClick={restart}>{daily ? "Retry run" : "Play again"}</Button>}
+          />
         ) : null}
       </div>
     </GameShell>

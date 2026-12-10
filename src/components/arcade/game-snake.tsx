@@ -13,7 +13,8 @@ import { parseSnakeBoard } from "@/lib/leaderboards";
 import { DEFAULT_SNAKE_SETUP, SNAKE_MODES, SNAKE_SIZES, dailySnakeSetup, snakeVariant, type SnakeMode, type SnakeSetup } from "@/lib/snake";
 import { swipeDirection } from "./engine";
 import { GameOverlay, GameShell, Stat, keyDirection, sendAchievementEvent, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
-import { CoinReward, useArcadeRun } from "./coin-reward";
+import { useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { useCompetitionBoard } from "./competition";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { LAYER_HUES, START_LENGTH, createSnake, sameSetup, type Direction, type OverReason, type Phase, type SnakeGame, type SnakeStatus } from "./snake-engine";
@@ -35,7 +36,7 @@ export default function GameSnake({ records: initialRecords }: { records: Record
   const theme = useMemo(() => snakeTheme(look), [look]);
   const settings = useSettings();
   const router = useRouter();
-  const { records, submit } = useRecords("snake", initialRecords);
+  const { records, before, submit } = useRecords("snake", initialRecords);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<SnakeGame | null>(null);
@@ -379,20 +380,23 @@ export default function GameSnake({ records: initialRecords }: { records: Record
                     {seconds !== null ? ` · ${formatDuration(seconds)} left` : ""}
                   </GameOverlay>
                 ) : (
-                  <GameOverlay
+                  <EndScreen
                     title={OVER_TITLES[reason]}
+                    score={score}
+                    before={before[variant] ?? null}
+                    facts={[
+                      { label: "Final length", value: score + START_LENGTH },
+                      { label: "Mode", value: SNAKE_MODES[round.mode].label },
+                    ]}
+                    note={changed ? `Next: ${describeSetup(setup)}` : null}
+                    coins={coins}
                     actions={
-                      <Button size="sm" onClick={restart}>
+                      <Button onClick={restart}>
                         <RotateCcw aria-hidden />
                         Play again
                       </Button>
                     }
-                  >
-                    Score {score}
-                    {score > 0 && score >= best ? " · new best!" : ` · best ${shownBest}`}
-                    {changed ? <span className="mt-1 block">Next: {describeSetup(setup)}</span> : null}
-                    <CoinReward state={coins} />
-                  </GameOverlay>
+                  />
                 )}
               </div>
             ) : null}

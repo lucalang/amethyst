@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import type { MotionLevel } from "@/lib/preferences";
 import { fitWorld, observeCanvas, startLoop, swipeDirection, withAlpha, type CanvasSize } from "./engine";
 import { GAME_PALETTES } from "./palettes";
-import { CoinReward, useArcadeRun } from "./coin-reward";
+import { useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { focusQuietly, GameOverlay, GameShell, Stat, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords, keyDirection } from "./game-shell";
 import type { SoundName } from "./sound";
 import { drawGemBody, drawGlimmer, drawShadeBody, drawSpark, gemChaseTheme, paintMaze, type GemChaseTheme, type SparkShape } from "./gem-chase-look";
@@ -773,13 +774,14 @@ const isActive = (phase: Phase) => phase !== "ready" && phase !== "over";
 export default function GameGemChase({ records: initialRecords }: { records: Record<string, number> }) {
   const { play, effects, rootRef, look } = useArcade();
   const theme = useMemo(() => gemChaseTheme(look), [look]);
-  const { records, submit } = useRecords("gem-chase", initialRecords);
+  const { records, before, submit } = useRecords("gem-chase", initialRecords);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<GemChaseGame | null>(null);
   const live = useRef({ play, effects, theme });
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("ready");
   const [hud, setHud] = useState({ score: 0, lives: 3, level: 1 });
+  const [tally, setTally] = useState<Record<string, number>>({});
   const { begin: beginRun, finish: finishRun, coins } = useArcadeRun("gem-chase");
 
   useGameAchievementTracking("gem-chase", phase);
@@ -790,6 +792,7 @@ export default function GameGemChase({ records: initialRecords }: { records: Rec
 
   const start = useEffectEvent(() => beginRun(""));
   const finish = useEffectEvent((final: number, metrics: Record<string, number>) => {
+    setTally(metrics);
     submit(final);
     finishRun(final, metrics);
   });
@@ -932,11 +935,18 @@ export default function GameGemChase({ records: initialRecords }: { records: Rec
             Score {hud.score} · level {hud.level}
           </GameOverlay>
         ) : phase === "over" ? (
-          <GameOverlay title="Game over" actions={<Button size="sm" onClick={pressAndFocus}>Play again</Button>}>
-            Score {hud.score} · reached level {hud.level}
-            {hud.score > 0 && hud.score >= best ? " · new best!" : ` · best ${Math.max(best, hud.score)}`}
-            <CoinReward state={coins} />
-          </GameOverlay>
+          <EndScreen
+            title="Game over"
+            score={hud.score}
+            before={before[""] ?? null}
+            facts={[
+              { label: "Level", value: hud.level },
+              { label: "Gems", value: (tally.glimmers ?? 0).toLocaleString("en") },
+              { label: "Shades caught", value: tally.shades ?? 0 },
+            ]}
+            coins={coins}
+            actions={<Button onClick={pressAndFocus}>Play again</Button>}
+          />
         ) : null}
       </div>
     </GameShell>

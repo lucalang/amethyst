@@ -1,0 +1,331 @@
+/*
+ * The end screen every game shares (end-screen.tsx). Colors come from the game's own skin ([data-game-skin]);
+ * the sequence is: card in, score counts up, the bar runs toward the old best, badge, then the rest.
+ */
+.end-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+  pointer-events: none;
+  container-type: size;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--background) 52%, transparent);
+  animation: end-fade 260ms ease-out both;
+}
+.end-screen[data-placement="dock"] {
+  place-items: end center;
+  background: linear-gradient(to top, color-mix(in oklab, var(--background) 88%, transparent), transparent 75%);
+}
+.end-screen[data-placement="inline"] {
+  position: relative;
+  inset: auto;
+  margin-top: 0.75rem;
+  padding: 0;
+  container-type: inline-size;
+  background: none;
+}
+
+.end-card {
+  --gold: #ffd36b;
+  position: relative;
+  width: min(100%, 20.5rem);
+  padding: 1.15rem 1.25rem 1.25rem;
+  text-align: center;
+  color: var(--foreground);
+  border: 1px solid color-mix(in oklab, var(--amethyst) 34%, var(--border));
+  border-radius: 1.15rem;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--amethyst) 9%, var(--surface)), var(--surface) 42%);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--ink-rgb) / 0.1),
+    0 22px 50px -18px rgb(0 0 0 / 0.65);
+  animation: end-rise 460ms cubic-bezier(0.2, 1.25, 0.35, 1) both;
+}
+.end-screen[data-placement="inline"] .end-card {
+  margin-inline: auto;
+  width: min(100%, 26rem);
+  box-shadow: inset 0 1px 0 rgb(var(--ink-rgb) / 0.1);
+}
+.end-screen[data-best] .end-card {
+  border-color: color-mix(in oklab, var(--amethyst) 75%, var(--border));
+}
+
+.end-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: var(--muted-foreground);
+}
+.end-score {
+  margin-top: 0.15rem;
+  font-size: clamp(2.75rem, 22cqi, 4.25rem);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.end-label {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.end-badge {
+  display: inline-block;
+  margin-top: 0.55rem;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--amethyst-foreground);
+  background: var(--amethyst);
+  animation: end-stamp 420ms cubic-bezier(0.2, 1.6, 0.4, 1) 800ms both;
+}
+
+/* The run so far against the old best: fills toward it, or passes the mark it left. */
+.end-race {
+  position: relative;
+  display: block;
+  height: 0.5rem;
+  margin-top: 0.85rem;
+  border-radius: 999px;
+  background: rgb(var(--ink-rgb) / 0.12);
+}
+.end-race i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--amethyst);
+  clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0 round 999px);
+  animation: end-fill 850ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.end-race b {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  left: calc(var(--at) * 100%);
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--foreground);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.end-compare {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.15rem;
+  text-wrap: balance;
+  color: var(--muted-foreground);
+}
+
+.end-facts {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.end-facts > div {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.4rem;
+}
+.end-facts > div + div {
+  border-left: 1px solid var(--border);
+}
+.end-facts dt {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  color: var(--muted-foreground);
+}
+.end-facts dd {
+  font-size: 1rem;
+  line-height: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.end-note {
+  margin-top: 0.7rem;
+  font-size: 0.8125rem;
+  line-height: 1.15rem;
+  text-wrap: balance;
+  color: var(--muted-foreground);
+}
+.end-coins {
+  margin-top: 0.25rem;
+}
+.end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  pointer-events: auto;
+}
+.end-actions > * {
+  flex: 1 1 auto;
+  height: 2.5rem;
+}
+
+.end-sparks {
+  position: absolute;
+  top: 4.2rem;
+  left: 50%;
+  z-index: -1;
+}
+.end-sparks i {
+  position: absolute;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: -0.225rem;
+  border-radius: 2px;
+  background: var(--amethyst);
+  opacity: 0;
+  animation: end-spark 900ms cubic-bezier(0.1, 0.75, 0.3, 1) calc(820ms + var(--wait)) both;
+}
+.end-sparks i:nth-child(3n) {
+  background: var(--rose);
+  border-radius: 999px;
+}
+.end-sparks i:nth-child(3n + 1) {
+  background: var(--gold);
+}
+
+/* Docked or below the board: a low card with the score beside the title, so the tower or tiles stay in view. */
+.end-screen:not([data-placement="cover"]) .end-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  width: min(100%, 23rem);
+  padding: 0.7rem 0.9rem 0.8rem;
+  text-align: left;
+}
+.end-screen:not([data-placement="cover"]) .end-card > * {
+  grid-column: 1 / -1;
+}
+.end-screen:not([data-placement="cover"]) .end-title {
+  grid-area: 1 / 1;
+  align-self: end;
+  color: var(--foreground);
+}
+.end-screen:not([data-placement="cover"]) .end-label {
+  display: block;
+  grid-area: 2 / 1;
+  align-self: start;
+  margin-top: 0;
+}
+.end-screen:not([data-placement="cover"]) .end-score {
+  grid-area: 1 / 2 / 3 / 3;
+  margin-top: 0;
+  font-size: 2.6rem;
+}
+.end-screen:not([data-placement="cover"]) .end-badge {
+  position: absolute;
+  top: -0.8rem;
+  right: 0.9rem;
+  margin: 0;
+}
+.end-screen:not([data-placement="cover"]) .end-race {
+  margin-top: 0.45rem;
+}
+.end-screen:not([data-placement="cover"]) .end-facts {
+  justify-content: start;
+  gap: 1.5rem;
+  margin-top: 0.4rem;
+  padding: 0;
+  border: 0;
+}
+.end-screen:not([data-placement="cover"]) .end-facts > div {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+}
+.end-screen[data-placement="dock"] :is(.end-compare, .end-note) {
+  margin-top: 0.35rem;
+}
+.end-screen:not([data-placement="cover"]) .end-coins {
+  margin-top: 0;
+}
+.end-screen:not([data-placement="cover"]) .end-sparks {
+  top: 2rem;
+}
+.end-screen:not([data-placement="cover"]) .end-actions {
+  margin-top: 0.55rem;
+}
+
+/* Short boards (small phones): the score, the bar, coins and the button come first. */
+@container (max-height: 23rem) {
+  .end-card {
+    padding: 0.8rem 1rem 0.9rem;
+  }
+  .end-score {
+    font-size: 2.6rem;
+  }
+  .end-label,
+  .end-note {
+    display: none;
+  }
+  .end-facts {
+    margin-top: 0.55rem;
+    padding-top: 0.5rem;
+  }
+  .end-actions {
+    margin-top: 0.6rem;
+  }
+}
+@container (max-height: 18rem) {
+  .end-facts {
+    display: none;
+  }
+}
+
+@keyframes end-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes end-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem) scale(0.94);
+  }
+}
+@keyframes end-fill {
+  from {
+    clip-path: inset(0 100% 0 0 round 999px);
+  }
+}
+@keyframes end-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.7) rotate(-5deg);
+  }
+}
+@keyframes end-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateX(1.5rem);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--turn)) translateX(var(--reach)) scale(0.4);
+  }
+}
+.end-screen[data-still],
+.end-screen[data-still] * {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .end-screen,
+  .end-screen * {
+    animation: none;
+  }
+}

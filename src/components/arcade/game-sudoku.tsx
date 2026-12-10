@@ -29,12 +29,13 @@ import { announceCompleted, announcePlayed } from "@/lib/arcade-streaks";
 import { SUDOKU_CONFIG, SUDOKU_SIZES, sudokuDigit, sudokuSymbol, sudokuPeers, sudokuProgressValid, sudokuSlotKey, sudokuVariant, type SudokuSize } from "@/lib/sudoku";
 import { cn } from "@/lib/utils";
 import { CoinReward, type CoinState } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameOverlay, GameShell, Stat, sendAchievementEvent, useArcade, useAway, useGameKeys } from "./game-shell";
 
 type Slot = SudokuSave["slot"];
 type Snapshot = { entries: string; notes: number[] };
-type Result = { seconds: number; best: number | null; improved: boolean; hints: number };
+type Result = { seconds: number; /** The fastest time before this solve. */ before: number | null; improved: boolean; hints: number };
 type Records = Partial<Record<string, number>>;
 type Confirm = { kind: "replace"; difficulty: SudokuDifficulty } | { kind: "daily" } | { kind: "hint" };
 
@@ -473,7 +474,7 @@ export default function GameSudoku({
       announceCompleted("sudoku");
       if (response.best !== null) setRecords((current) => ({ ...current, [sudokuVariant(game.size, game.difficulty)]: response.best! }));
       if (response.daily) setDailyResult(response.daily);
-      setResult({ seconds, best: response.best ?? (game.slot === "regular" ? (records[sudokuVariant(game.size, game.difficulty)] ?? null) : null), improved: response.improved, hints });
+      setResult({ seconds, before: game.slot === "regular" ? (records[sudokuVariant(game.size, game.difficulty)] ?? null) : null, improved: response.improved, hints });
       clearBackup(game.slot, game.size);
       // The solve is saved; if counting its coins hiccuped, ask once more (it can only pay once).
       const reward =
@@ -857,26 +858,29 @@ export default function GameSudoku({
                   {wager ? "The board is hidden, but the match clock keeps running." : `The timer is stopped at ${formatDuration(elapsed / 1000)}.`}
                 </GameOverlay>
               ) : game.completed && result ? (
-                <GameOverlay
+                <EndScreen
                   title="Solved!"
+                  score={result.seconds}
+                  label="Time"
+                  format={formatDuration}
+                  lowerIsBetter
+                  // A solve with hints doesn't count for the fastest time, so it isn't compared with it.
+                  before={result.hints > 0 ? null : result.before}
+                  improved={result.improved}
+                  facts={[
+                    { label: "Puzzle", value: isDaily ? `Daily ${formatDailyDate(game.puzzleDate ?? today)}` : SUDOKU_LABELS[game.difficulty] },
+                    { label: "Hints", value: result.hints },
+                  ]}
+                  note={result.hints > 0 && !isDaily ? `${assistLabel(result.hints)}: it doesn't count as a fastest time.` : null}
+                  coins={coins}
                   actions={
                     wager ? undefined : (
-                      <Button size="sm" onClick={() => setView("picker")} autoFocus>
+                      <Button onClick={() => setView("picker")} autoFocus>
                         {isDaily ? "Back to puzzles" : "New puzzle"}
                       </Button>
                     )
                   }
-                >
-                  {isDaily ? `Daily ${formatDailyDate(game.puzzleDate ?? today)}` : SUDOKU_LABELS[game.difficulty]} in {formatDuration(result.seconds)}
-                  {result.hints > 0
-                    ? ` · ${assistLabel(result.hints).toLowerCase()}${isDaily ? "" : " (no fastest time)"}`
-                    : result.improved
-                      ? " · new best!"
-                      : result.best
-                        ? ` · best ${formatDuration(result.best)}`
-                        : ""}
-                  <CoinReward state={coins} />
-                </GameOverlay>
+                />
               ) : null}
             </div>
 

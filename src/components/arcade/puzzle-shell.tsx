@@ -8,6 +8,7 @@ import { dailyDate, dailyVariant, seedFrom, seededRandom } from "@/lib/arcade-da
 import { HINTS_PER_LEVEL, MAX_PUZZLE_LEVEL, PUZZLE_DIFFICULTIES, levelInfo, levelsBoard, type PuzzleDifficulty } from "@/lib/minigames/levels";
 import { cn } from "@/lib/utils";
 import { CoinReward, useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { useCompetitionLock } from "./competition";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameOverlay, GameShell, Stat, focusQuietly, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
@@ -90,7 +91,7 @@ export const HINT_PENALTY = 15;
  */
 export function usePuzzleSession<P>(game: PuzzleGame, generate: Generate<P>, initialRecords: Record<string, number>, userId: string) {
   const { play } = useArcade();
-  const { records, submit } = useRecords(game, initialRecords);
+  const { records, before, submit } = useRecords(game, initialRecords);
   const { begin, finish, coins } = useArcadeRun(game);
   const lock = useCompetitionLock(game);
   const [mode, setMode] = useState<PuzzleMode>("levels");
@@ -275,6 +276,8 @@ export function usePuzzleSession<P>(game: PuzzleGame, generate: Generate<P>, ini
     hintsLeft,
     /** Levels mode: the highest level completed (0 if none yet); otherwise the best score of this board. */
     best: records[variant] ?? 0,
+    /** The best of this board before the latest solve. */
+    before: before[variant] ?? null,
     newBest,
     coins,
     /** Board input is ignored while paused or after solving. */
@@ -411,31 +414,42 @@ export function PuzzleFrame<P>({
             </GameOverlay>
           ) : null}
         </div>
-        {phase === "solved" ? (
+        {phase === "solved" && !levels ? (
+          <EndScreen
+            placement="inline"
+            title="Solved!"
+            score={score}
+            before={session.before}
+            facts={[
+              { label: "Time", value: formatClock(seconds) },
+              { label: "Hints", value: session.hints },
+            ]}
+            coins={session.coins}
+            actions={
+              session.competing ? undefined : (
+                <Button onClick={session.again} ref={focusQuietly}>
+                  <RefreshCw aria-hidden />
+                  Play again
+                </Button>
+              )
+            }
+          />
+        ) : phase === "solved" ? (
           <div role="status" className="puzzle-solved flex flex-col items-center gap-2 rounded-xl border border-amethyst/40 bg-amethyst/10 px-4 py-3 text-center">
             <p className="flex items-center gap-2 text-base font-bold">
               <Sparkles aria-hidden className="size-4 text-amethyst" />
-              {levels ? `Level ${level} complete` : `Solved in ${formatClock(seconds)}`}
+              Level {level} complete
             </p>
             <p className="text-sm text-muted-foreground">
-              {levels ? (
-                <>
-                  Solved in {formatClock(seconds)}
-                  {session.newBest ? " · new highest level!" : ` · highest level ${best}`}
-                </>
-              ) : (
-                <>
-                  Score {score}
-                  {score >= best ? " · new best!" : ` · best ${best}`}
-                </>
-              )}
+              Solved in {formatClock(seconds)}
+              {session.newBest ? " · new highest level!" : ` · highest level ${best}`}
               {session.hints > 0 ? ` · ${session.hints} hint${session.hints === 1 ? "" : "s"}` : ""}
             </p>
             <CoinReward state={session.coins} className="text-sm" />
             {session.competing ? null : (
               <Button size="sm" onClick={session.again} ref={focusQuietly}>
-                {levels ? <Play aria-hidden /> : <RefreshCw aria-hidden />}
-                {levels ? "Next level" : "Play again"}
+                <Play aria-hidden />
+                Next level
               </Button>
             )}
           </div>

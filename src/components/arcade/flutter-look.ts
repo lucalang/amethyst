@@ -558,9 +558,9 @@ function hGradient(ctx: Ctx, a: string, b: string, c: string) {
  * One obstacle pair in pillar-local coordinates (x from 0 to PIPE_W). Every skin fills exactly the
  * hitbox outline and keeps a solid edge so the gap always reads clearly.
  */
-export function drawObstacle(ctx: Ctx, theme: FlutterTheme, gapY: number, seed: number, now: number, animate: boolean) {
-  const top = gapY - GAP / 2;
-  const bottom = gapY + GAP / 2;
+export function drawObstacle(ctx: Ctx, theme: FlutterTheme, gapY: number, seed: number, now: number, animate: boolean, gap = GAP) {
+  const top = gapY - gap / 2;
+  const bottom = gapY + gap / 2;
   const parts: [boolean, number, number][] = [
     [false, -10, top + 10],
     [true, bottom, GROUND - bottom],

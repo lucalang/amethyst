@@ -3,6 +3,7 @@
  * sounds never stack into anything loud. Created on the first sound after a user gesture. Wins get
  * longer, brighter fanfares and more coins the rarer the line.
  */
+import { playCasinoSampled } from "@/components/arcade/sound-samples";
 import { sfxLevel } from "@/lib/sfx-volume";
 
 export type SlotSound =
@@ -128,6 +129,9 @@ function chord(freqs: number[], start: number, length: number, level: number, ty
  * for "tease", and the count-up progress (0–1) for "count".
  */
 export function playSlotSound(name: SlotSound, value = 0) {
+  // Recorded chips, coins and reels first; the synth below covers the riser and any clip that can't be loaded.
+  const pitch = name === "stop" ? 1 + value * 0.15 : name === "count" ? 0.9 + value * 0.5 : name === "match" ? 1 + value * 0.26 : 1;
+  if (sfxLevel() <= 0 || playCasinoSampled(out().ctx, name, pitch, sfxLevel())) return;
   switch (name) {
     case "click":
       tone(1400, 0, 0.03, "square", 0.04);

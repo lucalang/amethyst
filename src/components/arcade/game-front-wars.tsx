@@ -35,6 +35,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import type { SoundName } from "./sound";
+import { EndScreen } from "./end-screen";
 import { GameOverlay, GameShell, Stat, useAway, useArcade, useGameAchievementTracking, useGameKeys, useRecord } from "./game-shell";
 import { observeCanvas, startLoop, type CanvasSize } from "./engine";
 import {
@@ -653,7 +654,7 @@ export default function FrontWarsGame({ records }: { records: Record<string, num
   // Cosmetics from the Front Wars shop; equipping one mid-match (from the in-game shop) restyles the map at once.
   const theme = useMemo(() => frontWarsTheme(look), [look]);
   const themeRef = useRef(theme);
-  const { best, submit } = useRecord("front-wars", records[""] ?? null);
+  const { best, before, submit } = useRecord("front-wars", records[""] ?? null);
   // The last match's setup (this component only renders in the browser: it's loaded with ssr: false).
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [phase, setPhase] = useState<Phase>("setup");
@@ -1542,36 +1543,34 @@ export default function FrontWarsGame({ records }: { records: Record<string, num
               </GameOverlay>
             ) : null}
             {phase === "over" && result ? (
-              <GameOverlay
-                title={result.won ? "Victory" : "Defeat"}
+              <EndScreen
+                title={`${result.won ? "Victory" : "Defeat"}. ${result.message}`}
+                score={result.score}
+                before={before}
+                improved={result.best}
+                facts={[
+                  { label: "Time", value: clock(result.time) },
+                  { label: "Peak land", value: percent(result.peak) },
+                ]}
+                note={result.canContinue ? "Your win is saved. Keep playing to try to take every last tile." : null}
                 actions={
                   <>
                     {result.canContinue ? (
-                      <Button size="sm" onClick={continueMatch}>
+                      <Button onClick={continueMatch}>
                         <Play aria-hidden />
                         Keep playing
                       </Button>
                     ) : null}
-                    <Button size="sm" variant={result.canContinue ? "outline" : "default"} onClick={() => start(settings)}>
+                    <Button variant={result.canContinue ? "outline" : "default"} onClick={() => start(settings)}>
                       <RotateCcw aria-hidden />
                       Rematch
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setPhase("setup")}>
+                    <Button variant="outline" onClick={() => setPhase("setup")}>
                       New setup
                     </Button>
                   </>
                 }
-              >
-                <span className="block">{result.message}</span>
-                <span className="mt-2 block">
-                  Score <strong className="text-foreground tabular-nums">{result.score.toLocaleString("en")}</strong>
-                  {result.best ? " · New best!" : ""}
-                </span>
-                <span className="block text-xs">
-                  {clock(result.time)} · peak {percent(result.peak)} of the land
-                </span>
-                {result.canContinue ? <span className="mt-2 block text-xs">Your win is saved. Keep playing to try to take every last tile.</span> : null}
-              </GameOverlay>
+              />
             ) : null}
           </div>
 

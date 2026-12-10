@@ -11,6 +11,7 @@ import { ApiError, apiFetch } from "@/lib/api-client";
 import { winningRule, type SlotMachine, type SlotOdds, type SlotSpin, type SlotSpinResult } from "@/lib/slots";
 import { cn } from "@/lib/utils";
 import { closeSlotAudio, playSlotSound, type SlotSound } from "./slot-audio";
+import { preloadCasinoSounds } from "../sound-samples";
 import { SlotSymbol, symbolName } from "./symbols";
 import "./slots.css";
 
@@ -173,6 +174,7 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
 
   // Decorative lights pause offscreen; audio is released on leave.
   useEffect(() => {
+    preloadCasinoSounds();
     const node = cabinet.current!;
     const observer = new IntersectionObserver(([entry]) => {
       onscreen.current = entry.isIntersecting;

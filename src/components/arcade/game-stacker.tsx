@@ -10,7 +10,8 @@ import { mix, observeCanvas, startLoop, withAlpha, type CanvasSize } from "./eng
 import { drawBlock, drawPerfect, drawScenery, pedestalColor, perfectDuration, sceneryInk, stackerTheme, type StackerTheme } from "./stacker-look";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameOverlay, GameShell, Stat, sendAchievementEvent, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
-import { CoinReward, useArcadeRun } from "./coin-reward";
+import { useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { useCompetitionBoard } from "./competition";
 import type { SoundName } from "./sound";
 
@@ -436,7 +437,7 @@ const isActive = (phase: Phase) => phase === "playing" || phase === "paused";
 export default function GameStacker({ records: initialRecords }: { records: Record<string, number> }) {
   const { play, effects, look } = useArcade();
   const theme = useMemo(() => stackerTheme(look), [look]);
-  const { records, submit } = useRecords("stacker", initialRecords);
+  const { records, before, submit } = useRecords("stacker", initialRecords);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<StackerGame | null>(null);
   const live = useRef({ play, effects, theme });
@@ -447,6 +448,7 @@ export default function GameStacker({ records: initialRecords }: { records: Reco
   const [runDate, setRunDate] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [perfects, setPerfects] = useState(0);
   const today = useDailyDate();
   const { begin: beginRun, finish: finishRun, coins } = useArcadeRun("stacker");
 
@@ -461,6 +463,7 @@ export default function GameStacker({ records: initialRecords }: { records: Reco
   });
 
   const finish = useEffectEvent((final: number, perfectStreak: number, variant: string) => {
+    setPerfects(perfectStreak);
     submit(final, { variant });
     finishRun(final, { height: final, perfectStreak });
     sendAchievementEvent({ type: "run_finished", game: "stacker", height: final, perfectStreak });
@@ -609,21 +612,16 @@ export default function GameStacker({ records: initialRecords }: { records: Reco
             Height {score}
           </GameOverlay>
         ) : phase === "over" ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center p-3">
-            <div role="status" className="w-full max-w-xs rounded-xl border border-border bg-background/80 px-4 py-3 text-center shadow-lg backdrop-blur-md">
-              <p className="text-base font-bold tracking-tight">Height {score}</p>
-              <p className="text-sm text-muted-foreground">
-                {score > 0 && score >= best ? "New best!" : `Best ${shownBest}`}
-                {` · ${RULES[mode].label}`}
-              </p>
-              <CoinReward state={coins} />
-              <div className="pointer-events-auto mt-2 flex justify-center">
-                <Button size="sm" onClick={restart}>
-                  {daily ? "Retry tower" : "Play again"}
-                </Button>
-              </div>
-            </div>
-          </div>
+          <EndScreen
+            placement="dock"
+            title={`${RULES[mode].label} tower`}
+            score={score}
+            label="Height"
+            before={before[variant] ?? null}
+            note={perfects > 1 ? `Best streak: ${perfects} perfect drops in a row` : null}
+            coins={coins}
+            actions={<Button onClick={restart}>{daily ? "Retry tower" : "Play again"}</Button>}
+          />
         ) : null}
       </div>
     </GameShell>

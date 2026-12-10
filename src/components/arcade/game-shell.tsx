@@ -28,6 +28,7 @@ import { isShopGame, type GameLook } from "@/lib/game-cosmetics";
 import { hasLeaderboard, leaderboardHref } from "@/lib/leaderboards";
 import { cn } from "@/lib/utils";
 import { closeAudio, playSound, type SoundName } from "./sound";
+import { preloadGameSounds } from "./sound-samples";
 import { ArcadeContext, useArcade } from "./arcade-context";
 import { useShellNav } from "./competition";
 import { GameStreak } from "./streaks";
@@ -47,7 +48,7 @@ export function sendAchievementEvent(event: AchievementEvent) {
 export { useArcade, useOptionalArcade } from "./arcade-context";
 
 /** Sound, effects level and keyboard focus for one game; audio is released when the game unmounts. */
-export function ArcadeProvider({ children, look: initialLook }: { children: ReactNode; look?: GameLook }) {
+export function ArcadeProvider({ children, look: initialLook, game = null }: { children: ReactNode; look?: GameLook; /** Picks the game's own sounds. */ game?: ArcadeGameId | null }) {
   const settings = useSettings();
   const router = useRouter();
   const effects = useMotionLevel();
@@ -63,9 +64,13 @@ export function ArcadeProvider({ children, look: initialLook }: { children: Reac
     };
   }, []);
 
+  useEffect(() => {
+    if (sound && game) preloadGameSounds(game);
+  }, [sound, game]);
+
   const play = useCallback((name: SoundName, pitch?: number) => {
-    if (soundRef.current) playSound(name, pitch);
-  }, []);
+    if (soundRef.current) playSound(name, pitch, game);
+  }, [game]);
 
   const toggleSound = useCallback(async () => {
     const next = !soundRef.current;
@@ -400,19 +405,22 @@ export function useAway(onAway: () => void) {
 
 /** The saved personal best for a game; `submit` saves a finished run when it beats the record. */
 export function useRecord(game: ScoreGame, initial: number | null) {
-  const { records, submit } = useRecords(game, initial === null ? {} : { "": initial });
-  return { best: records[""] ?? 0, submit };
+  const { records, before, submit } = useRecords(game, initial === null ? {} : { "": initial });
+  return { best: records[""] ?? 0, before: before[""] ?? 0, submit };
 }
 
 /** Personal bests per variant ("" = the game's main record), for games that keep several. */
 export function useRecords(game: ScoreGame, initial: Record<string, number>) {
   const [records, setRecords] = useState(initial);
+  /** The best each variant had before its latest run, for the end screen's comparison. */
+  const [before, setBefore] = useState(initial);
   const saved = useRef(initial);
 
   const submit = useCallback(
     (score: number, options: { keepalive?: boolean; variant?: string; proof?: unknown } = {}) => {
       const variant = options.variant ?? "";
       const previous = saved.current[variant] ?? 0;
+      setBefore((current) => (current[variant] === previous ? current : { ...current, [variant]: previous }));
       if (score <= previous) return false;
       saved.current = { ...saved.current, [variant]: score };
       setRecords((current) => ({ ...current, [variant]: Math.max(current[variant] ?? 0, score) }));
@@ -427,7 +435,7 @@ export function useRecords(game: ScoreGame, initial: Record<string, number>) {
     [game],
   );
 
-  return { records, submit };
+  return { records, before, submit };
 }
 
 /** Keyboard key → direction, for arrows and WASD. */

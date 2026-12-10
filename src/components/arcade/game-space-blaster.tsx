@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import type { MotionLevel } from "@/lib/preferences";
 import { fitWorld, observeCanvas, startLoop, withAlpha, type CanvasSize } from "./engine";
 import { GAME_PALETTES } from "./palettes";
-import { CoinReward, useArcadeRun } from "./coin-reward";
+import { formatDuration } from "@/lib/arcade";
+import { useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { focusQuietly, GameOverlay, GameShell, Stat, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import type { SoundName } from "./sound";
 import { applyArtStyle, blasterTheme, drawBossBody, drawLaser, drawShipBody, flameColor, glow, paintNebula, type BlasterTheme } from "./space-blaster-look";
@@ -1640,13 +1642,14 @@ const KEYS: Record<string, "left" | "right" | "up" | "down"> = {
 export default function GameSpaceBlaster({ records: initialRecords }: { records: Record<string, number> }) {
   const { play, effects, rootRef, look } = useArcade();
   const theme = useMemo(() => blasterTheme(look), [look]);
-  const { records, submit } = useRecords("space-blaster", initialRecords);
+  const { records, before, submit } = useRecords("space-blaster", initialRecords);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<BlasterGame | null>(null);
   const live = useRef({ play, effects, theme });
   const [phase, setPhase] = useState<Phase>("ready");
   const [hud, setHud] = useState<BlasterHud>({ score: 0, wave: 1, hull: 3, maxHull: 3, shield: false, levels: emptyLevels() });
   const [choices, setChoices] = useState<UpgradeId[]>([]);
+  const [tally, setTally] = useState<Record<string, number>>({});
   const { begin: beginRun, finish: finishRun, coins } = useArcadeRun("space-blaster");
 
   useGameAchievementTracking("space-blaster", phase);
@@ -1657,6 +1660,7 @@ export default function GameSpaceBlaster({ records: initialRecords }: { records:
 
   const start = useEffectEvent(() => beginRun(""));
   const finish = useEffectEvent((final: number, metrics: Record<string, number>) => {
+    setTally(metrics);
     submit(final);
     finishRun(final, metrics);
   });
@@ -1871,11 +1875,18 @@ export default function GameSpaceBlaster({ records: initialRecords }: { records:
             <span className="mt-1 block text-xs">A short countdown runs before play resumes.</span>
           </GameOverlay>
         ) : phase === "over" ? (
-          <GameOverlay title="Ship down" actions={<Button size="sm" onClick={pressAndFocus}>Fly again</Button>}>
-            Score {hud.score} · reached wave {hud.wave}
-            {hud.score > 0 && hud.score >= best ? " · new best!" : ` · best ${Math.max(best, hud.score)}`}
-            <CoinReward state={coins} />
-          </GameOverlay>
+          <EndScreen
+            title="Ship down"
+            score={hud.score}
+            before={before[""] ?? null}
+            facts={[
+              { label: "Wave", value: hud.wave },
+              { label: "Kills", value: (tally.kills ?? 0).toLocaleString("en") },
+              { label: "Flight time", value: formatDuration(tally.seconds ?? 0) },
+            ]}
+            coins={coins}
+            actions={<Button onClick={pressAndFocus}>Fly again</Button>}
+          />
         ) : null}
       </div>
     </GameShell>

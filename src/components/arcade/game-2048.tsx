@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { dailyDate, dailyVariant, isRecentDailyVariant, seedFrom } from "@/lib/arcade-daily";
 import { cn } from "@/lib/utils";
 import { swipeDirection } from "./engine";
-import { CoinReward, useArcadeRun } from "./coin-reward";
+import { useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { useCompetitionBoard } from "./competition";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
-import { GameOverlay, GameShell, Stat, keyDirection, sendAchievementEvent, useArcade, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
+import { GameShell, Stat, keyDirection, sendAchievementEvent, useArcade, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import { GOAL, fromSaved, hasMoves, highestTile, newBoard, slide, toSaved, type Board, type BoardSize, type Direction, type RoundPhase } from "./logic-2048";
 
 type Mode = "3x3" | "4x4" | "5x5" | "daily";
@@ -95,7 +96,7 @@ const fontScale = (value: number) => {
 
 export default function Game2048({ records: initialRecords, userId }: { records: Record<string, number>; userId: string }) {
   const { play, effects, look } = useArcade();
-  const { records, submit } = useRecords("2048", initialRecords);
+  const { records, before, submit } = useRecords("2048", initialRecords);
   const lockedBoard = useCompetitionBoard("2048");
   // A competitive round starts fresh, isn't saved, and plays on past 2048 (the run ends with the board).
   const fresh = (mode: Mode): Round => (lockedBoard === null ? freshRound(mode) : { ...freshRound(mode), celebrated: true });
@@ -425,43 +426,41 @@ export default function Game2048({ records: initialRecords, userId }: { records:
           ))}
         </div>
         {phase === "won" && overlay !== "hidden" ? (
-          <GameOverlay
+          <EndScreen
             title="You made 2048!"
+            score={score}
+            before={before[variantOf(round)] ?? null}
+            note="Continue to keep this board and aim for even bigger tiles."
+            coins={coins}
             actions={
               <>
-                <Button ref={primaryRef} size="sm" onClick={keepPlaying} disabled={!armed}>
+                <Button ref={primaryRef} onClick={keepPlaying} disabled={!armed}>
                   Continue
                 </Button>
-                <Button size="sm" variant="outline" onClick={restart} disabled={!armed}>
+                <Button variant="outline" onClick={restart} disabled={!armed}>
                   New game
                 </Button>
               </>
             }
-          >
-            Score {score.toLocaleString("en")}
-            {newBest ? " · new best" : ""}
-            <span className="mt-1 block text-xs">Continue to keep this board and aim for even bigger tiles.</span>
-            <CoinReward state={coins} />
-          </GameOverlay>
+          />
         ) : null}
       </div>
       {phase === "over" && overlay !== "hidden" ? (
-        <div
-          ref={resultRef}
-          role="status"
-          className="mx-auto mt-3 flex w-full max-w-md flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-xl border border-border bg-surface/70 px-4 py-3 text-center"
-        >
-          <div className="min-w-0">
-            <p className="text-base font-bold tracking-tight">No moves left</p>
-            <p className="text-sm text-muted-foreground tabular-nums">
-              Score {score.toLocaleString("en")} · {newBest ? "new best!" : `best ${shownBest.toLocaleString("en")}`}
-            </p>
-            <CoinReward state={coins} />
-          </div>
-          <Button ref={primaryRef} size="sm" onClick={restart} disabled={!armed}>
-            <RotateCcw aria-hidden />
-            {mode === "daily" && !pastDaily ? "Retry challenge" : "Play again"}
-          </Button>
+        <div ref={resultRef}>
+          <EndScreen
+            placement="inline"
+            title="No moves left"
+            score={score}
+            before={before[variantOf(round)] ?? null}
+            facts={[{ label: "Biggest tile", value: round.maxTile.toLocaleString("en") }]}
+            coins={coins}
+            actions={
+              <Button ref={primaryRef} onClick={restart} disabled={!armed}>
+                <RotateCcw aria-hidden />
+                {mode === "daily" && !pastDaily ? "Retry challenge" : "Play again"}
+              </Button>
+            }
+          />
         </div>
       ) : null}
     </GameShell>

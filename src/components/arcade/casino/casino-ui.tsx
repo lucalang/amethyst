@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowLeft, Coins, Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { useArcade } from "@/components/arcade/game-shell";
 import { closeSlotAudio, playSlotSound, type SlotSound } from "@/components/arcade/slots/slot-audio";
+import { preloadCasinoSounds } from "@/components/arcade/sound-samples";
 import { Button } from "@/components/ui/button";
 import { CASINO_BETS, fmtCoins, fmtMultiplier } from "@/lib/casino";
 import "@/components/arcade/slots/slots.css";
@@ -21,7 +22,10 @@ export function useCasinoSound() {
   useEffect(() => {
     soundRef.current = sound;
   }, [sound]);
-  useEffect(() => () => closeSlotAudio(), []);
+  useEffect(() => {
+    preloadCasinoSounds();
+    return () => closeSlotAudio();
+  }, []);
   return useCallback((name: SlotSound, value?: number) => {
     if (soundRef.current) playSlotSound(name, value);
   }, []);

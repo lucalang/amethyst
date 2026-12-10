@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * Small synthesized sound effects (Web Audio oscillators and filtered noise), so every
- * sound is original and nothing is downloaded. The audio context is only created when a
- * sound is first played, which always follows a player action.
+ * Sound effects. Games play recorded clips (sound-samples.ts); the synthesized versions below (Web Audio
+ * oscillators and filtered noise) serve the interface sounds, and stand in when a clip can't be loaded. The
+ * audio context is only created when a sound is first played, which always follows a player action.
  */
 
 import { SOUND_PACK_VOICES } from "@/components/layout/sound-packs";
 import { sfxLevel, soundPack } from "@/lib/sfx-volume";
+import { playSampled } from "./sound-samples";
 
 /** `attack`: seconds to reach full volume (default 10 ms); `filter`: a lowpass cutoff that warms a tone. */
 type Tone = { freq: number; to?: number; duration: number; type?: OscillatorType; volume?: number; delay?: number; attack?: number; filter?: number };
@@ -84,6 +85,22 @@ export const SOUNDS = {
     { freq: 180, to: 60, duration: 0.18, type: "triangle", volume: 0.06 },
   ],
   invalid: [{ freq: 196, to: 165, duration: 0.12, type: "sawtooth", volume: 0.035 }],
+  // Flutter: a near miss, a new stage, a picked-up bubble and the bubble saving you. `record`: a new best on any end screen.
+  graze: [{ noise: true, duration: 0.12, volume: 0.06, filter: "bandpass", freq: 1800, to: 3200 }],
+  stage: [
+    { freq: 587, duration: 0.14, type: "triangle", volume: 0.07 },
+    { freq: 880, duration: 0.3, type: "triangle", volume: 0.07, delay: 0.1 },
+  ],
+  pickup: [{ freq: 523, to: 1047, duration: 0.16, type: "triangle", volume: 0.08 }],
+  shield: [
+    { noise: true, duration: 0.14, volume: 0.12, filter: "highpass", freq: 2200 },
+    { freq: 330, to: 165, duration: 0.18, type: "triangle", volume: 0.08 },
+  ],
+  record: [
+    { freq: 587, duration: 0.1, type: "triangle", volume: 0.08 },
+    { freq: 740, duration: 0.1, type: "triangle", volume: 0.08, delay: 0.1 },
+    { freq: 880, duration: 0.3, type: "triangle", volume: 0.08, delay: 0.2 },
+  ],
   // Interface effects used outside the games.
   check: [
     { freq: 660, to: 990, duration: 0.07, type: "sine", volume: 0.07 },
@@ -377,9 +394,16 @@ export function playInterfaceSound(name: SoundName, pitch = 1, pack = soundPack(
   playParts(name, SOUND_PACK_VOICES[pack]?.[name] ?? SOUNDS[name], pitch);
 }
 
-/** Play a named effect; `pitch` raises or lowers every tone (1 = unchanged). */
-export function playSound(name: SoundName, pitch = 1) {
-  playParts(name, SOUNDS[name], pitch);
+/**
+ * Play a game effect: the recorded version for that game where there is one (see sound-samples.ts), else the
+ * synthesized one. `pitch` raises or lowers it (1 = unchanged).
+ */
+export function playSound(name: SoundName, pitch = 1, game: string | null = null) {
+  const level = sfxLevel();
+  if (level <= 0) return;
+  const ctx = audio();
+  if (!ctx || ctx.state === "closed") return;
+  if (!playSampled(ctx, name, game, pitch, level)) playParts(name, SOUNDS[name], pitch);
 }
 
 function playParts(name: string, parts: readonly Part[], pitch: number) {

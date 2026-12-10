@@ -1,0 +1,7 @@
+Arcade sound effects
+
+Edited (trimmed, levelled, converted) from sound packs by Kenney, www.kenney.nl:
+Impact Sounds, Interface Sounds, UI Audio, Casino Audio, RPG Audio, Music Jingles and Sci-Fi Sounds.
+
+License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+Free for personal, educational and commercial use. Credit is appreciated but not required.

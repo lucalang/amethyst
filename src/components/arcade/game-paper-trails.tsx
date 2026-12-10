@@ -5,7 +5,8 @@ import { Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MotionLevel } from "@/lib/preferences";
 import { observeCanvas, startLoop, toRgb, withAlpha, type CanvasSize } from "./engine";
-import { CoinReward, useArcadeRun } from "./coin-reward";
+import { useArcadeRun } from "./coin-reward";
+import { EndScreen } from "./end-screen";
 import { useCompetitionLock } from "./competition";
 import { focusQuietly, GameOverlay, GameShell, Stat, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import type { SoundName } from "./sound";
@@ -501,7 +502,7 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
   const { play, effects, rootRef, look } = useArcade();
   const theme = useMemo(() => paperTrailsTheme(look), [look]);
   const lock = useCompetitionLock("paper-trails");
-  const { records, submit } = useRecords("paper-trails", initialRecords);
+  const { records, before, submit } = useRecords("paper-trails", initialRecords);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<PaperTrailsGame | null>(null);
   const live = useRef({ play, effects, theme, seed: lock?.seed ?? null });
@@ -652,7 +653,6 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
 
   const best = records[""] ?? 0;
   const active = isActive(phase);
-  const newBest = result !== null && result.score > 0 && result.score >= best;
 
   return (
     <GameShell
@@ -703,17 +703,18 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
             Land {percent(hud.share)} · score {hud.score.toLocaleString("en")}
           </GameOverlay>
         ) : phase === "over" && result ? (
-          <GameOverlay title={result.won ? "Half the arena is yours!" : "Run over"} actions={<Button size="sm" onClick={pressAndFocus}>Play again</Button>}>
-            {result.reason}
-            <span className="mt-1 block">
-              Peak land {percent(result.peak)} · {result.kills} {result.kills === 1 ? "rival" : "rivals"} cut
-            </span>
-            <span className="block font-semibold text-foreground">
-              Score {result.score.toLocaleString("en")}
-              {newBest ? " · new best!" : ` · best ${Math.max(best, result.score).toLocaleString("en")}`}
-            </span>
-            <CoinReward state={coins} />
-          </GameOverlay>
+          <EndScreen
+            title={result.won ? "Half the arena is yours!" : "Run over"}
+            score={result.score}
+            before={before[""] ?? null}
+            facts={[
+              { label: "Peak land", value: percent(result.peak) },
+              { label: result.kills === 1 ? "Rival cut" : "Rivals cut", value: result.kills },
+            ]}
+            note={result.reason}
+            coins={coins}
+            actions={<Button onClick={pressAndFocus}>Play again</Button>}
+          />
         ) : null}
       </div>
     </GameShell>
