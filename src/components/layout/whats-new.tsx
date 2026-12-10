@@ -6,7 +6,7 @@ import { Megaphone, Play } from "lucide-react";
 import { PREVIEW_INTRO_EVENT } from "@/components/layout/opening-intro";
 import { useSettings } from "@/components/layout/settings-context";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const SEEN_KEY = "archive:whats-new-seen";
 const SEEN_EVENT = "archive:whats-new-seen";
@@ -29,7 +29,7 @@ function subscribe(onChange: () => void) {
 }
 
 /** True when this device hasn't opened the latest update yet. False during server rendering. */
-export function useUnread(latestId: string) {
+function useUnread(latestId: string) {
   return useSyncExternalStore(
     subscribe,
     () => readSeen(latestId) !== latestId,
@@ -37,15 +37,21 @@ export function useUnread(latestId: string) {
   );
 }
 
-/** Account menu entry for the update log, marked while there is something unread. */
-export function WhatsNewItem({ unread }: { unread: boolean }) {
+/** The top bar's update log button, dotted while there is something unread. */
+export function WhatsNewButton({ latestId }: { latestId: string }) {
+  const unread = useUnread(latestId);
   return (
-    <DropdownMenuItem asChild>
-      <Link href="/whats-new">
-        <Megaphone aria-hidden /> What’s New
-        {unread ? <span className="ml-auto rounded-full bg-rose/15 px-2 text-[11px] leading-5 font-semibold text-rose">New</span> : null}
-      </Link>
-    </DropdownMenuItem>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button asChild variant="ghost" size="icon" className="relative shrink-0">
+          <Link href="/whats-new" aria-label={unread ? "What’s New (new update)" : "What’s New"}>
+            <Megaphone aria-hidden />
+            {unread ? <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-rose ring-2 ring-background" /> : null}
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">What’s New</TooltipContent>
+    </Tooltip>
   );
 }
 

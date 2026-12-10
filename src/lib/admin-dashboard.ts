@@ -24,6 +24,9 @@ export const lootOverrideSchema = z.object({
   expiresAt: z.string(),
   resolvedAt: z.string().nullable(),
   openingId: z.string().nullable(),
+  /** The account it applies to. */
+  playerId: z.string(),
+  player: account,
 });
 
 export const slotOverrideSchema = z.object({
@@ -39,6 +42,8 @@ export const slotOverrideSchema = z.object({
   spinId: z.string().nullable(),
   bet: z.number().int().nullable(),
   payout: z.number().int().nullable(),
+  playerId: z.string(),
+  player: account,
 });
 
 export const dashboardSchema = z.object({

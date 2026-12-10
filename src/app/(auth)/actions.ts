@@ -8,11 +8,13 @@ import { GUEST_HOME } from "@/lib/guest";
 import { STARTUP_COOKIE, STARTUP_PATH, startupCookieOptions } from "@/lib/startup";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/validation/redirect";
+import { USERNAME_TAKEN, usernameSchema } from "@/lib/validation/username";
 
 export type AuthState = {
   status: "idle" | "error" | "success" | "unconfirmed";
   message?: string;
   email?: string;
+  username?: string;
   fieldErrors?: Record<string, string>;
 };
 
@@ -78,27 +80,31 @@ export async function continueAsGuest(): Promise<AuthState> {
 
 export async function signUp(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const email = String(formData.get("email") ?? "").trim();
+  const username = String(formData.get("username") ?? "").trim();
   const parsed = z
-    .object({ email: emailSchema, password: newPasswordSchema, confirm: z.string() })
+    .object({ username: usernameSchema, email: emailSchema, password: newPasswordSchema, confirm: z.string() })
     .refine((value) => value.password === value.confirm, { message: "Passwords do not match.", path: ["confirm"] })
-    .safeParse({ email, password: formData.get("password"), confirm: formData.get("confirm") });
+    .safeParse({ username, email, password: formData.get("password"), confirm: formData.get("confirm") });
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
-    return { status: "error", message: "Check the highlighted fields.", fieldErrors, email };
+    return { status: "error", message: "Check the highlighted fields.", fieldErrors, email, username };
   }
 
   const supabase = await createClient();
+  const { data: free } = await supabase.rpc("username_available", { p_name: parsed.data.username });
+  if (free === false) return { status: "error", message: "Check the highlighted fields.", fieldErrors: { username: USERNAME_TAKEN }, email, username };
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
-    options: { emailRedirectTo: confirmUrl("/") },
+    // ensure_profile() claims the username when the confirmed account first signs in.
+    options: { emailRedirectTo: confirmUrl("/"), data: { username: parsed.data.username } },
   });
   if (error) {
-    if (error.code === "weak_password") return { status: "error", message: error.message, fieldErrors: { password: error.message }, email };
-    if (error.code === "signup_disabled") return { status: "error", message: "Registration is currently closed.", email };
-    if (error.status === 429) return { status: "error", message: "Too many sign-up emails were sent. Try again later.", email };
-    return { status: "error", message: "Could not create the account. Try again.", email };
+    if (error.code === "weak_password") return { status: "error", message: error.message, fieldErrors: { password: error.message }, email, username };
+    if (error.code === "signup_disabled") return { status: "error", message: "Registration is currently closed.", email, username };
+    if (error.status === 429) return { status: "error", message: "Too many sign-up emails were sent. Try again later.", email, username };
+    return { status: "error", message: "Could not create the account. Try again.", email, username };
   }
 
   if (data.session) {

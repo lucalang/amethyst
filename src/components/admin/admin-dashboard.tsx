@@ -191,6 +191,8 @@ function Panel({ title, description, icon, actions, children }: { title: string;
 export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
   const [state, setState] = useState(initial);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [player, setPlayer] = useState<AdminAccount | null>(null);
+  const target: Target = { value: player, onChange: setPlayer };
   const [refreshing, setRefreshing] = useState(false);
   const settings = useSettings();
   const router = useRouter();
@@ -251,7 +253,7 @@ export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
 
   const stats = [
     { key: "admins", label: "Admins", value: state.admins.length, note: plural(owners, "owner"), icon: <Users aria-hidden className="size-4" />, tone: undefined },
-    { key: "queued", label: "Queued overrides", value: queued, note: queued ? "waiting for your next attempt" : "nothing queued", icon: <Clock aria-hidden className="size-4" />, tone: queued ? "queued" : undefined },
+    { key: "queued", label: "Queued overrides", value: queued, note: queued ? "waiting for the next attempt" :"nothing queued", icon: <Clock aria-hidden className="size-4" />, tone: queued ? "queued" : undefined },
     { key: "used", label: "Overrides used", value: used, note: "among your recent overrides", icon: <Sparkles aria-hidden className="size-4" />, tone: undefined },
     { key: "audit", label: "Audit entries", value: state.audit.length, note: state.audit[0] ? `latest ${when(state.audit[0].createdAt)}` : "nothing recorded yet", icon: <ScrollText aria-hidden className="size-4" />, tone: undefined },
   ];
@@ -325,11 +327,11 @@ export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
             label: "Overrides",
             icon: <Sparkles aria-hidden className="size-3.5" />,
             badge: queued || undefined,
-            kicker: "Your next pulls",
+            kicker: "The next pulls",
             title: "Overrides",
             slots: [
-              { id: "loot", pose: "left", node: <LootOverridePanel state={state} ask={ask} /> },
-              { id: "slots", pose: "right", node: <SlotOverridePanel state={state} ask={ask} /> },
+              { id: "loot", pose: "left", node: <LootOverridePanel state={state} ask={ask} target={target} /> },
+              { id: "slots", pose: "right", node: <SlotOverridePanel state={state} ask={ask} target={target} /> },
               { id: "history", pose: "floor", node: <OverrideHistory state={state} /> },
             ],
           },
@@ -415,8 +417,8 @@ export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
       </div>
 
       <div className="dash-grid">
-        <LootOverridePanel state={state} ask={ask} />
-        <SlotOverridePanel state={state} ask={ask} />
+        <LootOverridePanel state={state} ask={ask} target={target} />
+        <SlotOverridePanel state={state} ask={ask} target={target} />
       </div>
       <div className="dash-grid dash-grid-split">
         <AdminAccess state={state} owner={owner} ask={ask} />
@@ -524,7 +526,88 @@ function QueuedCard({ createdAt, expiresAt, onCancel, children }: { createdAt: s
         </Button>
       </div>
       {children}
-      <p className="dash-hint">Not applied yet. It waits for your next eligible attempt and is used exactly once.</p>
+      <p className="dash-hint">Not applied yet. It waits for the next eligible attempt and is used exactly once.</p>
+    </div>
+  );
+}
+
+/** Who the next override is for: `null` is the signed-in admin. Both override panels share one choice. */
+type Target = { value: AdminAccount | null; onChange: (next: AdminAccount | null) => void };
+const whose = (target: Target) => (target.value ? `${who(target.value)}’s` : "your");
+const expiry = (target: Target) => (target.value ? "It expires after 7 days if unused." : "It expires after 24 hours if unused.");
+/** "for Name", or nothing for the admin's own overrides. */
+const forPlayer = (row: { playerId: string; player: DashboardAccount }, selfId: string) => (row.playerId === selfId ? "" : `for ${who(row.player)}`);
+
+function TargetPicker({ target, selfId }: { target: Target; selfId: string }) {
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<{ q: string; accounts: AdminAccount[] | null } | null>(null);
+  const q = query.trim();
+
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      apiFetch<{ accounts: AdminAccount[] }>(`/api/admin/vault/accounts?q=${encodeURIComponent(term)}`).then(
+        (result) => live && setFound({ q: term, accounts: result.accounts }),
+        () => live && setFound({ q: term, accounts: null }),
+      );
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  function choose(account: AdminAccount | null) {
+    target.onChange(account && account.id !== selfId ? account : null);
+    setSearching(false);
+    setQuery("");
+  }
+
+  const results = q.length >= 2 && found?.q === q ? found.accounts : undefined;
+  return (
+    <div className="dash-step">
+      <span className="dash-label">Player</span>
+      <div className="dash-chips" role="group" aria-label="Who this is for">
+        <button type="button" className="dash-chip" aria-pressed={!target.value && !searching} onClick={() => choose(null)}>
+          Me
+        </button>
+        {target.value ? (
+          <button type="button" className="dash-chip" aria-pressed={!searching} onClick={() => setSearching(false)}>
+            {who(target.value)}
+          </button>
+        ) : null}
+        <button type="button" className="dash-chip" aria-pressed={searching} onClick={() => setSearching(true)}>
+          <Search aria-hidden className="size-3.5" /> Another player
+        </button>
+      </div>
+      {searching ? (
+        <>
+          <div className="dash-search">
+            <Search aria-hidden />
+            <Input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, email or account id" aria-label="Search players" />
+          </div>
+          {results === null ? <p className="text-sm text-destructive">Players couldn’t be searched. Try again.</p> : null}
+          {results?.length === 0 ? <p className="dash-empty">No player matches.</p> : null}
+          {results?.length ? (
+            <ul className="dash-results">
+              {results.map((account) => (
+                <li key={account.id}>
+                  <button type="button" onClick={() => choose(account)} className="dash-result w-full">
+                    <Avatar account={account} id={account.id} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{who(account)}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{account.email ?? account.id}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -537,7 +620,7 @@ function cancelOverride(ask: Ask, kind: "loot" | "slots", id: string, summary: s
     moment: { kind: "fracture", kicker: kind === "loot" ? "Lootbox override" : "Coin Slots override", title: "Cancelled" },
     body: (
       <p>
-        {summary} Your next {kind === "loot" ? "opening" : "spin"} uses the normal odds.
+        {summary} The next {kind === "loot" ? "opening" : "spin"} uses the normal odds.
       </p>
     ),
     run: async () => {
@@ -547,12 +630,12 @@ function cancelOverride(ask: Ask, kind: "loot" | "slots", id: string, summary: s
   });
 }
 
-function LootOverridePanel({ state, ask }: { state: AdminDashboardState; ask: Ask }) {
+function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState; ask: Ask; target: Target }) {
   const [caseId, setCaseId] = useState(state.cases[0]?.id ?? "");
   const [itemId, setItemId] = useState("");
   const [rarity, setRarity] = useState("all");
   const [query, setQuery] = useState("");
-  const queued = state.loot.find((row) => row.status === "queued");
+  const queued = state.loot.find((row) => row.status === "queued" && row.playerId === (target.value?.id ?? state.me.id));
   const box = state.cases.find((entry) => entry.id === caseId);
   const pool: CaseItem[] = box?.items ?? [];
   const item = pool.find((entry) => entry.id === itemId);
@@ -594,19 +677,20 @@ function LootOverridePanel({ state, ask }: { state: AdminDashboardState; ask: As
               <dd>{itemType(item.id)}</dd>
             </div>
           </dl>
-          <p>The first case of your own next {caseName} opening reveals this item. Case cost, ownership and refunds work as usual. It expires after 24 hours if unused.</p>
+          <p>The first case of {whose(target)} next {caseName} opening reveals this item. Case cost, ownership and refunds work as usual. {expiry(target)}</p>
         </>
       ),
       run: async () => {
-        await apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { kind: "loot", id, case: box.id, item: item.id } });
+        await apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { kind: "loot", id, player: target.value?.id, case: box.id, item: item.id } });
         setItemId("");
-        return `Queued ${itemName(item.id)} for your next ${caseName}.`;
+        return `Queued ${itemName(item.id)} for ${whose(target)} next ${caseName}.`;
       },
     });
   }
 
   return (
-    <Panel title="Next Lootbox opening" icon={<PackageOpen aria-hidden className="size-4" />} description="Pick the item your own next case opening reveals. Only you, only once; everyone else’s odds are unchanged.">
+    <Panel title="Next Lootbox opening" icon={<PackageOpen aria-hidden className="size-4" />} description="Pick the item a player’s next case opening reveals. Only them, only once; everyone else’s odds are unchanged.">
+      <TargetPicker target={target} selfId={state.me.id} />
       {queued ? (
         <QueuedCard
           createdAt={queued.createdAt}
@@ -614,7 +698,7 @@ function LootOverridePanel({ state, ask }: { state: AdminDashboardState; ask: As
           onCancel={() => cancelOverride(ask, "loot", queued.id, `${itemName(queued.item)} from ${lootCaseInfo(queued.case).name} won’t be applied.`)}
         >
           <div className="dash-pick" style={{ "--rarity": rarityColor(queued.rarity) } as CSSProperties}>
-            <span className="dash-label">Your next {lootCaseInfo(queued.case).name} reveals</span>
+            <span className="dash-label">{target.value ? whose(target) : "Your"} next {lootCaseInfo(queued.case).name} reveals</span>
             <p className="dash-pick-name">{itemName(queued.item)}</p>
             <p className="dash-pick-meta">
               <RarityPill rarity={queued.rarity} /> {itemType(queued.item)}
@@ -693,7 +777,7 @@ function LootOverridePanel({ state, ask }: { state: AdminDashboardState; ask: As
 
           {item && box ? (
             <div className="dash-pick" key={item.id} style={{ "--rarity": rarityColor(item.rarity) } as CSSProperties}>
-              <span className="dash-label">Your next {lootCaseInfo(box.id).name} would reveal</span>
+              <span className="dash-label">{target.value ? whose(target) : "Your"} next {lootCaseInfo(box.id).name} would reveal</span>
               <p className="dash-pick-name">{itemName(item.id)}</p>
               <p className="dash-pick-meta">
                 <RarityPill rarity={item.rarity} /> {itemType(item.id)}
@@ -709,11 +793,11 @@ function LootOverridePanel({ state, ask }: { state: AdminDashboardState; ask: As
   );
 }
 
-function SlotOverridePanel({ state, ask }: { state: AdminDashboardState; ask: Ask }) {
+function SlotOverridePanel({ state, ask, target }: { state: AdminDashboardState; ask: Ask; target: Target }) {
   const machine = state.machine;
   const choices = (machine?.reels ?? []).map((reel) => [...new Set(reel)]);
   const [picks, setPicks] = useState<string[]>(() => (machine?.reels ?? []).map((reel) => reel[0] ?? ""));
-  const queued = state.slots.find((row) => row.status === "queued");
+  const queued = state.slots.find((row) => row.status === "queued" && row.playerId === (target.value?.id ?? state.me.id));
   const top = Math.max(0, ...(machine?.paytable ?? []).map((rule) => rule.pays));
   const rule = machine ? winningRule(machine.paytable, picks) : null;
   const multiplier = rule?.pays ?? 0;
@@ -733,18 +817,21 @@ function SlotOverridePanel({ state, ask }: { state: AdminDashboardState; ask: As
       body: (
         <>
           <Payline symbols={chosen} hit={rule?.symbol} multiplier={multiplier} top={top} size="size-9" />
-          <p>Your own next spin lands on {names}. You still choose and pay the bet; the payout comes from the machine’s paytable. It expires after 24 hours if unused.</p>
+          <p>
+            {target.value ? whose(target) : "Your"} next spin lands on {names}. {target.value ? "They" : "You"} still choose and pay the bet; the payout comes from the machine’s paytable. {expiry(target)}
+          </p>
         </>
       ),
       run: async () => {
-        await apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { kind: "slots", id, stops } });
-        return `Queued ${names} for your next spin.`;
+        await apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { kind: "slots", id, player: target.value?.id, stops } });
+        return `Queued ${names} for ${whose(target)} next spin.`;
       },
     });
   }
 
   return (
-    <Panel title="Next Coin Slots spin" icon={<Coins aria-hidden className="size-4" />} description="Pick where your own next spin lands. Only you, only once; the paytable decides the payout.">
+    <Panel title="Next Coin Slots spin" icon={<Coins aria-hidden className="size-4" />} description="Pick where a player’s next spin lands. Only them, only once; the paytable decides the payout.">
+      <TargetPicker target={target} selfId={state.me.id} />
       {queued ? (
         <QueuedCard
           createdAt={queued.createdAt}
@@ -1022,7 +1109,7 @@ function GrantAccess({ admins, selfId, onGrant }: { admins: AdminDashboardState[
 function OverrideHistory({ state }: { state: AdminDashboardState }) {
   const rows = [...state.loot, ...state.slots].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
-    <Panel title="Your overrides" icon={<Clock aria-hidden className="size-4" />} description="Your last 10 of each kind. Used ones show what was actually recorded.">
+    <Panel title="Recent overrides" icon={<Clock aria-hidden className="size-4" />} description="Everything still waiting, then the last ones you queued. Used ones show what was actually recorded.">
       {rows.length === 0 ? (
         <p className="dash-empty">You haven’t queued any overrides yet.</p>
       ) : (
@@ -1046,7 +1133,7 @@ function OverrideHistory({ state }: { state: AdminDashboardState }) {
                     </p>
                   )}
                   <p className="dash-row-meta" suppressHydrationWarning>
-                    {row.kind === "loot" ? `${lootCaseInfo(row.case).name} · ` : "Coin Slots · "}
+                    {[forPlayer(row, state.me.id), row.kind === "loot" ? lootCaseInfo(row.case).name : "Coin Slots", ""].filter((part, i) => part || i === 2).join(" · ")}
                     {row.resolvedAt ? when(row.resolvedAt) : `queued ${when(row.createdAt)}`}
                   </p>
                 </div>
@@ -1212,7 +1299,7 @@ function FxChart({ state }: { state: AdminDashboardState }) {
   );
 }
 
-function FxQueueRow({ row }: { row: AdminDashboardState["loot"][number] | AdminDashboardState["slots"][number] }) {
+function FxQueueRow({ row, selfId }: { row: AdminDashboardState["loot"][number] | AdminDashboardState["slots"][number]; selfId: string }) {
   const now = useNow(Date.parse(row.createdAt));
   const left = Date.parse(row.expiresAt) - now;
   return (
@@ -1231,7 +1318,7 @@ function FxQueueRow({ row }: { row: AdminDashboardState["loot"][number] | AdminD
             <MiniSymbols symbols={row.symbols} />×{row.multiplier}
           </span>
         )}
-        <span className="geo-row-meta">{row.kind === "loot" ? lootCaseInfo(row.case).name : "Coin Slots"}</span>
+        <span className="geo-row-meta">{[row.kind === "loot" ? lootCaseInfo(row.case).name : "Coin Slots", forPlayer(row, selfId)].filter(Boolean).join(" · ")}</span>
       </span>
       <span className="geo-row-side" suppressHydrationWarning>
         {left > 0 ? `expires in ${countdown(left)}` : "expiring"}
@@ -1245,8 +1332,8 @@ function FxQueue({ state }: { state: AdminDashboardState }) {
   const rows = [...state.loot, ...state.slots].filter((row) => row.status === "queued").sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
   return (
     <FxPanel
-      kicker="Waiting for your next attempt"
-      title="Queued for you"
+      kicker="Waiting for the next attempt"
+      title="Queued overrides"
       actions={
         <a href="#overrides" className="geo-link">
           {rows.length ? "Manage" : "Queue one"}
@@ -1256,11 +1343,11 @@ function FxQueue({ state }: { state: AdminDashboardState }) {
       {rows.length ? (
         <ul className="geo-list">
           {rows.map((row) => (
-            <FxQueueRow key={row.id} row={row} />
+            <FxQueueRow key={row.id} row={row} selfId={state.me.id} />
           ))}
         </ul>
       ) : (
-        <p className="geo-empty">Nothing queued. Your next Lootbox opening and Coin Slots spin use the normal odds.</p>
+        <p className="geo-empty">Nothing queued. Every Lootbox opening and Coin Slots spin uses the normal odds.</p>
       )}
     </FxPanel>
   );

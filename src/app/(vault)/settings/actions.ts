@@ -5,18 +5,26 @@ import { z } from "zod";
 import { requireAccount as requireUser } from "@/lib/supabase/auth";
 import { AVATAR_DECORATION_IDS, MAX_PROFILE_BADGES, PROFILE_BADGE_IDS, PROFILE_TITLE_IDS } from "@/lib/cosmetics";
 import { artworkUrl } from "@/lib/validation/entries";
+import { USERNAME_TAKEN, usernameSchema } from "@/lib/validation/username";
 
 export type FormState = { status: "idle" | "success" | "error"; message?: string };
 
 const hasControls = (value: string) => [...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 
+/** Claims a username for an account that has none yet (see UsernameGate). `value` refills the field after an error. */
+export async function chooseUsername(_prev: FormState & { value?: string }, formData: FormData): Promise<FormState & { value?: string }> {
+  const ctx = await requireUser();
+  const value = String(formData.get("username") ?? "");
+  const parsed = usernameSchema.safeParse(value);
+  if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Pick a username.", value };
+  const { error } = await ctx.supabase.from("users").update({ display_name: parsed.data }).eq("id", ctx.userId);
+  if (error) return { status: "error", message: error.code === "23505" ? USERNAME_TAKEN : "Could not save your username. Try again.", value };
+  revalidatePath("/", "layout");
+  return { status: "success" };
+}
+
 const profileSchema = z.object({
-  displayName: z
-    .string()
-    .trim()
-    .max(80, "Names can be at most 80 characters.")
-    .refine((value) => !hasControls(value), "Names cannot contain control characters.")
-    .transform((value) => value || null),
+  displayName: usernameSchema,
   motto: z
     .string()
     .transform((value) => value.replace(/\s+/g, " ").trim())
@@ -56,7 +64,7 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
     .eq("id", ctx.userId);
   const badges = error ? null : await ctx.supabase.rpc("set_profile_badges", { p_badges: parsed.data.profileBadges });
   if (error?.hint === "cosmetic_not_owned" || badges?.error?.hint === "cosmetic_not_owned") return { status: "error", message: "One of those isn't in your collection yet. Decorations come from the Shop; badges and titles from the Vault." };
-  if (error?.code === "23505") return { status: "error", message: "That display name is already taken. Try another one." };
+  if (error?.code === "23505") return { status: "error", message: USERNAME_TAKEN };
   if (error || badges?.error) return { status: "error", message: "Could not save your profile." };
   revalidatePath("/", "layout");
   return { status: "success", message: "Profile saved." };

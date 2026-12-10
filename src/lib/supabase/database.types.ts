@@ -844,10 +844,13 @@ isOneToOne: false
 { Args: { "p_user": string,"p_role": string | null }; Returns: Json
                            },
 "admin_queue_loot_override":
-{ Args: { "p_id": string,"p_case": string,"p_item": string }; Returns: Json
+{ Args: { "p_id": string,"p_case": string,"p_item": string,"p_user"?: string }; Returns: Json
                            },
 "admin_queue_slot_override":
-{ Args: { "p_id": string,"p_stops": number[] }; Returns: Json
+{ Args: { "p_id": string,"p_stops": number[],"p_user"?: string }; Returns: Json
+                           },
+"username_available":
+{ Args: { "p_name": string }; Returns: boolean
                            },
 "admin_player_state":
 { Args: { "p_user": string }; Returns: Json

@@ -5,6 +5,7 @@ import { Loader2, Mail, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MAX_USERNAME_LENGTH } from "@/lib/validation/username";
 import { resendConfirmation, signUp, type AuthState } from "../actions";
 import { FormStatus } from "../form-status";
 
@@ -38,6 +39,23 @@ export function RegisterForm() {
 
   return (
     <form action={action} className="space-y-4" noValidate>
+      <div className="space-y-1.5">
+        <Label htmlFor="username">Username</Label>
+        <Input
+          id="username"
+          name="username"
+          autoComplete="nickname"
+          defaultValue={state.username}
+          maxLength={MAX_USERNAME_LENGTH}
+          required
+          className="h-10"
+          aria-invalid={Boolean(errors.username)}
+          aria-describedby="username-hint"
+        />
+        <p id="username-hint" className={errors.username ? "text-xs text-rose" : "text-xs text-muted-foreground"}>
+          {errors.username ?? "The name other members see. It must be unique."}
+        </p>
+      </div>
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
         <Input

@@ -69,6 +69,14 @@ export function ProfileForm({ displayName, motto, avatarUrl }: { displayName: st
   // Remounts the image field so "Remove picture" clears links and uploads alike.
   const [fieldKey, setFieldKey] = useState(0);
   const [fieldDefault, setFieldDefault] = useState(avatarUrl);
+  // The props and cosmetics hold what is saved; a successful save refreshes them.
+  const dirty =
+    name.trim() !== displayName ||
+    line.replace(/\s+/g, " ").trim() !== motto ||
+    avatar !== avatarUrl ||
+    decoration !== cosmetics.avatarDecoration ||
+    title !== cosmetics.title ||
+    badges.join() !== cosmetics.badges.join();
 
   // Reordering moves DOM nodes, so focus is restored to the matching control after each change.
   function updateBadges(next: ProfileBadgeId[], note: string, focus?: string) {
@@ -111,18 +119,19 @@ export function ProfileForm({ displayName, motto, avatarUrl }: { displayName: st
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="displayName">Display name</Label>
+        <Label htmlFor="displayName">Username</Label>
         <Input
           id="displayName"
           name="displayName"
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={80}
+          required
           autoComplete="nickname"
           placeholder="What should Home call you?"
           className="max-w-sm"
         />
-        <p className="text-xs text-muted-foreground">Used in Home’s welcome, your achievement cabinet and on Arcade leaderboards, so it must be unique. Leave it empty to appear under an anonymous arcade name.</p>
+        <p className="text-xs text-muted-foreground">Required. Used in Home’s welcome, your achievement cabinet and on Arcade leaderboards, so it must be unique.</p>
       </div>
       <div id="settings-avatar-picture" className="space-y-1.5">
         <ImageUrlField
@@ -417,11 +426,22 @@ export function ProfileForm({ displayName, motto, avatarUrl }: { displayName: st
         />
         <p className="text-xs text-muted-foreground tabular-nums">{line.length}/160 · shown beneath your welcome on Home.</p>
       </div>
-      <Button type="submit" disabled={pending}>
-        {pending ? <Loader2 aria-hidden className="animate-spin" /> : null}
-        Save profile
-      </Button>
-      <StatusLine state={state} />
+      {/* Stays in view while scrolling the form, so saving never means scrolling to the end. */}
+      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-[5] flex items-center gap-3 rounded-xl border border-border bg-background/95 p-2.5 pl-4 shadow-[0_12px_32px_-12px_black] backdrop-blur-md md:bottom-4">
+        <p role="status" aria-live="polite" className="min-w-0 flex-1 text-sm">
+          {state.status === "error" && !pending ? (
+            <span className="text-destructive">{state.message}</span>
+          ) : dirty ? (
+            <span className="font-medium">Unsaved changes</span>
+          ) : (
+            <span className="text-muted-foreground">{state.status === "success" ? "Profile saved." : "No changes to save"}</span>
+          )}
+        </p>
+        <Button type="submit" disabled={pending || !dirty}>
+          {pending ? <Loader2 aria-hidden className="animate-spin" /> : null}
+          Save profile
+        </Button>
+      </div>
     </form>
   );
 }

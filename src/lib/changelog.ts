@@ -51,6 +51,33 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-10-usernames",
+    date: "2026-12-10",
+    title: "Usernames and quicker saving",
+    intro: "Everyone now has a username, What’s New moved into the top bar, and saving your profile no longer means scrolling to the end.",
+    icon: "sparkles",
+    notice: "If your account has no username yet, Amethyst asks you to pick one before you continue.",
+    highlights: [
+      { kind: "new", feature: "Usernames", text: "Pick one when you sign up. Accounts without one choose it the next time they open Amethyst." },
+      { kind: "improved", feature: "Profile", text: "The save button follows you down the page and tells you when something isn’t saved." },
+      { kind: "improved", feature: "Top bar", text: "What’s New sits in the top bar with a dot for new updates, in place of the Quick capture pen." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Usernames",
+          body: "Your username is the name other members see on leaderboards and on your profile page. It must be unique, and anonymous arcade names are no longer used for accounts.",
+          where: "Settings → Profile",
+          link: { href: "/settings/profile", label: "Open your profile" },
+        },
+      ],
+      improved: [
+        { title: "Saving your profile", body: "The save button stays in view while you scroll, shows when you have unsaved changes and confirms once they’re saved." },
+        { title: "What’s New in the top bar", body: "The megaphone opens the update log on every screen size. Quick capture still opens with Alt+Q or from the command palette." },
+      ],
+    },
+  },
+  {
     id: "2026-12-09-towers",
     date: "2026-12-09",
     title: "Towers",

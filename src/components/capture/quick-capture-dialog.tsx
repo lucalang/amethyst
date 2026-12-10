@@ -2,13 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { Loader2, PenLine } from "lucide-react";
-import { useSettings } from "@/components/layout/settings-context";
-import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { OPEN_CAPTURE_EVENT, shortcutParts } from "@/lib/shortcuts";
-import { cn } from "@/lib/utils";
+import { OPEN_CAPTURE_EVENT } from "@/lib/shortcuts";
 import { readCaptureMode, type CaptureMode } from "./capture-mode";
 
 // The form (editor helpers, task lists, image paste) only downloads once quick capture is opened.
@@ -25,7 +21,7 @@ export function openQuickCapture(mode?: CaptureMode) {
   window.dispatchEvent(new CustomEvent(OPEN_CAPTURE_EVENT, { detail: mode }));
 }
 
-/** Quick capture from anywhere: the shortcut, the top bar, the account menu or the command palette open it. */
+/** Quick capture from anywhere: the shortcut or the command palette opens it. */
 export function QuickCaptureDialog() {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<{ key: number; mode: CaptureMode }>({ key: 0, mode: "note" });
@@ -55,28 +51,5 @@ export function QuickCaptureDialog() {
         {open ? <QuickCaptureForm key={session.key} place="dialog" initialMode={session.mode} autoFocus onSaved={() => setOpen(false)} /> : null}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** The top bar's quick capture button. */
-export function QuickCaptureButton({ className }: { className?: string }) {
-  const { shortcuts } = useSettings();
-  const keys = shortcutParts(shortcuts.quickCapture).join(" ");
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("shrink-0", className)}
-          aria-label="Quick capture"
-          aria-keyshortcuts={shortcuts.quickCapture ? shortcuts.quickCapture.replace("Mod", "Control") : undefined}
-          onClick={() => openQuickCapture()}
-        >
-          <PenLine aria-hidden />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">Quick capture{keys ? ` (${keys})` : ""}</TooltipContent>
-    </Tooltip>
   );
 }

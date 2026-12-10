@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { CollectionIcon } from "@/components/categories/collection-icon";
 import { AppShell } from "@/components/layout/app-shell";
+import { UsernameGate } from "@/components/layout/username-gate";
 import { VaultErrorBoundary } from "@/components/layout/vault-error-boundary";
 import { isAdmin } from "@/lib/admin";
 import { LATEST_CHANGE_ID } from "@/lib/changelog";
@@ -12,6 +13,7 @@ import { loadOwnedCosmetics, toAvatarDecoration } from "@/lib/data/shop";
 import { measureServer } from "@/lib/data/timing";
 import { isProfileTitleId } from "@/lib/cosmetics";
 import { ensureProfile, requireUser } from "@/lib/supabase/auth";
+import { AuthShell } from "../(auth)/auth-shell";
 
 type Profile = {
   display_name: string | null;
@@ -38,6 +40,14 @@ export default async function VaultLayout({ children }: { children: ReactNode })
     const fresh = async () =>
       (await ctx.supabase.from("users").select("display_name, avatar_url, avatar_decoration, profile_title, intro_seen_on").eq("id", ctx.userId).maybeSingle()).data;
     [profile, collections, preferences, owned, admin, badges] = await loadShell(fresh);
+  }
+  // Every account needs a username. Nothing else renders until it has one; saving it revalidates this layout.
+  if (profile && !ctx.guest && !profile.display_name?.trim()) {
+    return (
+      <AuthShell title="Pick a username" description="Everyone on Amethyst needs one now. It’s the name other members see on leaderboards and your profile page.">
+        <UsernameGate />
+      </AuthShell>
+    );
   }
   const avatarDecoration = toAvatarDecoration(profile?.avatar_decoration);
   const title = isProfileTitleId(profile?.profile_title) ? profile.profile_title : null;

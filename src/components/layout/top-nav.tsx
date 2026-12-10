@@ -1,13 +1,12 @@
 "use client";
 
 import { CommandPaletteButton } from "./command-palette";
-import { QuickCaptureButton } from "@/components/capture/quick-capture-dialog";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IntentLink as Link } from "./intent-link";
 import { usePathname } from "next/navigation";
-import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, Megaphone, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, Star, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
+import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, Star, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { WhatsNewItem, useUnread } from "@/components/layout/whats-new";
+import { WhatsNewButton } from "@/components/layout/whats-new";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -94,7 +93,6 @@ const TOOL_GROUPS: readonly ToolGroup[] = [
       { href: "/time-machine", label: "Time Machine", icon: Hourglass },
       { href: "/tour", label: "The Tour", icon: Clapperboard },
       { href: "/version-history", label: "Version History", icon: History },
-      { href: "/whats-new", label: "What’s New", icon: Megaphone },
     ],
   },
   {
@@ -232,7 +230,6 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
   const inArchive = area?.id === "archive";
   const guest = Boolean(account.guest);
   const [menuView, setMenuView] = useState<"main" | "tools" | "favorites">("main");
-  const unread = useUnread(latestChangeId);
   const favoritesRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
 
@@ -282,14 +279,13 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
           {collections.length > 1 && inArchive ? <ArrangeCollectionsButton collections={collections} compact className="hidden md:inline-flex" /> : null}
           {inArchive ? <NewCategoryButton compact /> : null}
           {guest ? null : <FavoritesStrip collections={collections} icons={icons} admin={Boolean(account.admin)} />}
-          {guest ? null : <QuickCaptureButton className="hidden sm:inline-flex" />}
+          <WhatsNewButton latestId={latestChangeId} />
           {guest ? null : <CommandPaletteButton />}
 
           <DropdownMenu onOpenChange={(open) => open && setMenuView("main")}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={unread ? "Account menu (new update)" : "Account menu"} className="relative shrink-0">
+              <Button variant="ghost" size="icon" aria-label="Account menu" className="shrink-0">
                 <ProfileAvatar name={account.name} src={account.avatarUrl} decoration={account.decoration} className="size-7 text-xs" />
-                {unread ? <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-rose ring-2 ring-background" /> : null}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className={menuView === "tools" ? "w-80 max-w-[calc(100vw-1rem)]" : "w-60"}>
@@ -315,7 +311,6 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
                       <Info aria-hidden /> What guests can do
                     </Link>
                   </DropdownMenuItem>
-                  <WhatsNewItem unread={unread} />
                   <DropdownMenuSeparator />
                   <form action="/auth/signout" method="post">
                     <DropdownMenuItem asChild>
@@ -378,7 +373,6 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
                 <Star aria-hidden /> Favorites
                 <ChevronRight aria-hidden className="ml-auto" />
               </DropdownMenuItem>
-              <WhatsNewItem unread={unread} />
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href="/settings">
