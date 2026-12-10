@@ -1,16 +1,11 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Ellipsis, House, LibraryBig, Pencil, Settings, Star } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft, Ellipsis, House, LibraryBig, Pencil, Settings } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { accentStyle } from "@/lib/collection-identity";
@@ -45,70 +40,82 @@ function PinIcon({ pin, icons, className }: { pin: ResolvedPin; icons: Collectio
 
 const pinStyle = (pin: ResolvedPin) => (pin.kind === "collection" ? accentStyle(pin.accent) : undefined);
 
-/** Top-bar favorites: the first few as icon buttons on wide screens, and all of them in a menu. */
-export function FavoritesMenu({ collections, icons = {}, admin }: { collections: LibraryCategory[]; icons?: CollectionIcons; admin: boolean }) {
+type FavoritesProps = { collections: LibraryCategory[]; icons?: CollectionIcons; admin: boolean };
+
+/** Top-bar favorites: the first few as icon buttons on wide screens, once you've chosen some. */
+export function FavoritesStrip({ collections, icons = {}, admin }: FavoritesProps) {
+  const inline = usePins(collections, admin).slice(0, 4);
+  const pathname = usePathname();
+  if (!inline.length) return null;
+  return (
+    <nav aria-label="Favorites" className="hidden items-center gap-0.5 rounded-lg border border-white/[0.06] bg-white/[0.02] p-0.5 xl:flex">
+      {inline.map((pin) => {
+        const active = pinActive(pathname, pin.href);
+        const accent = pinStyle(pin);
+        return (
+          <Link
+            key={pin.id}
+            href={pin.href}
+            title={pin.label}
+            aria-label={pin.label}
+            aria-current={active ? "page" : undefined}
+            style={accent}
+            className={cn(
+              "grid size-8 place-items-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-150 outline-none hover:bg-white/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100",
+              accent && "text-[var(--ca)]",
+              active && (accent ? "bg-[var(--ca-soft)]" : "bg-amethyst/15 text-amethyst"),
+            )}
+          >
+            <PinIcon pin={pin} icons={icons} className="size-4" />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Every favorite, as a view inside the account menu. */
+export function FavoritesPanel({ collections, icons = {}, admin, onBack }: FavoritesProps & { onBack: () => void }) {
   const pins = usePins(collections, admin);
   const pathname = usePathname();
-  const inline = pins.slice(0, 4);
+  const backRef = useRef<HTMLDivElement>(null);
+  useEffect(() => backRef.current?.focus(), []);
   return (
-    <div className="flex items-center gap-1">
-      {inline.length ? (
-        <nav aria-label="Favorites" className="hidden items-center gap-0.5 rounded-lg border border-white/[0.06] bg-white/[0.02] p-0.5 xl:flex">
-          {inline.map((pin) => {
-            const active = pinActive(pathname, pin.href);
-            const accent = pinStyle(pin);
-            return (
-              <Link
-                key={pin.id}
-                href={pin.href}
-                title={pin.label}
-                aria-label={pin.label}
-                aria-current={active ? "page" : undefined}
-                style={accent}
-                className={cn(
-                  "grid size-8 place-items-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-150 outline-none hover:bg-white/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100",
-                  accent && "text-[var(--ca)]",
-                  active && (accent ? "bg-[var(--ca-soft)]" : "bg-amethyst/15 text-amethyst"),
-                )}
-              >
-                <PinIcon pin={pin} icons={icons} className="size-4" />
+    <>
+      <DropdownMenuItem
+        ref={backRef}
+        onSelect={(event) => {
+          event.preventDefault();
+          onBack();
+        }}
+        className="font-medium"
+      >
+        <ChevronLeft aria-hidden /> Favorites
+        <span className="sr-only">, back to account menu</span>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      {pins.length ? (
+        pins.map((pin) => {
+          const accent = pinStyle(pin);
+          return (
+            <DropdownMenuItem key={pin.id} asChild>
+              <Link href={pin.href} aria-current={pinActive(pathname, pin.href) ? "page" : undefined} style={accent}>
+                <PinIcon pin={pin} icons={icons} className={cn("size-4 shrink-0", accent && "text-[var(--ca)]")} />
+                <span className="min-w-0 flex-1 truncate">{pin.label}</span>
               </Link>
-            );
-          })}
-        </nav>
-      ) : null}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Favorites" title="Favorites" className="shrink-0 text-muted-foreground hover:text-foreground">
-            <Star aria-hidden className={cn("size-4.5", pins.length && "fill-amethyst/30 text-amethyst")} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-[70dvh] w-64 overflow-y-auto">
-          <DropdownMenuLabel>Favorites</DropdownMenuLabel>
-          {pins.length ? (
-            pins.map((pin) => {
-              const accent = pinStyle(pin);
-              return (
-                <DropdownMenuItem key={pin.id} asChild>
-                  <Link href={pin.href} aria-current={pinActive(pathname, pin.href) ? "page" : undefined} style={accent}>
-                    <PinIcon pin={pin} icons={icons} className={cn("size-4 shrink-0", accent && "text-[var(--ca)]")} />
-                    <span className="min-w-0 flex-1 truncate">{pin.label}</span>
-                  </Link>
-                </DropdownMenuItem>
-              );
-            })
-          ) : (
-            <p className="px-2 py-1.5 text-xs leading-5 text-muted-foreground">Pin the places you visit most to reach them from here and from the phone dock.</p>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/customization/navigation">
-              <Pencil aria-hidden /> {pins.length ? "Edit favorites" : "Choose favorites"}
-            </Link>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+            </DropdownMenuItem>
+          );
+        })
+      ) : (
+        <p className="px-2 py-1.5 text-xs leading-5 text-muted-foreground">Pin the places you visit most to reach them from here and from the phone dock.</p>
+      )}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild>
+        <Link href="/customization/navigation">
+          <Pencil aria-hidden /> {pins.length ? "Edit favorites" : "Choose favorites"}
+        </Link>
+      </DropdownMenuItem>
+    </>
   );
 }
 

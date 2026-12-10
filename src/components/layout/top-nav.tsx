@@ -5,9 +5,9 @@ import { QuickCaptureButton } from "@/components/capture/quick-capture-dialog";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IntentLink as Link } from "./intent-link";
 import { usePathname } from "next/navigation";
-import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, Megaphone, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
+import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, Megaphone, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, Star, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { WhatsNewButton } from "@/components/layout/whats-new";
+import { WhatsNewItem, useUnread } from "@/components/layout/whats-new";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -34,7 +34,7 @@ const NewCategoryButton = dynamic(() => import("@/components/categories/collecti
 import { ProfileAvatar } from "./profile-avatar";
 import { ProfileFlair } from "./profile-flair";
 import { BrandMark } from "./brand-mark";
-import { FavoritesMenu, MobileDock } from "./favorites-nav";
+import { FavoritesPanel, FavoritesStrip, MobileDock } from "./favorites-nav";
 
 /** Server-rendered collection icons keyed by collection id. */
 type CollectionIcons = Record<string, ReactNode>;
@@ -229,10 +229,11 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
   const slim = useSlimMode();
   const pathname = usePathname();
   const area = destinationFor(pathname);
-  const seasonActive = isActive(pathname, "/arcade/season");
   const inArchive = area?.id === "archive";
   const guest = Boolean(account.guest);
-  const [menuView, setMenuView] = useState<"main" | "tools">("main");
+  const [menuView, setMenuView] = useState<"main" | "tools" | "favorites">("main");
+  const unread = useUnread(latestChangeId);
+  const favoritesRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -279,30 +280,16 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
 
         <div className="ml-auto flex items-center gap-2">
           {collections.length > 1 && inArchive ? <ArrangeCollectionsButton collections={collections} compact className="hidden md:inline-flex" /> : null}
-          {inArchive ? <NewCategoryButton /> : null}
-          {/* Season Pass is part of the Arcade, which Slim Amethyst hides. */}
-          {guest || slim ? null : <Link
-            href="/arcade/season"
-            aria-label="Season Pass"
-            aria-current={seasonActive ? "page" : undefined}
-            className={cn(
-              "group hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-amber-300/25 bg-gradient-to-r from-amethyst/15 to-amber-300/10 px-2.5 text-sm font-semibold text-amber-100/90 transition-[color,border-color,background-color,scale] duration-150 outline-none select-none hover:border-amber-300/50 hover:text-amber-50 focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 sm:flex sm:px-3",
-              seasonActive && "border-amber-300/60 from-amethyst/30 to-amber-300/20 text-amber-50",
-            )}
-          >
-            <Crown aria-hidden className="size-4 text-amber-300 transition-transform duration-200 group-hover:-rotate-12 motion-reduce:transition-none" />
-            <span aria-hidden className="hidden sm:inline">Season Pass</span>
-          </Link>}
-          {/* Phones reach search from the account menu, so the bar stays within narrow screens. */}
+          {inArchive ? <NewCategoryButton compact /> : null}
+          {guest ? null : <FavoritesStrip collections={collections} icons={icons} admin={Boolean(account.admin)} />}
           {guest ? null : <QuickCaptureButton className="hidden sm:inline-flex" />}
-          {guest ? null : <CommandPaletteButton className="hidden sm:inline-flex" />}
-          {guest ? null : <FavoritesMenu collections={collections} icons={icons} admin={Boolean(account.admin)} />}
-          <WhatsNewButton latestId={latestChangeId} />
+          {guest ? null : <CommandPaletteButton />}
 
           <DropdownMenu onOpenChange={(open) => open && setMenuView("main")}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Account menu" className="shrink-0">
+              <Button variant="ghost" size="icon" aria-label={unread ? "Account menu (new update)" : "Account menu"} className="relative shrink-0">
                 <ProfileAvatar name={account.name} src={account.avatarUrl} decoration={account.decoration} className="size-7 text-xs" />
+                {unread ? <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-rose ring-2 ring-background" /> : null}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className={menuView === "tools" ? "w-80 max-w-[calc(100vw-1rem)]" : "w-60"}>
@@ -328,6 +315,7 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
                       <Info aria-hidden /> What guests can do
                     </Link>
                   </DropdownMenuItem>
+                  <WhatsNewItem unread={unread} />
                   <DropdownMenuSeparator />
                   <form action="/auth/signout" method="post">
                     <DropdownMenuItem asChild>
@@ -346,6 +334,16 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
                     requestAnimationFrame(() => toolsRef.current?.focus());
                   }}
                 />
+              ) : menuView === "favorites" ? (
+                <FavoritesPanel
+                  collections={collections}
+                  icons={icons}
+                  admin={Boolean(account.admin)}
+                  onBack={() => {
+                    setMenuView("main");
+                    requestAnimationFrame(() => favoritesRef.current?.focus());
+                  }}
+                />
               ) : (
               <>
               <DropdownMenuLabel className="flex items-center gap-2.5">
@@ -362,13 +360,26 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
                   <UserRound aria-hidden /> My Profile
                 </Link>
               </DropdownMenuItem>
-              {DESTINATIONS.filter((d) => d.id !== "shop" && !(slim && slimHides(d.href))).map(({ id, href, label, icon: Icon }) => (
-                <DropdownMenuItem key={id} asChild>
-                  <Link href={href}>
-                    <Icon aria-hidden /> {label}
+              {/* Season Pass is part of the Arcade, which Slim Amethyst hides. */}
+              {slim ? null : (
+                <DropdownMenuItem asChild>
+                  <Link href="/arcade/season">
+                    <Crown aria-hidden className="text-amber-300" /> Season Pass
                   </Link>
                 </DropdownMenuItem>
-              ))}
+              )}
+              <DropdownMenuItem
+                ref={favoritesRef}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  setMenuView("favorites");
+                }}
+              >
+                <Star aria-hidden /> Favorites
+                <ChevronRight aria-hidden className="ml-auto" />
+              </DropdownMenuItem>
+              <WhatsNewItem unread={unread} />
+              <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href="/settings">
                   <Settings aria-hidden /> Settings

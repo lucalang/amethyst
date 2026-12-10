@@ -33,7 +33,8 @@ export function SettingsGroup({ id, title, description, children, className }: {
         </h2>
         {description ? <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
       </div>
-      {children}
+      {/* Own wrapper, so a group's first SettingRow is a first child and skips its divider: the heading has one. */}
+      <div>{children}</div>
     </section>
   );
 }

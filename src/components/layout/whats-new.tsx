@@ -2,13 +2,11 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { IntentLink as Link } from "./intent-link";
-import { usePathname } from "next/navigation";
 import { Megaphone, Play } from "lucide-react";
 import { PREVIEW_INTRO_EVENT } from "@/components/layout/opening-intro";
 import { useSettings } from "@/components/layout/settings-context";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 const SEEN_KEY = "archive:whats-new-seen";
 const SEEN_EVENT = "archive:whats-new-seen";
@@ -31,7 +29,7 @@ function subscribe(onChange: () => void) {
 }
 
 /** True when this device hasn't opened the latest update yet. False during server rendering. */
-function useUnread(latestId: string) {
+export function useUnread(latestId: string) {
   return useSyncExternalStore(
     subscribe,
     () => readSeen(latestId) !== latestId,
@@ -39,23 +37,15 @@ function useUnread(latestId: string) {
   );
 }
 
-/** Top-bar entry point to the update log, with a dot while there is something unread. `latestId` comes from the server so the log itself never ships to the browser. */
-export function WhatsNewButton({ latestId, className }: { latestId: string; className?: string }) {
-  const unread = useUnread(latestId);
-  const active = usePathname().startsWith("/whats-new");
-  const label = unread ? "What’s new (new update)" : "What’s new";
+/** Account menu entry for the update log, marked while there is something unread. */
+export function WhatsNewItem({ unread }: { unread: boolean }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button asChild variant="ghost" size="icon" className={cn("relative shrink-0", active && "bg-amethyst/10 text-amethyst", className)}>
-          <Link href="/whats-new" aria-label={label} aria-current={active ? "page" : undefined}>
-            <Megaphone aria-hidden />
-            {unread ? <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-rose ring-2 ring-background" /> : null}
-          </Link>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">What’s new</TooltipContent>
-    </Tooltip>
+    <DropdownMenuItem asChild>
+      <Link href="/whats-new">
+        <Megaphone aria-hidden /> What’s New
+        {unread ? <span className="ml-auto rounded-full bg-rose/15 px-2 text-[11px] leading-5 font-semibold text-rose">New</span> : null}
+      </Link>
+    </DropdownMenuItem>
   );
 }
 

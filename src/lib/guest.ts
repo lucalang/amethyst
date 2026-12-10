@@ -8,6 +8,8 @@ const GUEST_APIS = ["/api/arcade", "/api/preferences"];
 
 export function guestMayOpen(pathname: string) {
   if (pathname === GUEST_HOME || pathname === GUEST_INFO) return true;
+  // The Guess The ... modes are games of their own, one level below their picker. Its shop needs an account.
+  if (/^\/arcade\/guess-the\/[^/]+$/.test(pathname)) return pathname !== "/arcade/guess-the/shop";
   const page = /^\/arcade\/([^/]+)$/.exec(pathname)?.[1];
   return Boolean(page && !ACCOUNT_ARCADE_PAGES.has(page));
 }

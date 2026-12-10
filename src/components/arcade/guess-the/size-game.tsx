@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { ExternalLink, Loader2, Minus, Plus, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatMeasure, type SizePrompt, type SizeThing } from "@/lib/minigames/guess-the";
+import { useGameKeys } from "../game-shell";
 import { ArtDefs, artwork } from "./size-art";
 import { CountUp, promptVerdict, toneOf } from "./fx";
 import { RoundGame, type PlayProps } from "./round-game";
@@ -12,18 +13,30 @@ import { RoundGame, type PlayProps } from "./round-game";
 const STEPS = 1000;
 const ratioText = (ratio: number) => `${ratio >= 10 ? ratio.toFixed(1) : ratio >= 1 ? ratio.toFixed(2) : ratio.toFixed(3)}×`;
 
-function useWidth() {
+/** Height of everything on the page around the picture (px): what's left is the picture's, so "Lock it in" stays on screen. */
+const AROUND_SCENE = 590;
+
+function useSceneSize() {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    const measure = () => {
+      const width = Math.floor(element.getBoundingClientRect().width);
+      const height = Math.round(Math.max(180, Math.min(360, width * 0.6, window.innerHeight - AROUND_SCENE)));
+      setSize((current) => (current.width === width && current.height === height ? current : { width, height }));
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
-    setWidth(Math.floor(element.getBoundingClientRect().width));
-    return () => observer.disconnect();
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, []);
-  return { ref, width };
+  return { ref, ...size };
 }
 
 /** A thing's box in reference units (the reference's measured side is 1). */
@@ -34,10 +47,9 @@ const boxOf = (thing: SizeThing, measure: number) => (thing.axis === "height" ? 
  * bigger; the reference's real size never changes. After the reveal the subject shows at its real size, with the
  * guess as a dashed outline.
  */
-function Scene({ prompt, ratio, ghost, onDrag }: { prompt: SizePrompt; ratio: number; ghost: number | null; onDrag?: (factor: number) => void }) {
-  const { ref, width } = useWidth();
+function Scene({ prompt, ratio, ghost, onDrag, onDragEnd }: { prompt: SizePrompt; ratio: number; ghost: number | null; onDrag?: (factor: number) => void; onDragEnd?: () => void }) {
+  const { ref, width, height } = useSceneSize();
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const height = Math.round(Math.min(360, Math.max(220, width * 0.6)));
   const pad = 12;
   const gap = Math.max(16, width * 0.05);
   const labelSpace = 34;
@@ -95,11 +107,15 @@ function Scene({ prompt, ratio, ghost, onDrag }: { prompt: SizePrompt; ratio: nu
           height={height}
           role="img"
           aria-label={`${prompt.reference.name} and ${prompt.subject.name}, side by side at ${ghost === null ? "your guessed" : "their real"} relative size`}
-          className="block touch-none select-none"
+          // Sideways swipes resize; vertical ones still scroll the page on touch screens.
+          className="block touch-pan-y select-none"
           style={{ cursor: onDrag ? "ew-resize" : undefined }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={() => (drag.current = null)}
+          onPointerUp={() => {
+            if (drag.current) onDragEnd?.();
+            drag.current = null;
+          }}
           onPointerCancel={() => (drag.current = null)}
         >
           <ArtDefs />
@@ -162,6 +178,22 @@ function SizePlay({ prompt, result, busy, onGuess, animate }: PlayProps<"size">)
   const clampStep = (value: number) => Math.min(STEPS, Math.max(0, Math.round(value)));
   const nudge = (factor: number) => setStep((current) => clampStep(toStep(fromStep(current) * factor)));
   const revealRatio = useRevealRatio(result, animate);
+  const slider = useRef<HTMLInputElement>(null);
+  const focusSlider = () => slider.current?.focus({ preventScroll: true });
+
+  // The slider has focus from the start, so the arrow keys resize and Enter locks in, like the other modes' inputs.
+  useEffect(() => slider.current?.focus({ preventScroll: true }), []);
+  // Enter also locks in when the last click was on the picture or anywhere else that isn't a control.
+  useGameKeys((event) => {
+    if (event.key !== "Enter" || event.repeat || result || busy) return false;
+    onGuess(ratio);
+    return true;
+  });
+  function onNudge(event: MouseEvent, factor: number) {
+    nudge(factor);
+    // After a click, Enter should lock in rather than press the button again. From the keyboard the button keeps focus.
+    if (event.detail > 0) focusSlider();
+  }
 
   return (
     <section className="gt-card gt-card-hero flex flex-col gap-4 p-3 sm:p-6">
@@ -179,7 +211,7 @@ function SizePlay({ prompt, result, busy, onGuess, animate }: PlayProps<"size">)
       </header>
 
       <div className="gt-blueprint p-2 sm:p-3">
-        <Scene prompt={prompt} ratio={revealRatio ?? ratio} ghost={result ? result.guess : null} onDrag={result || busy ? undefined : (factor) => setStep((current) => clampStep(toStep(fromStep(current) * factor)))} />
+        <Scene prompt={prompt} ratio={revealRatio ?? ratio} ghost={result ? result.guess : null} onDrag={result || busy ? undefined : (factor) => setStep((current) => clampStep(toStep(fromStep(current) * factor)))} onDragEnd={focusSlider} />
       </div>
 
       {result ? (
@@ -243,10 +275,11 @@ function SizePlay({ prompt, result, busy, onGuess, animate }: PlayProps<"size">)
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 rounded-full" onClick={() => nudge(1 / 1.03)} disabled={busy} aria-label="Smaller">
+            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 rounded-full" onClick={(event) => onNudge(event, 1 / 1.03)} disabled={busy} aria-label="Smaller">
               <Minus aria-hidden />
             </Button>
             <input
+              ref={slider}
               id={sliderId}
               type="range"
               min={0}
@@ -259,7 +292,7 @@ function SizePlay({ prompt, result, busy, onGuess, animate }: PlayProps<"size">)
               className="gt-range"
               style={{ "--fill": `${(step / STEPS) * 100}%` } as CSSProperties}
             />
-            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 rounded-full" onClick={() => nudge(1.03)} disabled={busy} aria-label="Bigger">
+            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 rounded-full" onClick={(event) => onNudge(event, 1.03)} disabled={busy} aria-label="Bigger">
               <Plus aria-hidden />
             </Button>
           </div>
@@ -282,8 +315,8 @@ export default function GuessTheSize({ best }: { best: number | null }) {
       noun="comparison"
       howTo={
         <p>
-          The thing on the left stays its real size. Make the one on the right match it: drag across the picture (right or up to grow it, left or down to shrink it), move the slider, or use − and +. With a keyboard, focus the slider and
-          use the arrow keys (Page Up and Page Down for big steps). The scene zooms out to fit, so judge the two against each other, not against the screen. Then press Reveal.
+          The thing on the left stays its real size. Make the one on the right match it: drag across the picture (right or up to grow it, left or down to shrink it), move the slider, or use − and +. With a keyboard, use the arrow
+          keys (Page Up and Page Down for big steps). The scene zooms out to fit, so judge the two against each other, not against the screen. Then press Enter or “Lock it in”.
         </p>
       }
       Play={SizePlay}

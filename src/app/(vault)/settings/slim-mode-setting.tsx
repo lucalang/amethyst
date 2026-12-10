@@ -18,7 +18,7 @@ export function SlimModeSetting({ value }: { value: boolean }) {
     <section
       id="slim-mode-label-setting"
       aria-labelledby="slim-mode-label"
-      className={cn("ui-panel scroll-mt-40 overflow-hidden p-5 transition-[border-color,box-shadow] duration-300 md:p-6", on && "border-amethyst/55 shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.35),0_24px_60px_-40px_rgb(var(--accent-rgb)/0.9)]")}
+      className={cn("ui-panel mb-4 scroll-mt-40 overflow-hidden p-5 transition-[border-color,box-shadow] duration-300 md:p-6", on && "border-amethyst/55 shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.35),0_24px_60px_-40px_rgb(var(--accent-rgb)/0.9)]")}
       data-glow={on || undefined}
       style={{ "--tone": "var(--amethyst)" } as CSSProperties}
     >

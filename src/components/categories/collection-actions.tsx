@@ -209,10 +209,11 @@ function CollectionDialog({ open, onOpenChange, collection }: { open: boolean; o
   );
 }
 
-export function NewCategoryButton({ className, label = "New collection" }: { className?: string; label?: string }) {
+export function NewCategoryButton({ className, label = "New collection", compact }: { className?: string; label?: string; /** Icon only, for the top bar. */ compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return <>
-    <Button variant="outline" size="sm" className={cn("h-9 shrink-0 gap-2 rounded-xl border-border bg-card px-3 shadow-none hover:translate-y-0 hover:border-amethyst/40 hover:bg-amethyst/[0.08] hover:shadow-[0_10px_24px_-16px_var(--amethyst)] [&_svg]:text-amethyst", className)} onClick={() => setOpen(true)}><FolderPlus aria-hidden className="size-4" />{label}</Button>
+    {compact ? <Button variant="ghost" size="icon" aria-label={label} title={label} className={cn("shrink-0 text-muted-foreground hover:text-foreground", className)} onClick={() => setOpen(true)}><FolderPlus aria-hidden className="size-4" /></Button> :
+    <Button variant="outline" size="sm" className={cn("h-9 shrink-0 gap-2 rounded-xl border-border bg-card px-3 shadow-none hover:translate-y-0 hover:border-amethyst/40 hover:bg-amethyst/[0.08] hover:shadow-[0_10px_24px_-16px_var(--amethyst)] [&_svg]:text-amethyst", className)} onClick={() => setOpen(true)}><FolderPlus aria-hidden className="size-4" />{label}</Button>}
     <CollectionDialog open={open} onOpenChange={setOpen} />
   </>;
 }
