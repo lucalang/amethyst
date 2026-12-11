@@ -109,6 +109,17 @@ const RELEASES: readonly Release[] = [
           ],
         },
         { title: "End screens", body: "Games share one end screen in their own colors, with your score, your best, a few facts about the run and your coins. It opens calmly, and a new best gets its own moment." },
+        {
+          title: "An easier Version History",
+          body: "Every version of Amethyst is now in one list, newest first, instead of two long ones.",
+          points: [
+            "Search and filters stay on screen while you scroll.",
+            "Jump to any day from the dates beside the list, or swipe through them on your phone.",
+            "Each version is one line with its demo ready to launch. Click it for everything else.",
+            "Come back from a demo and you’re right where you left off.",
+          ],
+          link: { href: "/version-history", label: "Open Version History" },
+        },
         { title: "A lighter Snake", body: "The green around the board is now a fresh lawn green.", where: "Arcade → Snake" },
         { title: "Tidier top bar", body: "The full list of favorites moved into the account menu. Your first four stay in the top bar on wide screens." },
       ],

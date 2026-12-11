@@ -1,0 +1,605 @@
+/* ---------------------------------------------------------------------------
+ * The Version History list: pinned bar, date rail and day ledgers.
+ * Built on the app tokens, which the Chronometric Archive re-points to brass
+ * and iron, so one set of rules serves both looks. The archive's own engraving
+ * is in the `.vh-stage` block at the end.
+ * ------------------------------------------------------------------------- */
+.vl {
+  --vl-top: 0px;
+  --vl-bar-h: 6rem;
+  --vl-strip: 2.6rem;
+  --vl-line: calc(var(--vl-top) + var(--vl-bar-h) + var(--vl-strip));
+  scroll-margin-top: calc(var(--vl-top) + 0.75rem);
+}
+/* Signed in, the app's top bar stays pinned above the list. */
+body:has(.app-bar) .vl {
+  --vl-top: calc(3.5rem + 1px);
+}
+
+/* ---- Pinned bar ---------------------------------------------------------- */
+.vl-bar {
+  position: sticky;
+  z-index: 6;
+  top: var(--vl-top);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-raised);
+  box-shadow: 0 14px 28px -18px rgb(var(--shadow-rgb) / 0.9);
+}
+.vl-search {
+  flex: 1 1 12rem;
+  width: auto;
+}
+.vl-count {
+  flex: none;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.vl-order {
+  height: 2.25rem;
+}
+.vl-filters {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  /* Room for focus rings, which the sideways scroll would cut off. */
+  margin: -3px;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.vl-filters::-webkit-scrollbar,
+.vl-rail::-webkit-scrollbar {
+  display: none;
+}
+.vl-opens {
+  display: flex;
+  gap: 0.4rem;
+}
+.vl-range {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgb(var(--paper-rgb) / 0.5);
+}
+.vl-range button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 1.75rem;
+  padding-inline: 0.8rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+.vl-range button span {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.vl-range button:hover {
+  color: var(--foreground);
+}
+.vl-range button[aria-pressed="true"] {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.vl-range button:focus-visible,
+.vl-rail button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+@media (max-width: 47.99rem) {
+  .vl-bar {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+  .vl-search {
+    flex-basis: 8rem;
+  }
+  .vl-order-text {
+    display: none;
+  }
+}
+
+/* ---- Date rail: a swipeable strip on phones, a column beside the list on wider screens ---- */
+.vl-rail {
+  position: sticky;
+  z-index: 5;
+  top: calc(var(--vl-top) + var(--vl-bar-h));
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  height: var(--vl-strip);
+  padding-inline: 0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 0.75rem 0.75rem;
+  background: var(--surface-raised);
+}
+.vl-month {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+}
+.vl-month-days {
+  display: flex;
+  gap: 0.2rem;
+}
+.vl-rail button {
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.vl-month-name {
+  padding: 0.2rem 0.25rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.vl-month-name:hover,
+.vl-month-name[data-current="true"] {
+  color: var(--amethyst);
+}
+.vl-date {
+  min-width: 1.85rem;
+  height: 1.85rem;
+  padding-inline: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+.vl-date:hover {
+  border-color: color-mix(in oklab, var(--amethyst) 50%, transparent);
+  background: rgb(var(--accent-rgb) / 0.1);
+}
+.vl-date[aria-current] {
+  font-weight: 700;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+/* ---- Days and their versions --------------------------------------------- */
+.vl-days {
+  container-type: inline-size;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+  margin-top: 1rem;
+}
+.vl-days,
+.vl-day,
+.vl-entry {
+  scroll-margin-top: calc(var(--vl-line) + 0.75rem);
+}
+.vl-day {
+  min-width: 0;
+  padding: 1.1rem 0.4rem 0.5rem;
+}
+.vl-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0 0.9rem 0.7rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.vl-day-head span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.vl-entry {
+  border-top: 1px solid var(--border);
+}
+.vl-row {
+  position: relative;
+  display: grid;
+  grid-template:
+    "name name chevron" auto
+    "stamp scope action" auto / auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem 0.7rem;
+  min-height: 3.5rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 6px;
+  transition: background-color 0.15s;
+}
+.vl-row:hover,
+.vl-entry[data-open="true"] .vl-row {
+  background: rgb(var(--accent-rgb) / 0.07);
+}
+.vl-stamp {
+  grid-area: stamp;
+  display: inline-flex;
+  justify-self: start;
+  font: 600 0.6875rem/1 var(--font-jetbrains), ui-monospace, monospace;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.vl-stamp-sha {
+  display: none;
+}
+.vl-name {
+  grid-area: name;
+  min-width: 0;
+}
+/* The whole line opens the version; the launch button sits above it. */
+.vl-toggle {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.vl-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+.vl-toggle:focus-visible::after {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+.vl-milestone {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+.vl-milestone svg {
+  flex: none;
+  color: var(--amethyst);
+}
+.vl-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.vl-milestone + .vl-title {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  -webkit-line-clamp: 1;
+}
+.vl-entry[data-open="true"] .vl-title {
+  -webkit-line-clamp: none;
+}
+.vl-scope {
+  grid-area: scope;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.vl-action {
+  grid-area: action;
+  position: relative;
+  z-index: 1;
+  justify-self: end;
+}
+.vl-chevron {
+  grid-area: chevron;
+  justify-self: end;
+  color: var(--muted-foreground);
+  transition: rotate 0.2s;
+}
+.vl-entry[data-open="true"] .vl-chevron {
+  rotate: 180deg;
+}
+@container (min-width: 42rem) {
+  .vl-row {
+    grid-template: "stamp name scope action chevron" auto / 8.75rem minmax(0, 1fr) 11rem 5.75rem 1rem;
+    gap: 0.9rem;
+  }
+  .vl-stamp-sha {
+    display: inline;
+  }
+  .vl-title {
+    -webkit-line-clamp: 1;
+  }
+}
+.vl-more {
+  display: flex;
+  justify-content: center;
+  padding-block: 0.5rem;
+}
+
+/* ---- An open version ----------------------------------------------------- */
+.vl-details {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.4rem 0.9rem 1.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  animation: vl-open 0.22s var(--ease-out-soft);
+}
+@container (min-width: 42rem) {
+  .vl-details {
+    padding-left: 10.55rem;
+  }
+}
+@keyframes vl-open {
+  from {
+    opacity: 0;
+    translate: 0 -0.35rem;
+  }
+}
+.vl-release {
+  padding: 0.6rem 0.8rem;
+  border-left: 2px solid var(--amethyst);
+  color: color-mix(in oklab, var(--foreground) 88%, transparent);
+  background: rgb(var(--accent-rgb) / 0.07);
+}
+.vl-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.7rem 1.5rem;
+}
+.vl-facts dt {
+  font-size: 0.6875rem;
+}
+.vl-facts dd {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.vl-tech {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  min-width: 0;
+  font: 500 0.6875rem/1.4 var(--font-jetbrains), ui-monospace, monospace;
+}
+.vl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+.vl-storage {
+  font-size: 0.75rem;
+}
+.vl-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.vl-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--warning);
+}
+.vl-lamp[data-state="online"] {
+  color: #6ee7c4;
+}
+.vl-bulb {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.vl-lamp[data-state="online"] .vl-bulb {
+  background: currentColor;
+  box-shadow: 0 0 10px rgb(110 231 196 / 0.8);
+}
+.vl-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.75rem;
+  color: #ffd9cf;
+  border: 1px solid rgb(255 122 102 / 0.4);
+  border-radius: 6px;
+  background: rgb(40 12 8 / 0.92);
+}
+
+@media (min-width: 64rem) {
+  .vl {
+    --vl-strip: 0px;
+  }
+  .vl-layout {
+    display: grid;
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    gap: 1.75rem;
+    align-items: start;
+    margin-top: 1.25rem;
+  }
+  .vl-layout > .vl-days:only-child {
+    grid-column: 1 / -1;
+  }
+  .vl-days {
+    margin-top: 0;
+  }
+  .vl-rail {
+    top: calc(var(--vl-line) + 0.75rem);
+    display: grid;
+    align-items: start;
+    gap: 1.1rem;
+    height: auto;
+    max-height: calc(100dvh - var(--vl-line) - 1.5rem);
+    padding: 0 0.25rem 0.25rem 0;
+    overflow: hidden auto;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .vl-month {
+    display: block;
+  }
+  .vl-month-name {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.35rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+  }
+  .vl-month-days {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .vl-date {
+    min-width: 0;
+  }
+}
+
+/* ---- The Chronometric Archive: engraved brass on iron -------------------- */
+.vh-stage .vl-bar {
+  border-color: var(--vh-line-hi);
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 7px 7px, var(--vh-rivet)),
+    radial-gradient(circle at calc(100% - 7px) 7px, var(--vh-rivet)),
+    radial-gradient(circle at 7px calc(100% - 7px), var(--vh-rivet)),
+    radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), var(--vh-rivet)),
+    linear-gradient(180deg, #1a2024, #0d1013);
+  padding-inline: 1rem;
+}
+.vh-stage :is(.vl-count, .vl-date, .vl-day-head span) {
+  font-family: var(--vh-mono);
+  letter-spacing: 0.04em;
+}
+.vh-stage .vl-range {
+  border-color: var(--vh-line-hi);
+  background: #050607;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.85);
+}
+.vh-stage :is(.vl-range button[aria-pressed="true"], .vl-date[aria-current]) {
+  background: linear-gradient(180deg, var(--primary-hi), var(--primary) 55%, var(--primary-lo));
+  box-shadow: inset 0 1px 0 rgb(255 248 225 / 0.6);
+}
+.vh-stage .vl-date {
+  border-radius: 3px;
+}
+.vh-stage .vl-month-name {
+  font-family: var(--vh-display);
+  letter-spacing: 0.06em;
+}
+.vh-stage .vl-day {
+  padding: 1.35rem 0.6rem 0.9rem;
+}
+.vh-stage .vl-day-head {
+  font: 600 1.05rem/1.3 var(--vh-display);
+  letter-spacing: 0.04em;
+  color: var(--vh-brass-hi);
+}
+.vh-stage .vl-stamp {
+  align-items: stretch;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--vh-line-hi);
+  border-radius: 4px;
+  background: #050607;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.85);
+}
+.vh-stage .vl-stamp > * {
+  padding: 0.4rem 0.5rem;
+}
+.vh-stage .vl-stamp time {
+  text-transform: uppercase;
+  color: var(--vh-brass-hi);
+  text-shadow: 0 0 8px rgb(255 181 74 / 0.35);
+}
+.vh-stage .vl-stamp-sha {
+  color: var(--vh-ok);
+  border-left: 1px solid var(--vh-line);
+}
+.vh-stage .vl-milestone {
+  font-family: var(--vh-display);
+  letter-spacing: 0.04em;
+  color: var(--vh-brass-hi);
+}
+.vh-stage .vl-launch {
+  font-family: var(--vh-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  box-shadow:
+    inset 0 1px 0 rgb(255 248 225 / 0.65),
+    inset 0 -2px 0 rgb(80 55 20 / 0.55),
+    0 0 0 1px #3a2a10,
+    0 6px 16px rgb(0 0 0 / 0.45);
+}
+.vh-stage .vl-bulb {
+  width: 0.6rem;
+  height: 0.6rem;
+  box-shadow:
+    0 0 0 2px #050607,
+    0 0 0 3px var(--vh-brass-lo);
+}
+.vh-stage .vl-lamp[data-state="online"] .vl-bulb {
+  border: 0;
+  background: radial-gradient(circle at 40% 35%, #eafff8, var(--vh-ok) 45%, #1f7d63);
+  box-shadow:
+    0 0 0 2px #050607,
+    0 0 0 3px var(--vh-brass-lo),
+    0 0 12px rgb(110 231 196 / 0.8);
+}
+/* Reset confirmation: a pressure-release plate with a hazard edge. */
+.vh-stage .vl-confirm {
+  padding-left: 1.15rem;
+  border-radius: 4px;
+  background:
+    linear-gradient(90deg, transparent 0 6px, rgb(40 12 8 / 0.92) 6px),
+    repeating-linear-gradient(135deg, var(--vh-warn) 0 5px, #1a0f06 5px 10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vl-details {
+    animation: none;
+  }
+  .vl-chevron {
+    transition: none;
+  }
+}
+[data-motion="off"] .vl-details {
+  animation: none;
+}
