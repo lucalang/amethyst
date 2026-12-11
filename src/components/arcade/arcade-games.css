@@ -70,26 +70,26 @@
   background: var(--background);
   color: var(--foreground);
 }
-/* Snake: a garden green frame around the sunny board. */
+/* Snake: a fresh lawn around the sunny board. */
 [data-game-skin="snake"] {
-  --background: #2f5a2b;
-  --surface: #3b6d35;
-  --surface-raised: #467c3f;
-  --foreground: #f4fbe9;
-  --muted-foreground: #c8dcba;
-  --amethyst: #ffd54a;
-  --amethyst-foreground: #2b1b10;
-  --rose: #ff7a59;
-  --rose-foreground: #2b0d05;
-  --destructive: #ff9a8a;
-  --ink-rgb: 255 255 255;
-  --paper-rgb: 20 40 18;
-  --accent-rgb: 255 213 74;
-  --rose-rgb: 255 122 89;
-  --shadow-rgb: 10 25 8;
-  --shadow-alpha: 0.8;
-  --theme-dark: 1;
-  color-scheme: dark;
+  --background: #a9d67c;
+  --surface: #c3e6a0;
+  --surface-raised: #d8f1bd;
+  --foreground: #1c3512;
+  --muted-foreground: #385427;
+  --amethyst: #2f6f22;
+  --amethyst-foreground: #ffffff;
+  --rose: #c8402a;
+  --rose-foreground: #ffffff;
+  --destructive: #a82c1a;
+  --ink-rgb: 28 53 18;
+  --paper-rgb: 235 250 215;
+  --accent-rgb: 47 111 34;
+  --rose-rgb: 200 64 42;
+  --shadow-rgb: 28 53 18;
+  --shadow-alpha: 0.35;
+  --theme-dark: 0;
+  color-scheme: light;
 }
 /* Who Am I?: a gem-lit night parlor. */
 [data-game-skin="who-am-i"] {

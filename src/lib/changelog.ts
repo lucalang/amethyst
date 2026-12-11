@@ -51,6 +51,63 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-11-flutter-stages",
+    date: "2026-12-11",
+    title: "Flutter stages, new sounds and end screens",
+    intro: "Flutter now travels from day to space and gets harder on the way. Every game has new sounds and a proper end screen.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Flutter", text: "Five stages, a new one every 25 pillars, plus bubbles to pick up and a ghost of your best Daily run." },
+      { kind: "improved", feature: "Arcade sounds", text: "New sounds made for each game: real munching in Snake, wet slices in Fruit Slice, horns and drums in Front Wars." },
+      { kind: "improved", feature: "End screens", text: "Your score counts up, shows how close you came to your best and lists what you earned." },
+      { kind: "fixed", feature: "Guess The Size", text: "Answers can be submitted again, with the button always in view." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Flutter stages",
+          body: "The sky changes as you fly, and each stage adds a twist. It’s all part of the normal game.",
+          points: [
+            "Day, Sunset, Night, Storm and Space: moving pillars, narrow stretches and gusts of wind.",
+            "Bubbles hold a shield that saves you once, or an hourglass that slows time.",
+            "In the Daily, a ghost flies your best run of the day on this device.",
+          ],
+          where: "Arcade → Flutter",
+          link: { href: "/arcade/flutter", label: "Play Flutter" },
+        },
+      ],
+      improved: [
+        {
+          title: "Arcade and Gambling sounds",
+          body: "Every game has its own set of sounds, short and quiet enough to stay in the background.",
+          points: [
+            "Sounds are ready the moment a game starts.",
+            "Flutter plays two quick notes when you pass a pillar.",
+            "Snake munches its fruit and goes out with a hiss. Fruit Slice has a new slash, and its cuts are recorded from real fruit, with juice bursting out.",
+            "Extending a daily streak lights a real flame, with notes that climb as the day counts up.",
+            "Zip, Tango, Queens and Patches use light taps of wood and card.",
+            "Guess The ... sounds like a small quiz show, with a drumroll and fanfare for your score.",
+            "Paper Trails is all real paper: sheets slide into place, scissors cut rivals’ trails and a win gets a rubber stamp.",
+            "Tower Stacker uses light toy blocks, and Gem Chase sounds like an old maze cabinet.",
+            "In Space Blaster, rocks crumble and ships explode, and the lasers are easier on the ears.",
+            "The Descent sounds like a dive and The Ascent like a climb, while Front Wars has drums, horns and timber.",
+            "Gambling games play clay chips, wooden reels and a marimba. In Plinko, each note falls with the ball.",
+          ],
+        },
+        { title: "End screens", body: "Games share one end screen in their own colors, with your score, your best, a few facts about the run and your coins. It opens calmly, and a new best gets its own moment." },
+        { title: "A lighter Snake", body: "The green around the board is now a fresh lawn green.", where: "Arcade → Snake" },
+        { title: "Tidier top bar", body: "The full list of favorites moved into the account menu. Your first four stay in the top bar on wide screens." },
+      ],
+      fixed: [
+        {
+          title: "Submitting in Guess The Size",
+          body: "“Lock it in” stays on screen, and Enter submits your answer from anywhere in the game.",
+          where: "Arcade → Guess The Size",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-10-usernames",
     date: "2026-12-10",
     title: "Usernames and quicker saving",
@@ -842,6 +899,12 @@ const RELEASES: readonly Release[] = [
           ],
           where: "Shop → Cases → Atelier Case",
           link: { href: "/shop/cases?case=atelier", label: "Open the Atelier Case" },
+        },
+      ],
+      improved: [
+        {
+          title: "Find frames by case",
+          body: "Search for a case by name to see the artwork frames that come from it. It works in the Inventory, the Index, Settings → Artwork frames and the frame picker.",
         },
       ],
     },

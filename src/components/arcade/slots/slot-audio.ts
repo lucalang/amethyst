@@ -1,8 +1,9 @@
 /**
  * Coin Slots sound: its own small synth with a quiet master level and a compressor, so layered
- * sounds never stack into anything loud. Created on the first sound after a user gesture. Wins get
+ * sounds never stack into anything loud. It shares the games' audio context (sound.ts). Wins get
  * longer, brighter fanfares and more coins the rarer the line.
  */
+import { audio } from "@/components/arcade/sound";
 import { playCasinoSampled } from "@/components/arcade/sound-samples";
 import { sfxLevel } from "@/lib/sfx-volume";
 
@@ -28,8 +29,9 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 
 function out() {
-  if (!ctx) {
-    ctx = new AudioContext();
+  const shared = audio() ?? new AudioContext();
+  if (ctx !== shared) {
+    ctx = shared;
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -20;
     compressor.ratio.value = 8;
@@ -38,7 +40,6 @@ function out() {
     master.connect(compressor).connect(ctx.destination);
   }
   master!.gain.value = 0.22 * sfxLevel();
-  if (ctx.state === "suspended") void ctx.resume();
   return { ctx, master: master! };
 }
 
@@ -126,11 +127,11 @@ function chord(freqs: number[], start: number, length: number, level: number, ty
 
 /**
  * `value` is the reel index for "stop" (each reel lands a little higher), the length in seconds
- * for "tease", and the count-up progress (0–1) for "count".
+ * for "tease", the count-up progress (0–1) for "count" and how far a Plinko ball has fallen (0–1) for "tick".
  */
 export function playSlotSound(name: SlotSound, value = 0) {
   // Recorded chips, coins and reels first; the synth below covers the riser and any clip that can't be loaded.
-  const pitch = name === "stop" ? 1 + value * 0.15 : name === "count" ? 0.9 + value * 0.5 : name === "match" ? 1 + value * 0.26 : 1;
+  const pitch = name === "stop" ? 1 + value * 0.15 : name === "count" ? 0.9 + value * 0.5 : name === "match" ? 1 + value * 0.26 : name === "tick" ? 1 - value * 0.5 : 1;
   if (sfxLevel() <= 0 || playCasinoSampled(out().ctx, name, pitch, sfxLevel())) return;
   switch (name) {
     case "click":
@@ -158,11 +159,10 @@ export function playSlotSound(name: SlotSound, value = 0) {
     }
     case "tease": {
       const length = Math.max(0.4, value || 1.5);
-      swell(196, 784, 0, length, "sawtooth", 0.06);
-      swell(294, 1175, 0, length, "triangle", 0.1);
-      noise(0, length, 300, 4000, 0.22, true);
-      // A quickening heartbeat under the riser.
-      for (let t = 0, gap = 0.36; t < length - 0.05; t += gap, gap = Math.max(0.12, gap * 0.82)) tone(70, t, 0.12, "sine", 0.4, 50);
+      // A quickening heartbeat with a breath of air rising behind it.
+      swell(147, 294, 0, length, "sine", 0.07);
+      noise(0, length, 200, 1200, 0.1, true);
+      for (let t = 0, gap = 0.36; t < length - 0.05; t += gap, gap = Math.max(0.12, gap * 0.82)) tone(78, t, 0.13, "sine", 0.34, 52);
       break;
     }
     case "count":
@@ -235,10 +235,4 @@ export function playSlotSound(name: SlotSound, value = 0) {
       shower(0.6, 36, 2.8, 0.1);
       break;
   }
-}
-
-export function closeSlotAudio() {
-  void ctx?.close();
-  ctx = null;
-  master = null;
 }

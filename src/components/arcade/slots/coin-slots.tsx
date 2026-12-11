@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { winningRule, type SlotMachine, type SlotOdds, type SlotSpin, type SlotSpinResult } from "@/lib/slots";
 import { cn } from "@/lib/utils";
-import { closeSlotAudio, playSlotSound, type SlotSound } from "./slot-audio";
+import { playSlotSound, type SlotSound } from "./slot-audio";
 import { preloadCasinoSounds } from "../sound-samples";
 import { SlotSymbol, symbolName } from "./symbols";
 import "./slots.css";
@@ -172,7 +172,7 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
     if (soundRef.current) playSlotSound(name, value);
   };
 
-  // Decorative lights pause offscreen; audio is released on leave.
+  // Decorative lights pause offscreen.
   useEffect(() => {
     preloadCasinoSounds();
     const node = cabinet.current!;
@@ -185,7 +185,6 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
       observer.disconnect();
       cancelAnimationFrame(spinFrame.current);
       window.clearTimeout(partyTimer.current);
-      closeSlotAudio();
     };
   }, []);
 

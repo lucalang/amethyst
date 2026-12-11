@@ -8,9 +8,12 @@ import { useGameKeys } from "../game-shell";
 import { ArtDefs, artwork } from "./size-art";
 import { CountUp, promptVerdict, toneOf } from "./fx";
 import { RoundGame, type PlayProps } from "./round-game";
+import { useDragTicks } from "./use-drag-ticks";
 
 /** Slider steps across the prompt's range (log scale). */
 const STEPS = 1000;
+/** How many of them can be heard while resizing. */
+const NOTCHES = 50;
 const ratioText = (ratio: number) => `${ratio >= 10 ? ratio.toFixed(1) : ratio >= 1 ? ratio.toFixed(2) : ratio.toFixed(3)}×`;
 
 /** Height of everything on the page around the picture (px): what's left is the picture's, so "Lock it in" stays on screen. */
@@ -177,6 +180,9 @@ function SizePlay({ prompt, result, busy, onGuess, animate }: PlayProps<"size">)
   const ratio = fromStep(step);
   const clampStep = (value: number) => Math.min(STEPS, Math.max(0, Math.round(value)));
   const nudge = (factor: number) => setStep((current) => clampStep(toStep(fromStep(current) * factor)));
+  const tick = useDragTicks(NOTCHES / 2);
+  // Bigger things tick lower.
+  useEffect(() => tick(Math.round((step / STEPS) * NOTCHES), 1 - step / STEPS), [step, tick]);
   const revealRatio = useRevealRatio(result, animate);
   const slider = useRef<HTMLInputElement>(null);
   const focusSlider = () => slider.current?.focus({ preventScroll: true });

@@ -1,7 +1,22 @@
 Arcade sound effects
 
-Edited (trimmed, levelled, converted) from sound packs by Kenney, www.kenney.nl:
-Impact Sounds, Interface Sounds, UI Audio, Casino Audio, RPG Audio, Music Jingles and Sci-Fi Sounds.
+1. Recordings (wood-light, pop, bubble, carpet, card-*)
+   Edited (trimmed, levelled, converted) from sound packs by Kenney, www.kenney.nl:
+   Impact Sounds, Interface Sounds, UI Audio and Casino Audio.
+   License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
 
-License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
-Free for personal, educational and commercial use. Credit is appreciated but not required.
+2. Instruments (marimba*, harp*, guitar*, drum*, horn*, war-*, win-*, lose-soft, jackpot, draw-*, quiz-*, the notes inside streak*)
+   Arranged and edited from the FluidR3 GM soundfont by Frank Wen, as rendered by
+   https://github.com/gleitz/midi-js-soundfonts
+   License: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/us/
+
+3. Munching (munch-*)
+   Edited from "stamina_eat" in https://github.com/minetest-mods/stamina, recorded by sonictechtonic:
+   http://www.freesound.org/people/sonictechtonic/sounds/242215/
+   License: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+
+4. Fruit, paper, fire and applause (juicy-*, paper-*, scissors-*, the flame inside streak-*, the clapping inside quiz-win)
+   Edited from Freesound recordings 462362, 858309 (applause),648387, 566189, 447932, 397608, 397609, 676626, 371897, 362622, 362624 (paper), 443467, 443468, 755233, 344659 (fruit), 495117, 495118, 515621, 159669, 841834 (juice), 687010 and 386385 (fire), freesound.org/s/<number>
+   License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+
+5. Everything else was made for Amethyst.

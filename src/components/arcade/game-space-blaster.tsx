@@ -579,7 +579,7 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
         const s = rand(40, 160);
         particle("debris", e.x, e.y, Math.cos(a) * s + e.vx, Math.sin(a) * s + e.vy, rand(0.5, 0.9), rand(2, 4.5) * (1.4 - e.tier * 0.3), e.molten ? "#6a3a2a" : "#6d6a8c", rand(-8, 8));
       }
-      play("boom", 1 + e.tier * 0.25);
+      play("crumble", 1 + e.tier * 0.25);
       shake(0.06 + (2 - e.tier) * 0.04);
       if (e.tier < 2) {
         const tier = (e.tier + 1) as 1 | 2;

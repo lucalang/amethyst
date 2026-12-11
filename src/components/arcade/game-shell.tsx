@@ -27,7 +27,7 @@ import { isRankedGame, type ArcadeGameId, type ScoreGame } from "@/lib/arcade";
 import { isShopGame, type GameLook } from "@/lib/game-cosmetics";
 import { hasLeaderboard, leaderboardHref } from "@/lib/leaderboards";
 import { cn } from "@/lib/utils";
-import { closeAudio, playSound, type SoundName } from "./sound";
+import { playSound, restAudio, warmAudio, type SoundName } from "./sound";
 import { preloadGameSounds } from "./sound-samples";
 import { ArcadeContext, useArcade } from "./arcade-context";
 import { useShellNav } from "./competition";
@@ -60,12 +60,14 @@ export function ArcadeProvider({ children, look: initialLook, game = null }: { c
   useEffect(() => {
     return () => {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-      closeAudio();
+      restAudio();
     };
   }, []);
 
   useEffect(() => {
-    if (sound && game) preloadGameSounds(game);
+    if (!sound) return;
+    if (game) preloadGameSounds(game);
+    return warmAudio();
   }, [sound, game]);
 
   const play = useCallback((name: SoundName, pitch?: number) => {

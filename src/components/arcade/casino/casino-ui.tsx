@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Coins, Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { useArcade } from "@/components/arcade/game-shell";
-import { closeSlotAudio, playSlotSound, type SlotSound } from "@/components/arcade/slots/slot-audio";
+import { playSlotSound, type SlotSound } from "@/components/arcade/slots/slot-audio";
 import { preloadCasinoSounds } from "@/components/arcade/sound-samples";
 import { Button } from "@/components/ui/button";
 import { CASINO_BETS, fmtCoins, fmtMultiplier } from "@/lib/casino";
@@ -15,7 +15,7 @@ export const signed = (value: number) => (value > 0 ? `+${fmtCoins(value)}` : va
 export const coins = (value: number) => `${fmtCoins(value)} coin${value === 1 ? "" : "s"}`;
 export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
-/** The Coin Slots synth, silent when the player has sound off; audio is released on leave. */
+/** The Coin Slots synth, silent when the player has sound off. */
 export function useCasinoSound() {
   const { sound } = useArcade();
   const soundRef = useRef(sound);
@@ -24,7 +24,6 @@ export function useCasinoSound() {
   }, [sound]);
   useEffect(() => {
     preloadCasinoSounds();
-    return () => closeSlotAudio();
   }, []);
   return useCallback((name: SlotSound, value?: number) => {
     if (soundRef.current) playSlotSound(name, value);

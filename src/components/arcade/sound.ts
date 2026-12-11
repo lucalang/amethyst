@@ -3,7 +3,7 @@
 /**
  * Sound effects. Games play recorded clips (sound-samples.ts); the synthesized versions below (Web Audio
  * oscillators and filtered noise) serve the interface sounds, and stand in when a clip can't be loaded. The
- * audio context is only created when a sound is first played, which always follows a player action.
+ * audio context opens on a player action: with the first sound, or ahead of it through `warmAudio`.
  */
 
 import { SOUND_PACK_VOICES } from "@/components/layout/sound-packs";
@@ -19,7 +19,11 @@ export type Part = Tone | Noise;
 export const SOUNDS = {
   move: [{ freq: 220, to: 180, duration: 0.05, type: "triangle", volume: 0.05 }],
   merge: [{ freq: 392, to: 523, duration: 0.09, type: "triangle", volume: 0.09 }],
-  flap: [{ freq: 420, to: 720, duration: 0.09, type: "triangle", volume: 0.1 }],
+  // One smooth push of air with a little body. Recorded wing beats are grainy and sound like footsteps in snow.
+  flap: [
+    { noise: true, duration: 0.15, volume: 0.07, filter: "lowpass", freq: 1100, to: 320, attack: 0.035 },
+    { freq: 210, to: 300, duration: 0.1, type: "sine", volume: 0.035, attack: 0.025 },
+  ],
   point: [
     { freq: 880, duration: 0.06, type: "square", volume: 0.045 },
     { freq: 1320, duration: 0.09, type: "square", volume: 0.045, delay: 0.06 },
@@ -84,6 +88,11 @@ export const SOUNDS = {
     { noise: true, duration: 0.22, volume: 0.14, filter: "lowpass", freq: 1400 },
     { freq: 180, to: 60, duration: 0.18, type: "triangle", volume: 0.06 },
   ],
+  /** Rock breaking apart, as opposed to `boom`, a ship exploding. */
+  crumble: [
+    { noise: true, duration: 0.26, volume: 0.1, filter: "lowpass", freq: 900, to: 300 },
+    { freq: 140, to: 60, duration: 0.14, type: "sine", volume: 0.07 },
+  ],
   invalid: [{ freq: 196, to: 165, duration: 0.12, type: "sawtooth", volume: 0.035 }],
   // Flutter: a near miss, a new stage, a picked-up bubble and the bubble saving you. `record`: a new best on any end screen.
   graze: [{ noise: true, duration: 0.12, volume: 0.06, filter: "bandpass", freq: 1800, to: 3200 }],
@@ -140,6 +149,10 @@ export const SOUNDS = {
   flame: [
     { noise: true, duration: 0.38, volume: 0.12, filter: "bandpass", freq: 900 },
     { freq: 180, to: 540, duration: 0.32, type: "triangle", volume: 0.06 },
+  ],
+  streakLand: [
+    { freq: 523, duration: 0.3, type: "triangle", volume: 0.05 },
+    { freq: 784, duration: 0.4, type: "triangle", volume: 0.05, delay: 0.05 },
   ],
   crack: [
     { noise: true, duration: 0.12, volume: 0.14, filter: "lowpass", freq: 1600 },
@@ -328,7 +341,11 @@ let context: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let warBus: AudioNode | null = null;
 
-function audio(): AudioContext | null {
+let resting: number | undefined;
+
+/** The one audio context every game shares (the casino synth too). */
+export function audio(): AudioContext | null {
+  window.clearTimeout(resting);
   if (!context) {
     const Ctor = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
@@ -455,10 +472,27 @@ function playParts(name: string, parts: readonly Part[], pitch: number) {
   }
 }
 
-/** Release the audio device when leaving a game. */
-export function closeAudio() {
-  const ctx = context;
-  context = null;
-  warBus = null;
-  if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
+/**
+ * Opens the audio device ahead of the first sound: waking speakers or headphones can take seconds. Browsers only
+ * allow it after a click, tap or key press, so without one yet it waits for the first. Returns a cancel function.
+ */
+export function warmAudio() {
+  const events = ["pointerdown", "keydown"] as const;
+  const stop = () => events.forEach((event) => window.removeEventListener(event, open, true));
+  function open() {
+    stop();
+    if (sfxLevel() > 0) audio();
+  }
+  if (navigator.userActivation?.hasBeenActive) open();
+  else events.forEach((event) => window.addEventListener(event, open, true));
+  return stop;
+}
+
+/** How long the device stays open after leaving a game, so the next one has sound at once. */
+const REST_MS = 60_000;
+
+/** Lets the audio device sleep a little after the last game closes. */
+export function restAudio() {
+  window.clearTimeout(resting);
+  resting = window.setTimeout(() => void context?.suspend().catch(() => {}), REST_MS);
 }

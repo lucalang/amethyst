@@ -191,7 +191,7 @@ export function RoundGame<M extends RoundModeId>({
       setPhase({ kind: "done", prompts, results, guesses, score: body.score, best: body.best, previousBest: best });
       setBest(body.best);
       setRounds((count) => count + 1);
-      play(body.score >= 75 ? "win" : "reveal");
+      play(body.score >= 75 ? "win" : "over");
     } catch (error) {
       setPhase({ kind: "playing", prompts, index: prompts.length - 1, results, guesses, busy: false });
       toast.error(error instanceof ApiError ? error.message : "Couldn’t save your round. Try again.");
@@ -202,6 +202,7 @@ export function RoundGame<M extends RoundModeId>({
     if (phase.kind !== "playing") return;
     if (phase.index === phase.prompts.length - 1) return void finish();
     setPhase({ ...phase, index: phase.index + 1 });
+    play("swoosh");
   }
 
   const results: (RoundResult[M] | null)[] = phase.kind === "playing" ? phase.results : phase.kind === "finishing" || phase.kind === "done" ? phase.results : [];

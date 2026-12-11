@@ -560,7 +560,7 @@ export function GameStreak({ game, restoreSlot }: { game: RankedGameId; restoreS
           onDone={() => {
             setBurst(null);
             setLandings((count) => count + 1);
-            sound("combo");
+            sound("streakLand");
           }}
         />
       ) : null}

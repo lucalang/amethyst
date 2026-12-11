@@ -11,6 +11,7 @@ import { SCORING_RULE, chartVerdict, formatChartValue, type ChartPuzzle, type Ch
 import { cn } from "@/lib/utils";
 import { GameShell, Stat, useArcade, useGameAchievementTracking } from "../game-shell";
 import { CelebrationFx, GuessFx, RevealFx } from "./look";
+import { useDragTicks } from "./use-drag-ticks";
 import { useGuessTheLook } from "./use-look";
 
 /**
@@ -131,6 +132,7 @@ function ChartPlot({
   const { ref, width } = useWidth();
   const drag = useRef<{ id: number; index: number } | null>(null);
   const [inspect, setInspect] = useState<number | null>(null);
+  const tick = useDragTicks();
   const drawing = Boolean(onGuess);
   const years = hiddenYears(chart);
   const narrow = width < 520;
@@ -168,6 +170,8 @@ function ChartPlot({
     }
     onGuess(next);
     onSelect(point.index);
+    const share = (point.value - yMin) / (yMax - yMin);
+    tick(point.index * 100 + Math.round(share * 16), share);
     return point.index;
   }
 
@@ -539,7 +543,7 @@ export default function GuessTheChart({ best: initialBest }: { best: number | nu
       setPulses((count) => ({ ...count, reveal: count.reveal + 1 }));
       setBest(body.best);
       setSession((current) => ({ rounds: current.rounds + 1, total: current.total + body.result.score }));
-      play(body.result.score >= 75 ? "win" : "reveal");
+      play(body.result.score >= 75 ? "win" : "over");
     } catch (error) {
       // The guess stays on the chart, ready to submit again.
       setPhase({ kind: "drawing", chart });

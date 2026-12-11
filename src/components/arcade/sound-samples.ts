@@ -1,9 +1,12 @@
 "use client";
 
 /**
- * Recorded sound effects for the games (public/sfx, CC0; see LICENSE.txt there). Every effect name a game
- * plays maps to one or more layered clips. Each game has its own material (wood, glass, cloth, paper, metal),
- * so the same name can sound different from game to game. Names without a voice keep their synthesized sound.
+ * Sound effects for the games (public/sfx; sources in LICENSE.txt there). Every effect name a game plays maps to
+ * one or more layered clips. Each game has its own material, so the same name can sound different from game to
+ * game. Names without a voice keep their synthesized sound.
+ *
+ * House rules: short, dark and in the background. No ringing metal, glass or bells anywhere; anything musical is a
+ * real marimba, harp, guitar or horn, and knocks are damped so they never sound like a plate.
  */
 
 import type { SoundName } from "./sound";
@@ -11,14 +14,29 @@ import type { SlotSound } from "./slots/slot-audio";
 
 /** Every clip and how many takes of it exist (files are `<clip>-<take>.mp3`). */
 const TAKES = {
-  "wood-light": 5, "wood-medium": 4, "wood-heavy": 3, plank: 3, soft: 3, "soft-heavy": 2, pop: 3,
-  "glass-light": 4, glass: 2, "glass-heavy": 3, bell: 1, gong: 1, punch: 3, "punch-medium": 2, metal: 3, plate: 2, rubble: 3,
-  grass: 2, snow: 3, carpet: 2, step: 3, bubble: 3, click: 3, rise: 1, fall: 1, yes: 1, confirm: 1,
-  flap: 3, cloth: 2, leather: 1, slice: 2, blade: 2, chop: 1, squelch: 1, page: 3, book: 3,
-  "card-place": 3, "card-slide": 3, "card-fan": 1, shuffle: 1, chip: 5, chips: 2, coins: 1, "coins-short": 1, latch: 1, dice: 2,
-  laser: 2, "laser-heavy": 1, clank: 3, explosion: 1, "explosion-long": 2, "explosion-huge": 1, deep: 2, field: 2, thruster: 1,
-  "strings-win": 1, "strings-over": 1, "strings-short": 1, "steel-win": 1, "steel-over": 1, "steel-short": 1,
-  "drums-win": 1, "drums-over": 1, "drums-short": 1,
+  // Recorded small sounds.
+  "wood-light": 5, pop: 3, bubble: 3, carpet: 2, "card-place": 3, "card-slide": 3, "card-fan": 1,
+  // Instruments: single notes (tuned by the game) and whole phrases.
+  marimba: 1, harp: 1,
+  "marimba-up": 1, "marimba-win": 1, "marimba-down": 1, "harp-up": 1, "harp-win": 1, "harp-down": 1, "guitar-up": 1,
+  // Knocks, cloth and paper.
+  block: 4, "block-low": 3, peg: 3, dull: 2, clay: 3, tumble: 2, "tumble-short": 2, draw: 3,
+  "paper-lift": 1, "paper-touch": 2, "paper-claim": 3, scissors: 2, "paper-tear": 1, "paper-stamp": 1,
+  // The Guess The ... quiz show.
+  "quiz-lock": 1, "quiz-great": 1, "quiz-good": 1, "quiz-miss": 1, "quiz-win": 1, "quiz-end": 1,
+  // Bodies, fruit and air.
+  munch: 4, juicy: 5, slash: 4, splat: 2, "snake-down": 1, bump: 2, gust: 2, "gust-up": 2, dive: 2, "deep-thud": 1,
+  // Space and blasts.
+  pew: 3, rock: 3, ship: 3, ping: 2, charge: 1, thrust: 2, "space-win": 1, "boom-small": 2, boom: 2, "boom-big": 1, rumble: 1, launch: 1,
+  // The daily streak: the flame with its notes (timed to StreakBurst), then its landing on the chip.
+  streak: 1, "streak-land": 1,
+  // Flutter's pillar, and the Gem Chase cabinet.
+  "flutter-point": 1, chomp: 1, "maze-power": 1, "maze-catch": 1, "maze-hit": 1, "maze-win": 1, "maze-over": 1,
+  // Front Wars: drums, horns, earth and timber.
+  earth: 3, drum: 3, "drums-light": 1, "drums-back": 1, timber: 2, stone: 1, "horn-call": 1, "horn-siren": 1, "horn-take": 1, "horn-loss": 1,
+  "war-start": 1, "war-conquest": 1, "war-victory": 1, "war-defeat": 1,
+  // Casino.
+  reels: 1, "reel-stop": 2, "lose-soft": 1, "win-small": 1, "win-big": 1, "win-mega": 1, jackpot: 1,
 } as const;
 
 type Clip = keyof typeof TAKES;
@@ -31,182 +49,247 @@ type Voice = readonly Layer[];
 type Voices = Partial<Record<SoundName, Voice>>;
 
 const layer = (clip: Clip, volume: number, more: Omit<Layer, "clip" | "volume"> = {}): Layer => ({ clip, volume, ...more });
+/** A finished phrase: always in its own key. */
+const phrase = (clip: Clip, volume: number, delay = 0): Layer => layer(clip, volume, { fixed: true, delay });
 
-/** Three rising glass notes. */
-const CHIMES: Voice = [layer("glass", 0.2, { tuned: true }), layer("glass", 0.2, { tuned: true, rate: 1.26, delay: 0.07 }), layer("glass", 0.22, { tuned: true, rate: 1.5, delay: 0.14 })];
-const BIG_BLAST: Voice = [layer("deep", 0.55), layer("explosion-long", 0.3)];
-
-/** Wood and glass on a table: the logic puzzles use these as they are. */
+/** Light wood and marimba: the games without a material of their own use these as they are. */
 const SHARED: Voices = {
   tap: [layer("wood-light", 0.2, { rate: 1.45 })],
   tick: [layer("wood-light", 0.12, { rate: 1.9 })],
-  move: [layer("wood-light", 0.2, { rate: 0.85 })],
-  place: [layer("wood-medium", 0.34)],
-  erase: [layer("carpet", 0.22)],
-  invalid: [layer("soft", 0.3, { rate: 1.5 }), layer("soft", 0.26, { rate: 1.3, delay: 0.09 })],
-  merge: [layer("wood-medium", 0.3), layer("glass-light", 0.16, { tuned: true, rate: 0.75 })],
-  point: [layer("glass", 0.36, { tuned: true })],
-  combo: CHIMES,
-  perfect: [layer("bell", 0.24, { rate: 2, tuned: true }), layer("glass-light", 0.14, { delay: 0.03 })],
-  power: [layer("rise", 0.28), layer("glass-light", 0.14, { delay: 0.2, rate: 1.2 })],
-  reveal: [layer("card-fan", 0.3, { rate: 1.3 })],
-  win: [layer("strings-win", 0.42)],
-  over: [layer("strings-over", 0.36)],
-  miss: [layer("soft-heavy", 0.36, { rate: 1.3 }), layer("fall", 0.14, { delay: 0.03 })],
-  swoosh: [layer("cloth", 0.3, { rate: 1.4 })],
-  flap: [layer("flap", 0.3, { rate: 1.25 })],
-  eat: [layer("bubble", 0.24, { tuned: true })],
-  slice: [layer("slice", 0.26)],
-  squish: [layer("snow", 0.28, { rate: 1.3 }), layer("squelch", 0.2)],
-  hit: [layer("punch", 0.44)],
-  thud: [layer("plank", 0.4)],
-  chip: [layer("pop", 0.26)],
-  chomp: [layer("glass-light", 0.1, { rate: 1.5 })],
-  laser: [layer("laser", 0.14)],
-  boom: [layer("explosion", 0.26)],
-  bomb: BIG_BLAST,
-  penalty: [layer("deep", 0.4, { rate: 1.3 }), layer("fall", 0.16, { delay: 0.05 })],
-  coin: [layer("chip", 0.26), layer("coins-short", 0.26, { delay: 0.04 })],
-  graze: [layer("flap", 0.16, { rate: 1.8 }), layer("glass-light", 0.2, { tuned: true, rate: 1.5 })],
-  stage: [layer("strings-win", 0.34)],
-  pickup: [layer("rise", 0.24), layer("glass", 0.2, { delay: 0.16, rate: 1.5 })],
-  shield: [layer("glass-heavy", 0.36), layer("punch-medium", 0.3)],
-  record: [layer("strings-win", 0.42), layer("bell", 0.16, { rate: 2, delay: 0.5 })],
-  wheelTick: [layer("click", 0.2)],
-  wheelLand: CHIMES,
+  move: [layer("wood-light", 0.18, { rate: 0.85 })],
+  place: [layer("block", 0.24)],
+  erase: [layer("carpet", 0.2)],
+  invalid: [layer("dull", 0.24), layer("dull", 0.18, { rate: 0.88, delay: 0.1 })],
+  merge: [layer("wood-light", 0.22), layer("marimba", 0.16, { tuned: true })],
+  point: [layer("marimba", 0.2, { tuned: true })],
+  combo: [layer("marimba", 0.18, { tuned: true }), layer("marimba", 0.18, { tuned: true, rate: 1.5, delay: 0.07 })],
+  perfect: [phrase("marimba-up", 0.22)],
+  power: [phrase("marimba-up", 0.2)],
+  reveal: [layer("card-fan", 0.18, { rate: 1.3 })],
+  win: [phrase("marimba-win", 0.26)],
+  over: [phrase("marimba-down", 0.22)],
+  miss: [layer("dull", 0.26)],
+  swoosh: [layer("gust", 0.14)],
+  eat: [layer("munch", 0.2)],
+  slice: [layer("scissors", 0.18)],
+  squish: [layer("juicy", 0.28)],
+  flame: [phrase("streak", 0.28)],
+  streakLand: [phrase("streak-land", 0.2)],
+  hit: [layer("bump", 0.3)],
+  thud: [layer("block-low", 0.28)],
+  chip: [layer("pop", 0.18)],
+  chomp: [layer("pop", 0.08, { rate: 1.3 })],
+  laser: [layer("pew", 0.1)],
+  boom: [layer("boom-small", 0.2)],
+  crumble: [layer("rock", 0.2)],
+  bomb: [layer("boom", 0.32)],
+  penalty: [layer("splat", 0.24), layer("dull", 0.2, { delay: 0.03 })],
+  coin: [phrase("marimba-up", 0.16)],
+  record: [phrase("marimba-win", 0.26)],
+  wheelTick: [layer("peg", 0.12)],
+  wheelLand: [phrase("marimba-win", 0.22)],
 };
 
 const GAME_VOICES: Record<string, Voices> = {
+  // Air and a harp. The flap itself has no clip on purpose: see `flap` in sound.ts.
   flutter: {
-    point: [layer("glass", 0.4, { tuned: true, rate: 0.94 })],
-    hit: [layer("punch", 0.46), layer("flap", 0.26, { delay: 0.06 })],
-    move: [layer("wood-light", 0.28)],
+    point: [layer("flutter-point", 0.12, { fixed: true })],
+    graze: [layer("gust", 0.16, { rate: 1.7 })],
+    hit: [layer("bump", 0.28)],
+    move: [layer("wood-light", 0.18)],
+    stage: [phrase("harp-up", 0.2)],
+    pickup: [layer("bubble", 0.18), layer("harp", 0.12, { delay: 0.06, rate: 1.26 })],
+    shield: [layer("bubble", 0.26, { rate: 0.7 }), layer("gust", 0.12, { rate: 1.4 })],
+    over: [phrase("harp-down", 0.2)],
+    record: [phrase("harp-win", 0.24)],
   },
-  // Wooden tiles: slides tap softly, merges ring higher the bigger the tile.
   "2048": {
-    move: [layer("wood-light", 0.17, { rate: 0.8 })],
-    merge: [layer("wood-medium", 0.32), layer("wood-light", 0.26, { tuned: true, rate: 1.1, delay: 0.015 })],
-    win: [layer("strings-win", 0.44), layer("bell", 0.18, { rate: 2, delay: 0.45 })],
+    move: [layer("wood-light", 0.15, { rate: 0.8 })],
+    merge: [layer("wood-light", 0.22, { rate: 0.95 }), layer("marimba", 0.14, { tuned: true, rate: 0.75, delay: 0.015 })],
   },
+  // Real munching, and a hiss when it ends.
   snake: {
-    tap: [layer("grass", 0.14)],
-    eat: [layer("bubble", 0.3, { tuned: true })],
-    place: [layer("cloth", 0.26, { rate: 1.5 })],
-    over: [layer("punch-medium", 0.4), layer("strings-over", 0.32, { delay: 0.22 })],
+    tap: [layer("wood-light", 0.12, { rate: 1.2 })],
+    eat: [layer("munch", 0.24)],
+    place: [layer("dull", 0.2)],
+    over: [layer("snake-down", 0.3, { fixed: true })],
+    miss: [layer("bubble", 0.22, { rate: 0.6 })],
   },
-  // Crunch, juice and a steel drum.
   "fruit-slice": {
-    swoosh: [layer("blade", 0.16, { rate: 1.15 })],
-    squish: [layer("snow", 0.3, { rate: 1.35 }), layer("squelch", 0.24), layer("soft", 0.2, { rate: 1.6 })],
-    tap: [layer("cloth", 0.2, { rate: 1.6 })],
-    miss: [layer("soft", 0.36)],
-    win: [layer("steel-win", 0.4)],
-    over: [layer("steel-over", 0.36)],
-    record: [layer("steel-win", 0.42)],
+    swoosh: [layer("slash", 0.12)],
+    squish: [layer("juicy", 0.38)],
+    tap: [layer("pop", 0.1, { rate: 0.8 })],
+    miss: [layer("splat", 0.22)],
   },
+  // Light toy blocks.
   stacker: {
-    thud: [layer("plank", 0.4), layer("wood-heavy", 0.3)],
-    chip: [layer("wood-light", 0.24), layer("wood-light", 0.16, { rate: 1.2, delay: 0.09 }), layer("wood-light", 0.1, { rate: 1.4, delay: 0.16 })],
-    perfect: [layer("wood-heavy", 0.36), layer("bell", 0.26, { rate: 1.5, tuned: true })],
-    over: [layer("rubble", 0.42), layer("strings-over", 0.32, { delay: 0.35 })],
+    thud: [layer("block", 0.28)],
+    chip: [layer("tumble-short", 0.18)],
+    perfect: [layer("block", 0.24), layer("marimba", 0.18, { tuned: true, delay: 0.015 })],
+    over: [layer("tumble", 0.28, { fixed: true }), phrase("marimba-down", 0.18, 0.35)],
   },
+  // A maze cabinet with the treble turned down.
   "gem-chase": {
-    power: [layer("field", 0.18, { rate: 1.4 }), layer("glass", 0.2, { delay: 0.05, rate: 1.5 })],
-    win: [layer("steel-win", 0.4)],
-    over: [layer("steel-over", 0.36)],
-    record: [layer("steel-win", 0.42)],
+    chomp: [layer("chomp", 0.07)],
+    power: [layer("maze-power", 0.17)],
+    combo: [layer("maze-catch", 0.18)],
+    hit: [layer("maze-hit", 0.2)],
+    win: [layer("maze-win", 0.2)],
+    over: [layer("maze-over", 0.18, { delay: 0.1 })],
+    record: [layer("maze-win", 0.2, { rate: 1.12 })],
   },
   "space-blaster": {
-    chip: [layer("clank", 0.2)],
-    power: [layer("rise", 0.24), layer("field", 0.12, { rate: 1.6 })],
-    swoosh: [layer("thruster", 0.2, { rate: 1.8 })],
-    tick: [layer("click", 0.22)],
-    hit: [layer("metal", 0.32), layer("explosion", 0.26)],
-    over: [layer("explosion-long", 0.36), layer("drums-over", 0.34, { delay: 0.5 })],
-    win: [layer("drums-win", 0.36)],
-    record: [layer("confirm", 0.3)],
+    laser: [layer("pew", 0.08)],
+    chip: [layer("ping", 0.12)],
+    boom: [layer("ship", 0.2)],
+    crumble: [layer("rock", 0.2)],
+    power: [layer("charge", 0.16)],
+    swoosh: [layer("thrust", 0.12)],
+    tick: [layer("ping", 0.16, { rate: 1.4 })],
+    hit: [layer("boom-small", 0.28)],
+    bomb: [layer("boom", 0.3)],
+    over: [layer("space-win", 0.18, { rate: 0.5, fixed: true, lowpass: 900 })],
+    win: [layer("space-win", 0.2, { fixed: true })],
+    record: [layer("space-win", 0.2, { rate: 1.12, fixed: true })],
   },
-  // Everything here is paper.
   "paper-trails": {
-    tap: [layer("card-slide", 0.12, { rate: 1.3 })],
-    tick: [layer("card-slide", 0.1, { rate: 1.7 })],
-    merge: [layer("page", 0.3), layer("book", 0.3, { delay: 0.12 })],
-    slice: [layer("slice", 0.28)],
+    // Real paper: a sheet picked up, one slid into place and pressed flat, scissors, a tear, a rubber stamp.
+    tap: [phrase("paper-lift", 0.2)],
+    tick: [layer("paper-touch", 0.12, { fixed: true })],
+    merge: [layer("paper-claim", 0.26, { fixed: true })],
+    slice: [layer("scissors", 0.24)],
+    win: [phrase("paper-stamp", 0.32), phrase("marimba-win", 0.2, 0.28)],
+    over: [phrase("paper-tear", 0.28)],
   },
-  // Fabric patches, buttoned down.
-  patches: { place: [layer("leather", 0.36), layer("wood-light", 0.16, { delay: 0.02 })], erase: [layer("cloth", 0.2, { rate: 1.6 })] },
-  queens: { place: [layer("wood-heavy", 0.36), layer("wood-medium", 0.16)] },
+  // Light wooden taps that rise along the line; a checkpoint adds a marimba note.
+  zip: {
+    tap: [layer("wood-light", 0.12, { rate: 1.25 })],
+    point: [layer("wood-light", 0.2), layer("marimba", 0.15, { tuned: true, delay: 0.01 })],
+    erase: [layer("carpet", 0.14)],
+  },
+  // Sun and moon are a higher and a lower wooden tap; a finished line adds a marimba note.
+  tango: {
+    tap: [layer("wood-light", 0.2, { rate: 1.15 })],
+    point: [layer("wood-light", 0.2), layer("marimba", 0.15, { tuned: true, delay: 0.01 })],
+    erase: [layer("carpet", 0.14)],
+    power: [phrase("harp-up", 0.2)],
+    win: [phrase("harp-win", 0.24)],
+  },
+  // A card laid on a wooden board.
+  patches: {
+    tick: [layer("wood-light", 0.08, { rate: 1.6 })],
+    place: [layer("card-place", 0.24, { fixed: true }), layer("wood-light", 0.2, { delay: 0.025 })],
+    erase: [layer("card-slide", 0.16, { fixed: true })],
+  },
+  // The tap for crossing out stays as it was; a queen is set down like a chess piece, a deeper tap that settles.
+  queens: {
+    place: [layer("wood-light", 0.26, { rate: 0.8 }), layer("wood-light", 0.1, { rate: 1.1, delay: 0.055 })],
+  },
   "front-wars": {
-    fwSelect: [layer("click", 0.22)],
-    fwSpawn: [layer("bell", 0.2, { rate: 1.2 }), layer("wood-heavy", 0.28)],
-    fwStart: [layer("gong", 0.24, { rate: 0.6 }), layer("drums-win", 0.36)],
-    fwExpand: [layer("grass", 0.18), layer("soft", 0.12)],
-    fwAttack: [layer("punch", 0.34, { rate: 0.85 }), layer("metal", 0.1)],
-    fwReinforce: [layer("step", 0.24), layer("step", 0.22, { delay: 0.12 }), layer("step", 0.2, { delay: 0.24 })],
-    fwRetreat: [layer("cloth", 0.26), layer("step", 0.14, { delay: 0.14 }), layer("step", 0.1, { delay: 0.25 })],
-    fwBuild: [layer("plank", 0.28), layer("wood-medium", 0.24, { delay: 0.13 })],
-    fwBuildHeavy: [layer("metal", 0.26), layer("plate", 0.24, { delay: 0.12 })],
-    fwLaunch: [layer("thruster", 0.42)],
-    fwIntercept: [layer("laser-heavy", 0.16, { rate: 1.3 }), layer("explosion", 0.2, { delay: 0.16, rate: 1.3 })],
-    fwImpact: BIG_BLAST,
-    fwImpactBig: [layer("deep", 0.6, { rate: 0.8 }), layer("explosion-huge", 0.4)],
-    fwRumble: [layer("deep", 0.3, { rate: 0.6, lowpass: 400 })],
-    fwSink: [layer("explosion", 0.2, { rate: 0.7, lowpass: 900 }), layer("squelch", 0.14, { rate: 0.6, delay: 0.1 })],
-    fwSeize: [layer("coins-short", 0.32), layer("latch", 0.14)],
-    fwDefend: [layer("plate", 0.28)],
-    fwAlert: [layer("gong", 0.26), layer("gong", 0.24, { delay: 0.28 })],
-    fwCapture: [layer("drums-short", 0.3)],
-    fwLoss: [layer("soft-heavy", 0.36), layer("fall", 0.14, { delay: 0.05 })],
-    fwError: [layer("soft", 0.26, { rate: 1.4 })],
-    fwConquest: [layer("drums-win", 0.38), layer("gong", 0.2, { rate: 0.75, delay: 0.55 })],
-    fwConquestSmall: [layer("drums-short", 0.34)],
-    fwVictory: [layer("drums-win", 0.42), layer("gong", 0.26, { rate: 0.6, delay: 0.6 })],
-    fwDefeat: [layer("drums-over", 0.4), layer("deep", 0.3, { rate: 0.6, delay: 0.45 })],
+    fwSelect: [layer("wood-light", 0.12, { rate: 1.2 })],
+    fwSpawn: [layer("drum", 0.24), phrase("horn-call", 0.14, 0.08)],
+    fwStart: [phrase("war-start", 0.32)],
+    fwExpand: [layer("earth", 0.14)],
+    fwAttack: [layer("drum", 0.28), layer("earth", 0.14)],
+    fwReinforce: [layer("drums-light", 0.2)],
+    fwRetreat: [layer("drums-back", 0.18)],
+    fwBuild: [layer("timber", 0.2)],
+    fwBuildHeavy: [layer("stone", 0.26)],
+    fwLaunch: [layer("launch", 0.24)],
+    fwSiren: [phrase("horn-siren", 0.18)],
+    fwIntercept: [layer("thrust", 0.14, { rate: 1.3 }), layer("boom-small", 0.18, { delay: 0.16, rate: 1.3 })],
+    fwImpact: [layer("boom", 0.3)],
+    fwImpactBig: [layer("boom-big", 0.4, { fixed: true })],
+    fwRumble: [layer("rumble", 0.2)],
+    fwSink: [layer("boom-small", 0.18, { rate: 0.8, lowpass: 700 }), layer("bubble", 0.14, { rate: 0.6, delay: 0.16 }), layer("bubble", 0.1, { rate: 0.75, delay: 0.27 })],
+    fwSeize: [layer("pop", 0.14), phrase("guitar-up", 0.18, 0.03)],
+    fwDefend: [layer("stone", 0.22)],
+    fwAlert: [phrase("horn-call", 0.18)],
+    fwCapture: [phrase("horn-take", 0.2)],
+    fwLoss: [phrase("horn-loss", 0.2)],
+    fwError: [layer("dull", 0.24)],
+    fwConquest: [phrase("war-conquest", 0.32)],
+    fwConquestSmall: [phrase("horn-take", 0.22)],
+    fwVictory: [phrase("war-victory", 0.36)],
+    fwDefeat: [phrase("war-defeat", 0.3)],
   },
   // Cards on a parlor table.
   "who-am-i": {
-    tap: [layer("card-place", 0.28)],
-    erase: [layer("card-slide", 0.24)],
-    reveal: [layer("card-fan", 0.36)],
-    waiAsk: [layer("card-slide", 0.28)],
-    waiYes: [layer("card-place", 0.24), layer("yes", 0.16, { delay: 0.04 })],
-    waiNo: [layer("card-place", 0.24), layer("soft", 0.3, { rate: 1.3, delay: 0.05 })],
-    waiTurn: [layer("bell", 0.12, { rate: 2 })],
-    waiWrong: [layer("soft-heavy", 0.32, { rate: 1.3 }), layer("fall", 0.12, { delay: 0.04 })],
+    tap: [layer("card-place", 0.2)],
+    erase: [layer("card-slide", 0.18)],
+    reveal: [layer("card-fan", 0.26)],
+    waiAsk: [layer("card-slide", 0.2)],
+    waiYes: [layer("card-place", 0.18), phrase("marimba-up", 0.14, 0.04)],
+    waiNo: [layer("card-place", 0.18), layer("dull", 0.2, { delay: 0.05 })],
+    waiTurn: [layer("pop", 0.14)],
+    waiWrong: [layer("dull", 0.26)],
   },
-  // An atlas being leafed through, with dives.
+  // A small quiz show. The final score's drumroll lasts as long as the score ring takes to fill.
+  "guess-the": {
+    swoosh: [layer("card-slide", 0.16, { fixed: true }), layer("card-place", 0.16, { delay: 0.11, fixed: true })],
+    tick: [layer("wood-light", 0.07, { rate: 1.4 })],
+    tap: [phrase("quiz-lock", 0.24)],
+    perfect: [phrase("quiz-great", 0.28)],
+    coin: [phrase("quiz-good", 0.24)],
+    miss: [phrase("quiz-miss", 0.2)],
+    win: [phrase("quiz-win", 0.3)],
+    over: [phrase("quiz-end", 0.26)],
+  },
+  // The Descent: a dive into deep water.
   "blank-atlas": {
-    swoosh: [layer("page", 0.32)],
-    thud: [layer("soft-heavy", 0.46)],
-    tick: [layer("wood-light", 0.16, { rate: 1.3 })],
+    swoosh: [layer("dive", 0.24)],
+    thud: [layer("deep-thud", 0.34)],
+    tick: [layer("bubble", 0.14)],
+    invalid: [layer("dull", 0.24)],
+    miss: [layer("deep-thud", 0.26, { rate: 1.3 })],
+    perfect: [phrase("marimba-up", 0.2)],
+    combo: [layer("bubble", 0.16), phrase("marimba-up", 0.2, 0.05)],
+    // Landing on an answer: the rarer it is, the further the sound carries.
+    place: [layer("bubble", 0.18, { rate: 0.7 })],
+    chip: [layer("bubble", 0.2)],
+    reveal: [layer("bubble", 0.18), layer("marimba", 0.16, { delay: 0.05 })],
+    power: [layer("bubble", 0.16), phrase("marimba-up", 0.2, 0.05)],
+    boom: [layer("deep-thud", 0.28), phrase("marimba-win", 0.24, 0.08)],
+    win: [phrase("marimba-win", 0.26)],
+    record: [phrase("marimba-win", 0.26)],
   },
-  "the-ascent": { swoosh: [layer("cloth", 0.26, { rate: 1.3 }), layer("grass", 0.14, { delay: 0.06 })] },
-  "guess-the": { reveal: [layer("card-fan", 0.3, { rate: 1.3 }), layer("glass", 0.14, { delay: 0.3 })] },
+  // The Ascent: wind, and a harp that climbs with you.
+  "the-ascent": {
+    swoosh: [layer("gust-up", 0.2)],
+    tick: [layer("harp", 0.12, { tuned: true, rate: 0.75 })],
+    // Landing on an answer: a small leaf to a giant.
+    tap: [layer("draw", 0.16)],
+    chip: [layer("harp", 0.13, { rate: 0.75 })],
+    place: [layer("harp", 0.14), layer("gust", 0.1, { rate: 1.4 })],
+    power: [phrase("harp-up", 0.2)],
+    invalid: [layer("dull", 0.24)],
+    miss: [layer("bump", 0.24)],
+    perfect: [phrase("harp-up", 0.2)],
+    combo: [phrase("harp-up", 0.2)],
+    win: [phrase("harp-win", 0.26)],
+    over: [phrase("harp-down", 0.2)],
+    record: [phrase("harp-win", 0.26)],
+  },
 };
 
-/** Casino tables and Coin Slots: chips, coins, cards and dice. The riser before the last reel stays synthesized. */
+/** Casino tables and Coin Slots: clay chips, wooden reels and a marimba. Bigger wins play longer, not louder. The riser before the last reel stays synthesized. */
 const CASINO_VOICES: Partial<Record<SlotSound, Voice>> = {
-  click: [layer("chip", 0.26)],
-  spin: [layer("latch", 0.22), layer("shuffle", 0.36, { delay: 0.04, rate: 1.15 })],
-  tick: [layer("wood-light", 0.16, { rate: 1.7 })],
-  stop: [layer("plank", 0.32), layer("latch", 0.12)],
-  count: [layer("chip", 0.16, { rate: 1.1 })],
-  match: [layer("glass", 0.26, { tuned: true })],
-  ding: [layer("bell", 0.28, { rate: 2 })],
-  sweep: [layer("card-fan", 0.36)],
-  close: [layer("soft", 0.3), layer("fall", 0.18, { delay: 0.08 })],
-  lose: [layer("soft-heavy", 0.32, { rate: 1.2 }), layer("chips", 0.16, { delay: 0.1 })],
-  small: [layer("coins-short", 0.4), layer("glass", 0.16, { delay: 0.04 })],
-  win: [layer("steel-short", 0.34), layer("coins-short", 0.36, { delay: 0.22 })],
-  big: [layer("steel-win", 0.38), layer("coins", 0.4, { delay: 0.3 }), layer("coins", 0.3, { delay: 0.75, rate: 1.1 })],
-  mega: [layer("drums-short", 0.34), layer("steel-win", 0.42, { delay: 0.2 }), ...[0.5, 0.9, 1.3].map((delay, i) => layer("coins", 0.42, { delay, rate: 1 + i * 0.08 })), layer("bell", 0.22, { rate: 2, delay: 1 })],
-  jackpot: [
-    layer("drums-win", 0.42),
-    layer("gong", 0.3, { rate: 0.75, delay: 0.6 }),
-    layer("steel-win", 0.46, { delay: 0.7 }),
-    layer("bell", 0.24, { rate: 2, delay: 1.5 }),
-    ...[0.9, 1.3, 1.7, 2.1, 2.6, 3.1].map((delay, i) => layer("coins", 0.44 - i * 0.04, { delay, rate: 1 + (i % 3) * 0.08 })),
-  ],
+  click: [layer("clay", 0.16)],
+  spin: [layer("reels", 0.18)],
+  // A ball on a peg (or a reel passing): the note falls with the ball.
+  tick: [layer("wood-light", 0.13, { rate: 1.7, fixed: true }), layer("marimba", 0.05, { tuned: true, rate: 1.5 })],
+  stop: [layer("reel-stop", 0.26)],
+  count: [layer("draw", 0.1, { tuned: true })],
+  match: [layer("marimba", 0.2, { tuned: true })],
+  ding: [phrase("marimba-up", 0.2)],
+  sweep: [layer("gust", 0.18)],
+  close: [phrase("marimba-down", 0.18)],
+  lose: [phrase("lose-soft", 0.18)],
+  small: [phrase("win-small", 0.2)],
+  win: [phrase("marimba-win", 0.24)],
+  big: [phrase("win-big", 0.28)],
+  mega: [phrase("win-mega", 0.32)],
+  jackpot: [phrase("jackpot", 0.38)],
 };
 
 const buffers = new Map<string, AudioBuffer | Promise<AudioBuffer | null> | null>();
@@ -231,30 +314,30 @@ const voiceOf = (name: SoundName, game: string | null) => (game ? GAME_VOICES[ga
 
 function preload(voices: Iterable<Voice | undefined>) {
   if (typeof window === "undefined" || !("OfflineAudioContext" in window)) return;
-  for (const voice of voices) for (const { clip } of voice ?? []) for (let take = 1; take <= TAKES[clip]; take += 1) void load(`${clip}-${take}`);
+  const clips = new Set([...voices].flatMap((voice) => voice?.map(({ clip }) => clip) ?? []));
+  // One take of everything first, so every effect can play as early as possible.
+  for (let take = 1; take <= 5; take += 1) for (const clip of clips) if (take <= TAKES[clip]) void load(`${clip}-${take}`);
+}
+
+/** Fetches every clip (about half a megabyte in all) while the player is still choosing a game. */
+export function preloadAllSounds() {
+  preload((Object.keys(TAKES) as Clip[]).map((clip) => [{ clip, volume: 0 }]));
 }
 
 /** The shared effects each game plays, fetched with its own ones when it opens. */
 const PUZZLE: SoundName[] = ["tap", "tick", "erase", "invalid", "power", "win"];
 const SHARED_USES: Record<string, SoundName[]> = {
-  flutter: ["flap", "over", "graze", "stage", "pickup", "shield", "record"],
-  "2048": ["over", "record"],
-  snake: ["combo", "bomb", "chip", "miss", "win", "record"],
-  "fruit-slice": ["combo", "bomb", "penalty", "tick"],
+  "2048": ["over", "win", "record"],
+  snake: ["combo", "bomb", "chip", "win", "record"],
+  "fruit-slice": ["combo", "bomb", "penalty", "tick", "over", "record"],
   stacker: ["combo", "record"],
-  "gem-chase": ["chomp", "combo", "hit"],
-  "space-blaster": ["laser", "boom", "bomb"],
-  "paper-trails": ["win", "over", "record"],
   sudoku: ["tap", "chip", "erase", "place", "win", "record"],
-  zip: [...PUZZLE, "point"],
-  tango: [...PUZZLE, "point"],
+  zip: PUZZLE,
+  tango: PUZZLE,
   patches: PUZZLE,
   queens: PUZZLE,
   sumbreak: [...PUZZLE, "merge", "combo", "miss"],
   "who-am-i": ["invalid", "win", "over"],
-  "blank-atlas": ["miss", "invalid", "perfect", "combo", "win"],
-  "the-ascent": ["tick", "miss", "invalid", "perfect", "win"],
-  "guess-the": ["tap", "win", "perfect", "coin", "miss"],
 };
 
 /** Fetches a game's clips ahead of its first sound. Anything not listed loads when it's first needed. */
@@ -281,6 +364,8 @@ function pickTake(clip: Clip) {
   const count = TAKES[clip];
   let take = 1 + Math.floor(Math.random() * count);
   if (count > 1 && take === lastTake.get(clip)) take = (take % count) + 1;
+  // While clips are still arriving, use one that is already here.
+  for (let i = 0; i < count && !(buffers.get(`${clip}-${take}`) instanceof AudioBuffer); i += 1) take = (take % count) + 1;
   lastTake.set(clip, take);
   return `${clip}-${take}`;
 }
@@ -304,8 +389,8 @@ function busFor(ctx: AudioContext) {
   return squeeze;
 }
 
-/** Narrows the span between small sounds (taps, points) and big ones, so the quiet ones are still heard. 0.45 stays 0.45. */
-const loudness = (volume: number) => 0.7 * volume ** 0.55;
+/** Narrows the span between small sounds (taps, points) and big ones a little, and keeps all of them in the background. */
+const loudness = (volume: number) => 0.45 * volume ** 0.7;
 
 function playVoice(ctx: AudioContext, voice: Voice, pitch: number, level: number) {
   const takes = voice.map((part) => ({ part, buffer: load(pickTake(part.clip)) }));

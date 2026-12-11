@@ -245,7 +245,7 @@ function PlinkoGame({ boards, balance: initialBalance, history: initialHistory }
           if (!flashes.current.has(struck)) {
             flashes.current.set(struck, now);
             flashes.current.set(key, now);
-            play("tick");
+            play("tick", p.row / ball.rows);
           }
         }
         if (p.done) land(ball);

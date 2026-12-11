@@ -1,8 +1,10 @@
 /*
- * The end screen every game shares (end-screen.tsx). Colors come from the game's own skin ([data-game-skin]);
- * the sequence is: card in, score counts up, the bar runs toward the old best, badge, then the rest.
+ * The end screen every game shares (end-screen.tsx). Colors come from the game's own skin ([data-game-skin]).
+ * A lit plaque on a dimmed board. The reveal is calm: the card settles, its rows follow one after the other while
+ * the score counts up and the bar runs, then a new best gets its badge and one pass of light.
  */
 .end-screen {
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -12,8 +14,9 @@
   pointer-events: none;
   container-type: size;
   border-radius: 0.75rem;
-  background: color-mix(in oklab, var(--background) 52%, transparent);
-  animation: end-fade 260ms ease-out both;
+  /* Clear at the rim, deepest behind the card, so the board still frames it. */
+  background: radial-gradient(ellipse at center, color-mix(in oklab, var(--background) 80%, transparent) 20%, color-mix(in oklab, var(--background) 42%, transparent) 95%);
+  animation: end-fade 420ms ease-out both;
 }
 .end-screen[data-placement="dock"] {
   place-items: end center;
@@ -30,81 +33,158 @@
 
 .end-card {
   --gold: #ffd36b;
+  --line: color-mix(in oklab, var(--amethyst) 26%, rgb(var(--ink-rgb) / 0.12));
   position: relative;
-  width: min(100%, 20.5rem);
-  padding: 1.15rem 1.25rem 1.25rem;
+  width: min(100%, 21rem);
+  padding: 1.35rem 1.35rem 1.35rem;
   text-align: center;
   color: var(--foreground);
-  border: 1px solid color-mix(in oklab, var(--amethyst) 34%, var(--border));
-  border-radius: 1.15rem;
-  background: linear-gradient(to bottom, color-mix(in oklab, var(--amethyst) 9%, var(--surface)), var(--surface) 42%);
+  border: 1px solid color-mix(in oklab, var(--amethyst) 38%, var(--surface));
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(120% 11rem at 50% -2.5rem, color-mix(in oklab, var(--amethyst) 26%, transparent), transparent 72%),
+    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 5%, var(--surface)), var(--surface) 55%, color-mix(in oklab, var(--background) 30%, var(--surface)));
   box-shadow:
-    inset 0 1px 0 rgb(var(--ink-rgb) / 0.1),
-    0 22px 50px -18px rgb(0 0 0 / 0.65);
-  animation: end-rise 460ms cubic-bezier(0.2, 1.25, 0.35, 1) both;
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 0 0 4px color-mix(in oklab, var(--surface) 70%, transparent),
+    inset 0 0 0 5px rgb(var(--ink-rgb) / 0.06),
+    0 2px 4px rgb(0 0 0 / 0.22),
+    0 14px 28px -10px rgb(0 0 0 / 0.42),
+    0 40px 70px -24px rgb(0 0 0 / 0.6);
+  animation: end-rise 620ms var(--ease) both;
 }
 .end-screen[data-placement="inline"] .end-card {
   margin-inline: auto;
   width: min(100%, 26rem);
-  box-shadow: inset 0 1px 0 rgb(var(--ink-rgb) / 0.1);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 10px 24px -14px rgb(0 0 0 / 0.45);
 }
 .end-screen[data-best] .end-card {
-  border-color: color-mix(in oklab, var(--amethyst) 75%, var(--border));
+  border-color: color-mix(in oklab, var(--amethyst) 80%, var(--surface));
+}
+/* One slow pass of light over a new best. */
+.end-screen[data-best] .end-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 42%, rgb(255 255 255 / 0.2) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat;
+  animation: end-sheen 1100ms ease-in-out 950ms both;
 }
 
+/* The rows follow the card in, top to bottom. */
+.end-card > :is(.end-title, .end-score, .end-label, .end-race, .end-compare, .end-facts, .end-note, .end-coins, .end-actions) {
+  animation: end-in 480ms var(--ease) var(--in, 120ms) both;
+}
+.end-card > .end-score {
+  --in: 180ms;
+}
+.end-card > .end-label {
+  --in: 230ms;
+}
+.end-card > :is(.end-race, .end-compare) {
+  --in: 300ms;
+}
+.end-card > :is(.end-facts, .end-note) {
+  --in: 380ms;
+}
+.end-card > .end-coins {
+  --in: 450ms;
+}
+.end-card > .end-actions {
+  --in: 450ms;
+}
+
+/* The title sits between two fading rules, like an engraved heading. */
 .end-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  letter-spacing: -0.005em;
-  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.9375rem;
+  line-height: 1.3rem;
+  font-weight: 650;
+  color: color-mix(in oklab, var(--foreground) 82%, var(--muted-foreground));
+}
+.end-title::before,
+.end-title::after {
+  content: "";
+  flex: 1;
+  min-width: 0.5rem;
+  height: 1px;
+  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--amethyst) 65%, transparent));
+}
+.end-title::after {
+  scale: -1 1;
 }
 .end-score {
-  margin-top: 0.15rem;
-  font-size: clamp(2.75rem, 22cqi, 4.25rem);
+  position: relative;
+  margin-top: 0.45rem;
+  font-size: clamp(3rem, 24cqi, 4.75rem);
   line-height: 1;
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
+.end-score > span[aria-hidden] {
+  display: inline-block;
+  padding: 0 0.06em 0.06em;
+  color: transparent;
+  background: linear-gradient(to bottom, var(--foreground) 38%, color-mix(in oklab, var(--amethyst) 48%, var(--foreground)) 92%);
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.16)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.2));
+}
 .end-label {
-  margin-top: 0.2rem;
-  font-size: 0.75rem;
-  font-weight: 600;
+  margin-top: 0.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.1rem;
+  font-weight: 550;
   color: var(--muted-foreground);
 }
 .end-badge {
   display: inline-block;
-  margin-top: 0.55rem;
-  padding: 0.2rem 0.8rem;
+  margin-top: 0.65rem;
+  padding: 0.22rem 0.85rem 0.24rem;
   border-radius: 999px;
   font-size: 0.8125rem;
-  font-weight: 800;
+  line-height: 1.1rem;
+  font-weight: 750;
   color: var(--amethyst-foreground);
-  background: var(--amethyst);
-  animation: end-stamp 420ms cubic-bezier(0.2, 1.6, 0.4, 1) 800ms both;
+  background: linear-gradient(to bottom, color-mix(in oklab, white 26%, var(--amethyst)), var(--amethyst) 60%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 0 0 3px color-mix(in oklab, var(--amethyst) 22%, transparent),
+    0 6px 14px -6px rgb(0 0 0 / 0.5);
+  animation: end-badge 520ms var(--ease) 820ms both;
 }
 
 /* The run so far against the old best: fills toward it, or passes the mark it left. */
 .end-race {
   position: relative;
   display: block;
-  height: 0.5rem;
-  margin-top: 0.85rem;
+  height: 0.4375rem;
+  margin-top: 1rem;
   border-radius: 999px;
-  background: rgb(var(--ink-rgb) / 0.12);
+  background: rgb(var(--ink-rgb) / 0.13);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.35),
+    0 1px 0 rgb(255 255 255 / 0.08);
 }
 .end-race i {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--amethyst);
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.4), transparent 55%),
+    linear-gradient(to right, color-mix(in oklab, var(--amethyst) 62%, var(--surface)), var(--amethyst));
   clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0 round 999px);
-  animation: end-fill 850ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: end-fill 950ms cubic-bezier(0.3, 0.6, 0.2, 1) 220ms both;
 }
 .end-race b {
   position: absolute;
-  top: -0.2rem;
-  bottom: -0.2rem;
+  top: -0.25rem;
+  bottom: -0.25rem;
   left: calc(var(--at) * 100%);
   width: 3px;
   margin-left: -1.5px;
@@ -113,83 +193,110 @@
   box-shadow: 0 0 0 2px var(--surface);
 }
 .end-compare {
-  margin-top: 0.5rem;
+  margin-top: 0.55rem;
   font-size: 0.8125rem;
   line-height: 1.15rem;
   text-wrap: balance;
   color: var(--muted-foreground);
 }
 
+/* Set into the card, not stacked on it. */
 .end-facts {
   display: flex;
   justify-content: center;
-  margin-top: 0.85rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+  margin-top: 0.95rem;
+  padding: 0.6rem 0.25rem 0.65rem;
+  border-radius: 0.8rem;
+  background: color-mix(in oklab, var(--background) 45%, transparent);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--ink-rgb) / 0.07),
+    inset 0 2px 5px rgb(0 0 0 / 0.14);
 }
 .end-facts > div {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   padding-inline: 0.4rem;
 }
-.end-facts > div + div {
-  border-left: 1px solid var(--border);
+.end-facts > div + div::before {
+  content: "";
+  position: absolute;
+  inset: 0.2rem auto 0.2rem 0;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, var(--line), transparent);
 }
 .end-facts dt {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1rem;
   color: var(--muted-foreground);
 }
 .end-facts dd {
-  font-size: 1rem;
-  line-height: 1.3rem;
+  margin-top: 0.05rem;
+  font-size: 1.0625rem;
+  line-height: 1.35rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .end-note {
-  margin-top: 0.7rem;
+  margin-top: 0.75rem;
   font-size: 0.8125rem;
   line-height: 1.15rem;
   text-wrap: balance;
   color: var(--muted-foreground);
 }
 .end-coins {
-  margin-top: 0.25rem;
+  margin-top: 0.4rem;
 }
 .end-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.9rem;
+  margin-top: 1rem;
   pointer-events: auto;
 }
 .end-actions > * {
   flex: 1 1 auto;
-  height: 2.5rem;
+  height: 2.75rem;
+  border-radius: 0.8rem;
+  font-weight: 700;
+}
+/* The next step: a solid key with a lit top edge that gives a little when pressed. */
+.end-actions > :first-child {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 -2px 0 rgb(0 0 0 / 0.16),
+    0 8px 18px -8px color-mix(in oklab, var(--amethyst) 70%, black);
+  transition:
+    translate 140ms ease-out,
+    filter 140ms ease-out;
+}
+.end-actions > :first-child:hover {
+  filter: brightness(1.06);
+}
+.end-actions > :first-child:active {
+  translate: 0 1px;
 }
 
 .end-sparks {
   position: absolute;
-  top: 4.2rem;
+  top: 4.6rem;
   left: 50%;
   z-index: -1;
 }
 .end-sparks i {
   position: absolute;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin: -0.225rem;
-  border-radius: 2px;
+  width: 0.3rem;
+  height: 0.3rem;
+  margin: -0.15rem;
+  border-radius: 999px;
   background: var(--amethyst);
   opacity: 0;
-  animation: end-spark 900ms cubic-bezier(0.1, 0.75, 0.3, 1) calc(820ms + var(--wait)) both;
+  animation: end-spark 1300ms cubic-bezier(0.1, 0.7, 0.25, 1) calc(820ms + var(--wait)) both;
 }
-.end-sparks i:nth-child(3n) {
-  background: var(--rose);
-  border-radius: 999px;
-}
-.end-sparks i:nth-child(3n + 1) {
+.end-sparks i:nth-child(2n) {
+  width: 0.2rem;
+  height: 0.2rem;
   background: var(--gold);
 }
 
@@ -199,16 +306,21 @@
   grid-template-columns: 1fr auto;
   align-items: center;
   width: min(100%, 23rem);
-  padding: 0.7rem 0.9rem 0.8rem;
+  padding: 0.8rem 1rem 0.95rem;
   text-align: left;
 }
 .end-screen:not([data-placement="cover"]) .end-card > * {
   grid-column: 1 / -1;
 }
 .end-screen:not([data-placement="cover"]) .end-title {
+  display: block;
   grid-area: 1 / 1;
   align-self: end;
   color: var(--foreground);
+}
+.end-screen:not([data-placement="cover"]) .end-title::before,
+.end-screen:not([data-placement="cover"]) .end-title::after {
+  content: none;
 }
 .end-screen:not([data-placement="cover"]) .end-label {
   display: block;
@@ -219,23 +331,24 @@
 .end-screen:not([data-placement="cover"]) .end-score {
   grid-area: 1 / 2 / 3 / 3;
   margin-top: 0;
-  font-size: 2.6rem;
+  font-size: 2.75rem;
 }
 .end-screen:not([data-placement="cover"]) .end-badge {
   position: absolute;
-  top: -0.8rem;
-  right: 0.9rem;
+  top: -0.85rem;
+  right: 1rem;
   margin: 0;
 }
 .end-screen:not([data-placement="cover"]) .end-race {
-  margin-top: 0.45rem;
+  margin-top: 0.5rem;
 }
 .end-screen:not([data-placement="cover"]) .end-facts {
   justify-content: start;
   gap: 1.5rem;
   margin-top: 0.4rem;
   padding: 0;
-  border: 0;
+  background: none;
+  box-shadow: none;
 }
 .end-screen:not([data-placement="cover"]) .end-facts > div {
   display: flex;
@@ -243,7 +356,9 @@
   align-items: baseline;
   gap: 0.4rem;
   padding: 0;
-  border: 0;
+}
+.end-screen:not([data-placement="cover"]) .end-facts > div::before {
+  content: none;
 }
 .end-screen[data-placement="dock"] :is(.end-compare, .end-note) {
   margin-top: 0.35rem;
@@ -255,27 +370,34 @@
   top: 2rem;
 }
 .end-screen:not([data-placement="cover"]) .end-actions {
-  margin-top: 0.55rem;
+  margin-top: 0.6rem;
 }
 
 /* Short boards (small phones): the score, the bar, coins and the button come first. */
-@container (max-height: 23rem) {
+@container (max-height: 25rem) {
   .end-card {
-    padding: 0.8rem 1rem 0.9rem;
+    padding: 0.8rem 1rem 0.95rem;
   }
   .end-score {
+    margin-top: 0.2rem;
     font-size: 2.6rem;
   }
   .end-label,
   .end-note {
     display: none;
   }
+  .end-race {
+    margin-top: 0.6rem;
+  }
   .end-facts {
     margin-top: 0.55rem;
-    padding-top: 0.5rem;
+    padding-block: 0.35rem 0.4rem;
   }
   .end-actions {
     margin-top: 0.6rem;
+  }
+  .end-actions > * {
+    height: 2.5rem;
   }
 }
 @container (max-height: 18rem) {
@@ -292,7 +414,13 @@
 @keyframes end-rise {
   from {
     opacity: 0;
-    transform: translateY(1.25rem) scale(0.94);
+    transform: translateY(0.9rem) scale(0.975);
+  }
+}
+@keyframes end-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45rem);
   }
 }
 @keyframes end-fill {
@@ -300,32 +428,40 @@
     clip-path: inset(0 100% 0 0 round 999px);
   }
 }
-@keyframes end-stamp {
+@keyframes end-badge {
   from {
     opacity: 0;
-    transform: scale(1.7) rotate(-5deg);
+    transform: translateY(0.3rem) scale(0.9);
+  }
+}
+@keyframes end-sheen {
+  to {
+    background-position: -60% 0;
   }
 }
 @keyframes end-spark {
   0% {
-    opacity: 1;
-    transform: rotate(var(--turn)) translateX(1.5rem);
+    opacity: 0;
+    transform: rotate(var(--turn)) translateX(2rem);
   }
-  65% {
-    opacity: 1;
+  20% {
+    opacity: 0.9;
   }
   100% {
     opacity: 0;
-    transform: rotate(var(--turn)) translateX(var(--reach)) scale(0.4);
+    transform: rotate(var(--turn)) translateX(var(--reach)) scale(0.5);
   }
 }
+/* Motion off: everything in place at once (the sheen rests outside the card). */
 .end-screen[data-still],
-.end-screen[data-still] * {
-  animation: none;
+.end-screen[data-still] *,
+.end-screen[data-still] .end-card::after {
+  animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .end-screen,
-  .end-screen * {
-    animation: none;
+  .end-screen *,
+  .end-screen .end-card::after {
+    animation: none !important;
   }
 }
