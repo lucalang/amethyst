@@ -524,6 +524,19 @@
   color: var(--muted-foreground);
 }
 
+/* Fixed results: a multiplier field and the safe-picks slider */
+.dash-mult {
+  display: flex;
+  max-width: 10rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+.dash-range {
+  width: 100%;
+  accent-color: var(--dash-accent);
+}
+
 /* Slots picker */
 .dash-presets {
   display: flex;

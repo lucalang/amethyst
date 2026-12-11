@@ -5,7 +5,9 @@
  * a bet only needs the coins in the balance.
  */
 
-export type SlotRule = { symbol: string; count: number; pays: number };
+import type { Gift } from "@/lib/overrides";
+
+export type SlotRule ={ symbol: string; count: number; pays: number };
 
 export type SlotMachine = {
   id: string;
@@ -32,7 +34,7 @@ export type SlotSpin = {
 };
 
 /** What a spin request returns: the spin plus the balance right after it. */
-export type SlotSpinResult = SlotSpin & { replay: boolean; balance: number };
+export type SlotSpinResult = SlotSpin & { replay: boolean; balance: number; gift?: Gift | null };
 
 /** The best rule whose symbol shows exactly `count` times on the payline, or null for no win. */
 export function winningRule(paytable: SlotRule[], symbols: string[]): SlotRule | null {

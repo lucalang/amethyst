@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { ArcadeProvider } from "@/components/arcade/game-shell";
 import { Button } from "@/components/ui/button";
+import { showGift } from "@/components/arcade/gift-note";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import {
   CASINO_BETS,
@@ -70,6 +71,7 @@ function TowersGame({ state, history: initialHistory }: Props) {
     if (result.status !== "active") {
       announceBalance(result.balance);
       record(result.roundId, result.net, result.status === "cashed" ? result.multiplier : 0);
+      showGift(result.gift);
       const floors = result.picks.length - (result.status === "lost" ? 1 : 0);
       setHistory((h) =>
         [

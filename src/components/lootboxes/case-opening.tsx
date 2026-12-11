@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { showGift } from "@/components/arcade/gift-note";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import type { InventoryType } from "@/lib/inventory";
 import { OPEN_BATCH, OPEN_PRESETS, caseOdds, lootCaseInfo, typeLabel, type LootCase, type LootClaim, type LootOpening, type LootResult, type RefundRates } from "@/lib/lootboxes";
@@ -218,6 +219,10 @@ export function CaseOpening({
       animations.forEach((animation) => animation.cancel());
     };
   }, [phase, lanes]);
+
+  useEffect(() => {
+    if (phase === "showcase") showGift(opening?.gift);
+  }, [phase, opening]);
 
   function endCutscene() {
     setCutscene(null);

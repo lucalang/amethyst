@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Loader2, RotateCcw } from "lucide-react";
 import { ArcadeProvider, useArcade } from "@/components/arcade/game-shell";
 import { Button } from "@/components/ui/button";
+import { showGift } from "@/components/arcade/gift-note";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import {
   boardKey,
@@ -276,6 +277,7 @@ function PlinkoGame({ boards, balance: initialBalance, history: initialHistory }
     setLast(result);
     setBalance((b) => b + result.payout);
     record(result.dropId, result.net, result.multiplier);
+    showGift(result.gift);
     setInFlight((n) => n - 1);
     setHistory((h) =>
       [{ id: result.dropId, bet: result.bet, rows: result.rows, risk: result.risk, multiplier: result.multiplier, payout: result.payout }, ...h.filter((r) => r.id !== result.dropId)].slice(0, MAX_HISTORY),

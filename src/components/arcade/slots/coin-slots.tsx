@@ -7,6 +7,7 @@ import { ArrowLeft, Coins, Loader2, Minus, Plus, RotateCcw, Volume2, VolumeX } f
 import { SessionStats, useCasinoSession } from "@/components/arcade/casino/casino-ui";
 import { ArcadeProvider, useArcade } from "@/components/arcade/game-shell";
 import { Button } from "@/components/ui/button";
+import { showGift } from "@/components/arcade/gift-note";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { winningRule, type SlotMachine, type SlotOdds, type SlotSpin, type SlotSpinResult } from "@/lib/slots";
 import { cn } from "@/lib/utils";
@@ -442,6 +443,7 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
       addHistory(result);
       record(result.spinId, result.net, result.multiplier);
       reveal({ ...result });
+      showGift(result.gift);
     } catch (error) {
       haltReels();
       if (error instanceof ApiError && error.status >= 400 && error.status < 500) {

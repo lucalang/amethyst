@@ -846,6 +846,9 @@ isOneToOne: false
 "admin_queue_loot_override":
 { Args: { "p_id": string,"p_case": string,"p_item": string,"p_user"?: string }; Returns: Json
                            },
+"admin_queue_override":
+{ Args: { "p_id": string,"p_game": string,"p_rule": Json,"p_plays"?: number,"p_user"?: string,"p_gift"?: boolean,"p_note"?: string }; Returns: Json
+                           },
 "admin_queue_slot_override":
 { Args: { "p_id": string,"p_stops": number[],"p_user"?: string }; Returns: Json
                            },

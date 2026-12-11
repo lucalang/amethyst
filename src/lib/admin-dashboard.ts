@@ -3,6 +3,7 @@
  * endpoints. Everything here is display data; the database decides roles, validity and outcomes.
  */
 import { z } from "zod";
+import { OVERRIDE_GAMES, ruleSchema } from "@/lib/overrides";
 
 export const ADMIN_ROLES = ["owner", "admin"] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
@@ -13,37 +14,36 @@ const account = z.object({ id: z.string(), name: z.string().nullable(), email: z
 const role = z.enum(ADMIN_ROLES);
 const status = z.enum(OVERRIDE_STATUSES);
 
-export const lootOverrideSchema = z.object({
+/** What one rigged play came to: an item for Lootboxes, coins for the rest. `live`: the round is still open. */
+const resultSchema = z.object({
+  item: z.string().optional(),
+  rarity: z.string().optional(),
+  symbols: z.array(z.string()).optional(),
+  bet: z.number().optional(),
+  payout: z.number().optional(),
+  live: z.boolean().optional(),
+});
+
+export const overrideSchema = z.object({
   id: z.string(),
-  kind: z.literal("loot"),
-  case: z.string(),
-  item: z.string(),
+  game: z.enum(OVERRIDE_GAMES),
+  rule: ruleSchema,
+  /** The rarity of the rule's exact item. */
   rarity: z.string().nullable(),
+  /** How many plays it covers, and how many are done. */
+  plays: z.number().int(),
+  used: z.number().int(),
+  /** Whether the player is told after their first win, and the admin's own words. */
+  gift: z.boolean(),
+  note: z.string().nullable(),
   status,
   createdAt: z.string(),
   expiresAt: z.string(),
   resolvedAt: z.string().nullable(),
-  openingId: z.string().nullable(),
   /** The account it applies to. */
   playerId: z.string(),
   player: account,
-});
-
-export const slotOverrideSchema = z.object({
-  id: z.string(),
-  kind: z.literal("slots"),
-  stops: z.array(z.number().int()),
-  symbols: z.array(z.string()),
-  multiplier: z.number().int(),
-  status,
-  createdAt: z.string(),
-  expiresAt: z.string(),
-  resolvedAt: z.string().nullable(),
-  spinId: z.string().nullable(),
-  bet: z.number().int().nullable(),
-  payout: z.number().int().nullable(),
-  playerId: z.string(),
-  player: account,
+  results: z.array(resultSchema),
 });
 
 export const dashboardSchema = z.object({
@@ -63,8 +63,7 @@ export const dashboardSchema = z.object({
       paytable: z.array(z.object({ symbol: z.string(), count: z.number().int(), pays: z.number().int() })),
     })
     .nullable(),
-  loot: z.array(lootOverrideSchema),
-  slots: z.array(slotOverrideSchema),
+  overrides: z.array(overrideSchema),
   audit: z.array(
     z.object({
       id: z.number(),
@@ -79,8 +78,7 @@ export const dashboardSchema = z.object({
 
 export type AdminDashboardState = z.infer<typeof dashboardSchema>;
 export type DashboardAccount = AdminDashboardState["me"]["account"];
-export type LootOverride = z.infer<typeof lootOverrideSchema>;
-export type SlotOverride = z.infer<typeof slotOverrideSchema>;
+export type Override = z.infer<typeof overrideSchema>;
 
 /** The dashboard's page width (Standard, loading and error states); Flashy sets the same width inside its full-bleed stage. */
 export const DASHBOARD_CONTAINER = "mx-auto w-full max-w-6xl px-4 py-7 md:px-6 md:py-10";

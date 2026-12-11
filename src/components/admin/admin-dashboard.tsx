@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowUpRight, Clock, Coins, Crown, LayoutDashboard, Loader2, PackageOpen, RefreshCw, ScrollText, Search, ShieldCheck, Sparkles, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { ArrowUpRight, Bomb, Building2, Clock, Coins, Crown, LayoutDashboard, Loader2, PackageOpen, RefreshCw, Rocket, ScrollText, Search, ShieldCheck, Sparkles, Triangle, UserMinus, UserPlus, Users, X, type LucideIcon } from "lucide-react";
 import { SlotSymbol, symbolName } from "@/components/arcade/slots/symbols";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,15 @@ import { playGeodeSound } from "@/components/vault/vault-audio";
 import { gemStyle, type AdminGemId } from "@/lib/admin-gems";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { ADMIN_DASHBOARD_STYLES, type AdminDashboardStyle, type Settings } from "@/lib/preferences";
-import { DASHBOARD_CONTAINER, dashboardSchema, type AdminDashboardState, type AdminRole, type DashboardAccount, type OverrideStatus } from "@/lib/admin-dashboard";
+import { DASHBOARD_CONTAINER, dashboardSchema, type AdminDashboardState, type AdminRole, type DashboardAccount, type Override, type OverrideStatus } from "@/lib/admin-dashboard";
 import { describeItem, inventoryItemLabel } from "@/lib/inventory";
 import { lootCaseInfo } from "@/lib/lootboxes";
-import { RARITIES, isRarity } from "@/lib/rarities";
+import { GAMBLING_GAMES, GAME_INFO, MAX_SAFE, OVERRIDE_GAMES, nextText, outcomeText, ruleInputs, ruleSchema, type GamblingGame, type OverrideRule, type PlinkoSpot, type RuleInput } from "@/lib/overrides";
+import { RARITIES, isRarity, rarityRank } from "@/lib/rarities";
 import { createRequestId } from "@/lib/request-id";
 import { winningRule } from "@/lib/slots";
 import type { AdminAccount } from "@/lib/vault-admin";
+import { GiftPicker, MultiplierField, NO_GIFT, PlinkoPicker, SafePicker, giftJson, type GiftNote } from "./admin-override-parts";
 import { PlayerTools } from "./admin-players";
 import { FlashyDashboard, FxCounters, FxPanel, type FxCelebration } from "./admin-dashboard-fx";
 import type { GeodeMoment } from "./admin-dashboard-moments";
@@ -49,18 +51,26 @@ const rarityColor = (rarity: string | null | undefined) => (rarity && isRarity(r
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((value, i) => value === b[i]);
 const message = (error: unknown) => (error instanceof ApiError ? error.message : "Something went wrong. Nothing was changed.");
 
+const GAME_ICONS: Record<Override["game"], LucideIcon> = { loot: PackageOpen, slots: Coins, plinko: Triangle, crash: Rocket, mines: Bomb, towers: Building2 };
+/** The glow of a queued gambling result. */
+const RIGGED = "rgb(251 191 36)";
 const ROLE_LABEL: Record<AdminRole, string> = { owner: "Owner", admin: "Admin" };
 const STATUS_LABEL: Record<OverrideStatus, string> = { queued: "Queued", consumed: "Used", expired: "Expired", cancelled: "Cancelled" };
 const ACTION_LABEL: Record<string, string> = {
   admin_grant: "granted admin access",
   admin_role_change: "changed an admin role",
   admin_revoke: "revoked admin access",
-  loot_override_create: "queued a Lootbox override",
-  loot_override_cancel: "cancelled a Lootbox override",
-  loot_override_use: "used a Lootbox override",
-  slot_override_create: "queued a Coin Slots override",
-  slot_override_cancel: "cancelled a Coin Slots override",
-  slot_override_use: "used a Coin Slots override",
+  ...Object.fromEntries(
+    OVERRIDE_GAMES.flatMap((game) => {
+      const key = game === "slots" ? "slot" : game;
+      const name = `a ${GAME_INFO[game].label} override`;
+      return [
+        [`${key}_override_create`, `queued ${name}`],
+        [`${key}_override_cancel`, `cancelled ${name}`],
+        [`${key}_override_use`, `used ${name}`],
+      ];
+    }),
+  ),
   season_premium_grant: "granted Season Pass Premium",
   season_premium_revoke: "revoked Season Pass Premium",
   coins_grant: "gave coins",
@@ -75,10 +85,10 @@ const AUDIT_FILTERS = [
   { id: "all", label: "All" },
   { id: "admin", label: "Access" },
   { id: "loot", label: "Lootbox" },
-  { id: "slot", label: "Coin Slots" },
+  { id: "gambling", label: "Gambling" },
   { id: "player", label: "Players" },
 ] as const;
-const auditGroup = (action: string) => (/^(admin|loot|slot)_/.test(action) ? action.split("_")[0] : "player");
+const auditGroup = (action: string) => (/^(admin|loot)_/.test(action) ? action.split("_")[0] : action.includes("_override_") ? "gambling" : "player");
 
 /** The same win tiers as the machine, so the preview names a win the way the reels will. */
 function slotTier(multiplier: number, top: number) {
@@ -231,7 +241,7 @@ export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
     await save({ arcadeSound: next }, "Could not save the sound setting. It applies until you leave this page.");
   }
   const owner = state.me.role === "owner";
-  const overrides = [...state.loot, ...state.slots];
+  const { overrides } = state;
   const queued = overrides.filter((row) => row.status === "queued").length;
   const used = overrides.filter((row) => row.status === "consumed").length;
   const owners = state.admins.filter((admin) => admin.role === "owner").length;
@@ -331,7 +341,7 @@ export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
             title: "Overrides",
             slots: [
               { id: "loot", pose: "left", node: <LootOverridePanel state={state} ask={ask} target={target} /> },
-              { id: "slots", pose: "right", node: <SlotOverridePanel state={state} ask={ask} target={target} /> },
+              { id: "gambling", pose: "right", node: <GamblingOverridePanel state={state} ask={ask} target={target} /> },
               { id: "history", pose: "floor", node: <OverrideHistory state={state} /> },
             ],
           },
@@ -418,7 +428,7 @@ export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
 
       <div className="dash-grid">
         <LootOverridePanel state={state} ask={ask} target={target} />
-        <SlotOverridePanel state={state} ask={ask} target={target} />
+        <GamblingOverridePanel state={state} ask={ask} target={target} />
       </div>
       <div className="dash-grid dash-grid-split">
         <AdminAccess state={state} owner={owner} ask={ask} />
@@ -509,9 +519,43 @@ function ConfirmDialog({
 
 /* --------------------------------------------------------------------------- Overrides */
 
-function QueuedCard({ createdAt, expiresAt, onCancel, children }: { createdAt: string; expiresAt: string; onCancel: () => void; children: ReactNode }) {
-  const now = useNow(Date.parse(createdAt));
-  const left = Date.parse(expiresAt) - now;
+/** "Mythic or better", an item's name, or "Lowest rarity". */
+const lootText = (rule: OverrideRule) => (rule.mode === "item" ? itemName(rule.item ?? "") : rule.mode === "rarity" ? `${rarityLabel(rule.rarity)} or better` : "Lowest rarity");
+const caseText = (rule: OverrideRule) => (rule.case ? lootCaseInfo(rule.case).name : "Any case");
+const ruleText = (row: { game: Override["game"]; rule: OverrideRule }) => (row.game === "loot" ? lootText(row.rule) : outcomeText(row.game, row.rule));
+const coinsText = (value: number) => value.toLocaleString("en");
+
+/** A queued or used override in one line: symbols for Coin Slots, a rarity dot for Lootboxes, words for the rest. */
+function OverrideTitle({ row }: { row: Override }) {
+  const bets = row.results.filter((result) => result.bet !== undefined && !result.live);
+  const total = (key: "bet" | "payout") => bets.reduce((sum, result) => sum + (result[key] ?? 0), 0);
+  const color = row.rarity ?? row.rule.rarity;
+  return (
+    <>
+      {row.game === "loot" && color ? <span className="dash-chip-dot" style={{ "--rarity": rarityColor(color) } as CSSProperties} /> : null}
+      {row.rule.symbols ? <MiniSymbols symbols={row.rule.symbols} /> : null}
+      {ruleText(row)}
+      {bets.length ? (
+        <span className="font-normal text-muted-foreground">
+          bet {coinsText(total("bet"))} → {coinsText(total("payout"))}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function OverrideIcon({ game }: { game: Override["game"] }) {
+  const Icon = GAME_ICONS[game];
+  return (
+    <span className="dash-icon" data-kind={game === "loot" ? "loot" : "slot"}>
+      <Icon aria-hidden className="size-4" />
+    </span>
+  );
+}
+
+function QueuedCard({ row, onCancel, children }: { row: Override; onCancel: () => void; children: ReactNode }) {
+  const now = useNow(Date.parse(row.createdAt));
+  const left = Date.parse(row.expiresAt) - now;
   return (
     <div className="dash-queued">
       <div className="dash-queued-head">
@@ -526,7 +570,10 @@ function QueuedCard({ createdAt, expiresAt, onCancel, children }: { createdAt: s
         </Button>
       </div>
       {children}
-      <p className="dash-hint">Not applied yet. It waits for the next eligible attempt and is used exactly once.</p>
+      <p className="dash-hint">
+        Waits for the {nextText(row.game)}
+        {row.gift ? " · sends a gift note if they win" : " · stays secret"}
+      </p>
     </div>
   );
 }
@@ -612,30 +659,69 @@ function TargetPicker({ target, selfId }: { target: Target; selfId: string }) {
   );
 }
 
-function cancelOverride(ask: Ask, kind: "loot" | "slots", id: string, summary: string) {
+function cancelOverride(ask: Ask, row: Override) {
+  const { label, play } = GAME_INFO[row.game];
   ask({
     title: "Cancel this override?",
     label: "Cancel override",
     destructive: true,
-    moment: { kind: "fracture", kicker: kind === "loot" ? "Lootbox override" : "Coin Slots override", title: "Cancelled" },
+    moment: { kind: "fracture", kicker: `${label} override`, title: "Cancelled" },
     body: (
       <p>
-        {summary} The next {kind === "loot" ? "opening" : "spin"} uses the normal odds.
+        “{ruleText(row)}” won’t be applied{row.used ? " any more" : ""}. The next {play} uses the normal odds.
       </p>
     ),
     run: async () => {
-      await apiFetch("/api/admin/dashboard/overrides/cancel", { method: "POST", json: { kind, id } });
+      await apiFetch("/api/admin/dashboard/overrides/cancel", { method: "POST", json: { game: row.game, id: row.id } });
       return "Override cancelled.";
     },
   });
 }
 
+/** What every "Queue this override?" dialog repeats: the run, the note and when it expires. */
+function QueueSummary({ game, mode, giftNote, target }: { game: Override["game"]; mode: string; giftNote: GiftNote; target: Target }) {
+  const { gift, note } = giftJson(giftNote, mode);
+  return (
+    <>
+      <dl className="dash-summary">
+        <div>
+          <dt>For</dt>
+          <dd>
+            {whose(target)} {nextText(game)}, once
+          </dd>
+        </div>
+        <div>
+          <dt>Gift note</dt>
+          <dd>{gift ? (note ?? "Without a message") : "No, it stays secret"}</dd>
+        </div>
+      </dl>
+      <p>{expiry(target)}</p>
+    </>
+  );
+}
+const queuedFor = (state: AdminDashboardState, target: Target, game: Override["game"]) =>
+  state.overrides.find((row) => row.game === game && row.status === "queued" && row.playerId === (target.value?.id ?? state.me.id));
+const queueOverride = (id: string, input: RuleInput, giftNote: GiftNote, target: Target) =>
+  apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { id, ...input, ...giftJson(giftNote, input.rule.mode), player: target.value?.id } });
+
+const ANY_CASE = "any";
+const LOOT_WAYS = [
+  { id: "item", label: "Exact item" },
+  { id: "rarity", label: "Rarity or better" },
+  { id: "lose", label: "Lowest rarity" },
+] as const;
+
 function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState; ask: Ask; target: Target }) {
-  const [caseId, setCaseId] = useState(state.cases[0]?.id ?? "");
+  const [way, setWay] = useState<(typeof LOOT_WAYS)[number]["id"]>("item");
+  const [least, setLeast] = useState("mythic");
+  const [giftNote, setGiftNote] = useState(NO_GIFT);
+  const [chosenCase, setCaseId] = useState(state.cases[0]?.id ?? "");
   const [itemId, setItemId] = useState("");
   const [rarity, setRarity] = useState("all");
   const [query, setQuery] = useState("");
-  const queued = state.loot.find((row) => row.status === "queued" && row.playerId === (target.value?.id ?? state.me.id));
+  const queued = queuedFor(state, target, "loot");
+  // Only a rarity can apply to whichever case they open.
+  const caseId = way === "item" && chosenCase === ANY_CASE ? (state.cases[0]?.id ?? "") : chosenCase;
   const box = state.cases.find((entry) => entry.id === caseId);
   const pool: CaseItem[] = box?.items ?? [];
   const item = pool.find((entry) => entry.id === itemId);
@@ -651,68 +737,89 @@ function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState;
     setRarity("all");
   }
 
+  const anyCase = caseId === ANY_CASE;
+  const ladder = (anyCase ? [...new Set(state.cases.flatMap((entry) => entry.items.map((i) => i.rarity)))] : rarities).filter(isRarity).sort((a, b) => rarityRank(a) - rarityRank(b));
+  // A case without the chosen rarity falls back to its best one.
+  const floor = isRarity(least) && ladder.includes(least) ? least : ladder.at(-1);
+  const rule: Extract<RuleInput, { game: "loot" }>["rule"] | null =
+    way === "item" ? (box && item ? { mode: "item", case: box.id, item: item.id } : null) : way === "rarity" ? (floor ? { mode: "rarity", case: anyCase ? null : caseId, rarity: floor } : null) : { mode: "lose", case: anyCase ? null : caseId };
+
   function queue() {
-    if (!box || !item) return;
+    if (!rule) return;
     const id = createRequestId();
-    const caseName = lootCaseInfo(box.id).name;
+    const name = lootText(rule);
+    const color = rarityColor(rule.mode === "item" ? item?.rarity : rule.mode === "rarity" ? rule.rarity : ladder[0]);
     ask({
       title: "Queue this Lootbox override?",
       label: "Queue override",
-      moment: { kind: "gift", kicker: `Next ${caseName} reveals`, title: itemName(item.id), color: rarityColor(item.rarity) },
+      moment: { kind: "gift", kicker: `${caseText(rule)} · ${nextText("loot")}`, title: name, color },
       body: (
         <>
           <dl className="dash-summary">
             <div>
               <dt>Case</dt>
-              <dd>{caseName}</dd>
+              <dd>{caseText(rule)}</dd>
             </div>
             <div>
-              <dt>Item</dt>
+              <dt>Reveals</dt>
               <dd className="flex flex-wrap items-center gap-2">
-                {itemName(item.id)} <RarityPill rarity={item.rarity} />
+                {name} {rule.mode === "item" && item ? <RarityPill rarity={item.rarity} /> : null}
               </dd>
             </div>
-            <div>
-              <dt>Type</dt>
-              <dd>{itemType(item.id)}</dd>
-            </div>
           </dl>
-          <p>The first case of {whose(target)} next {caseName} opening reveals this item. Case cost, ownership and refunds work as usual. {expiry(target)}</p>
+          <QueueSummary game="loot" mode={rule.mode} giftNote={giftNote} target={target} />
+          <p>Case cost, ownership and refunds work as usual.</p>
         </>
       ),
       run: async () => {
-        await apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { kind: "loot", id, player: target.value?.id, case: box.id, item: item.id } });
+        await queueOverride(id, { game: "loot", rule }, giftNote, target);
         setItemId("");
-        return `Queued ${itemName(item.id)} for ${whose(target)} next ${caseName}.`;
+        return `Queued ${name} for ${whose(target)} ${nextText("loot")}.`;
       },
     });
   }
 
   return (
-    <Panel title="Next Lootbox opening" icon={<PackageOpen aria-hidden className="size-4" />} description="Pick the item a player’s next case opening reveals. Only them, only once; everyone else’s odds are unchanged.">
+    <Panel title="Next Lootbox opening" icon={<PackageOpen aria-hidden className="size-4" />} description="Pick what a player’s next case reveals. Only them, only once; everyone else’s odds are unchanged.">
       <TargetPicker target={target} selfId={state.me.id} />
       {queued ? (
-        <QueuedCard
-          createdAt={queued.createdAt}
-          expiresAt={queued.expiresAt}
-          onCancel={() => cancelOverride(ask, "loot", queued.id, `${itemName(queued.item)} from ${lootCaseInfo(queued.case).name} won’t be applied.`)}
-        >
-          <div className="dash-pick" style={{ "--rarity": rarityColor(queued.rarity) } as CSSProperties}>
-            <span className="dash-label">{target.value ? whose(target) : "Your"} next {lootCaseInfo(queued.case).name} reveals</span>
-            <p className="dash-pick-name">{itemName(queued.item)}</p>
-            <p className="dash-pick-meta">
-              <RarityPill rarity={queued.rarity} /> {itemType(queued.item)}
-            </p>
+        <QueuedCard row={queued} onCancel={() => cancelOverride(ask, queued)}>
+          <div className="dash-pick" style={{ "--rarity": rarityColor(queued.rarity ?? queued.rule.rarity) } as CSSProperties}>
+            <span className="dash-label">
+              {caseText(queued.rule)} · {target.value ? whose(target) : "your"} {nextText("loot")}
+            </span>
+            <p className="dash-pick-name">{lootText(queued.rule)}</p>
+            {queued.rule.item ? (
+              <p className="dash-pick-meta">
+                <RarityPill rarity={queued.rarity} /> {itemType(queued.rule.item)}
+              </p>
+            ) : null}
           </div>
-          <p className="dash-hint">Open it from Shop → Cases. The bulk-open tools don’t use overrides.</p>
+          <p className="dash-hint">Cases are opened in the Inventory. The bulk-open tools don’t use overrides.</p>
         </QueuedCard>
       ) : state.cases.length === 0 ? (
         <p className="dash-empty">No case can be opened right now.</p>
       ) : (
         <>
           <div className="dash-step">
-            <span className="dash-label">1 · Case</span>
+            <span className="dash-label">What it reveals</span>
+            <div className="dash-chips" role="group" aria-label="What it reveals">
+              {LOOT_WAYS.map((option) => (
+                <button key={option.id} type="button" className="dash-chip" aria-pressed={way === option.id} onClick={() => setWay(option.id)}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="dash-step">
+            <span className="dash-label">Case</span>
             <div className="dash-cases">
+              {way === "item" ? null : (
+                <button type="button" className="dash-case" aria-pressed={anyCase} onClick={() => pickCase(ANY_CASE)}>
+                  <span className="dash-case-name">Any case</span>
+                  <span className="dash-case-meta">whichever they open</span>
+                </button>
+              )}
               {state.cases.map((entry) => {
                 const info = lootCaseInfo(entry.id);
                 return (
@@ -735,8 +842,25 @@ function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState;
             </div>
           </div>
 
+          {way === "rarity" ? (
+            <div className="dash-step">
+              <span className="dash-label">At least</span>
+              <div className="dash-chips" role="group" aria-label="Lowest rarity allowed">
+                {ladder.map((value) => (
+                  <button key={value} type="button" className="dash-chip" aria-pressed={floor === value} onClick={() => setLeast(value)} style={{ "--rarity": rarityColor(value) } as CSSProperties}>
+                    <span className="dash-chip-dot" />
+                    {rarityLabel(value)}
+                  </button>
+                ))}
+              </div>
+              <p className="dash-hint">Anything from here up, at the case’s usual odds between them. If a case doesn’t go that high, its best rarity counts.</p>
+            </div>
+          ) : null}
+          {way === "lose" ? <p className="dash-hint">Every case gives its most common rarity.</p> : null}
+
+          {way === "item" ? (
           <div className="dash-step">
-            <span className="dash-label">2 · Item from this case’s pool</span>
+            <span className="dash-label">Item from this case’s pool</span>
             <div className="dash-search">
               <Search aria-hidden />
               <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search items" aria-label="Search items" />
@@ -774,8 +898,9 @@ function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState;
               </div>
             )}
           </div>
+          ) : null}
 
-          {item && box ? (
+          {way === "item" && item && box ? (
             <div className="dash-pick" key={item.id} style={{ "--rarity": rarityColor(item.rarity) } as CSSProperties}>
               <span className="dash-label">{target.value ? whose(target) : "Your"} next {lootCaseInfo(box.id).name} would reveal</span>
               <p className="dash-pick-name">{itemName(item.id)}</p>
@@ -784,8 +909,9 @@ function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState;
               </p>
             </div>
           ) : null}
-          <Button onClick={queue} disabled={!item}>
-            {item ? "Review and queue" : "Choose an item"}
+          <GiftPicker mode={way} sender={who(state.me.account).split("@")[0]} value={giftNote} onChange={setGiftNote} />
+          <Button onClick={queue} disabled={!rule}>
+            {rule ? "Review and queue" : "Choose an item"}
           </Button>
         </>
       )}
@@ -793,57 +919,116 @@ function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState;
   );
 }
 
-function SlotOverridePanel({ state, ask, target }: { state: AdminDashboardState; ask: Ask; target: Target }) {
+function GamblingOverridePanel({ state, ask, target }: { state: AdminDashboardState; ask: Ask; target: Target }) {
+  const [game, setGame] = useState<GamblingGame>("slots");
+  const [spot, setSpot] = useState<PlinkoSpot>("best");
+  const [amounts, setAmounts] = useState({ plinko: "10", crash: "25" });
+  const [climb, setClimb] = useState<{ safe: number; then: "normal" | "lose" }>({ safe: 5, then: "lose" });
+  const [giftNote, setGiftNote] = useState(NO_GIFT);
   const machine = state.machine;
   const choices = (machine?.reels ?? []).map((reel) => [...new Set(reel)]);
   const [picks, setPicks] = useState<string[]>(() => (machine?.reels ?? []).map((reel) => reel[0] ?? ""));
-  const queued = state.slots.find((row) => row.status === "queued" && row.playerId === (target.value?.id ?? state.me.id));
+  const queued = queuedFor(state, target, game);
   const top = Math.max(0, ...(machine?.paytable ?? []).map((rule) => rule.pays));
   const rule = machine ? winningRule(machine.paytable, picks) : null;
   const multiplier = rule?.pays ?? 0;
   const presets = machine ? slotPresets(machine, choices) : [];
 
+  /** The chosen settings as a rule, or null while a number is missing or out of range. */
+  function build(): RuleInput | null {
+    const rule =
+      game === "slots"
+        ? { mode: "stops", stops: picks.map((symbol, i) => machine?.reels[i].indexOf(symbol) ?? -1) }
+        : game === "plinko"
+          ? spot === "min"
+            ? { mode: spot, min: Number(amounts.plinko) }
+            : { mode: spot }
+          : game === "crash"
+            ? { mode: "point", point: Number(amounts.crash) }
+            : { mode: "safe", safe: Math.min(climb.safe, MAX_SAFE[game]), then: climb.then };
+    const parsed = ruleInputs[game].safeParse(rule);
+    return parsed.success ? ({ game, rule: parsed.data } as RuleInput) : null;
+  }
+  const input = build();
+  const mode = game === "plinko" ? spot : "";
+
   function queue() {
-    if (!machine) return;
-    const stops = picks.map((symbol, i) => machine.reels[i].indexOf(symbol));
-    if (stops.some((stop) => stop < 0)) return;
+    if (!input) return;
     const id = createRequestId();
-    const names = picks.map(symbolName).join(" · ");
+    const { label } = GAME_INFO[game];
     const chosen = [...picks];
+    const name = game === "slots" ? chosen.map(symbolName).join(" · ") : outcomeText(game, input.rule);
+    const next = nextText(game);
     ask({
-      title: "Queue this Coin Slots override?",
+      title: `Queue this ${label} override?`,
       label: "Queue override",
-      moment: { kind: "reels", symbols: chosen, kicker: "Next spin queued", title: multiplier > 0 ? `×${multiplier}` : "No win" },
+      moment:
+        game === "slots"
+          ? { kind: "reels", symbols: chosen, kicker: `${label} · ${next}`, title: multiplier > 0 ? `×${multiplier}` : "No win" }
+          : { kind: "gift", kicker: `${label} · ${next}`, title: name, color: RIGGED },
       body: (
         <>
-          <Payline symbols={chosen} hit={rule?.symbol} multiplier={multiplier} top={top} size="size-9" />
-          <p>
-            {target.value ? whose(target) : "Your"} next spin lands on {names}. {target.value ? "They" : "You"} still choose and pay the bet; the payout comes from the machine’s paytable. {expiry(target)}
-          </p>
+          {game === "slots" ? <Payline symbols={chosen} hit={rule?.symbol} multiplier={multiplier} top={top} size="size-9" /> : <p className="font-semibold text-foreground">{name}</p>}
+          <QueueSummary game={game} mode={input.rule.mode} giftNote={giftNote} target={target} />
+          <p>{target.value ? "They pick their" : "You pick your"} own bet and settings as usual; only the result is set.</p>
         </>
       ),
       run: async () => {
-        await apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { kind: "slots", id, player: target.value?.id, stops } });
-        return `Queued ${names} for ${whose(target)} next spin.`;
+        await queueOverride(id, input, giftNote, target);
+        return `Queued “${name}” for ${whose(target)} ${next}.`;
       },
     });
   }
 
   return (
-    <Panel title="Next Coin Slots spin" icon={<Coins aria-hidden className="size-4" />} description="Pick where a player’s next spin lands. Only them, only once; the paytable decides the payout.">
+    <Panel title="Next Gambling run" icon={<Coins aria-hidden className="size-4" />} description="Set the result of a player’s next run. Only them, only once; they pick their own bet and settings.">
       <TargetPicker target={target} selfId={state.me.id} />
+      <div className="dash-step">
+        <span className="dash-label">Game</span>
+        <div className="dash-chips" role="group" aria-label="Game">
+          {GAMBLING_GAMES.map((option) => {
+            const Icon = GAME_ICONS[option];
+            return (
+              <button key={option} type="button" className="dash-chip" aria-pressed={game === option} onClick={() => setGame(option)}>
+                <Icon aria-hidden className="size-3.5" /> {GAME_INFO[option].label}
+                {queuedFor(state, target, option) ? <span className="dash-chip-dot" title="Waiting" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       {queued ? (
-        <QueuedCard
-          createdAt={queued.createdAt}
-          expiresAt={queued.expiresAt}
-          onCancel={() => cancelOverride(ask, "slots", queued.id, `${queued.symbols.map(symbolName).join(" · ")} won’t be applied.`)}
-        >
-          <Payline symbols={queued.symbols} multiplier={queued.multiplier} top={top} size="size-9" />
+        <QueuedCard row={queued} onCancel={() => cancelOverride(ask, queued)}>
+          {queued.rule.symbols ? (
+            <Payline symbols={queued.rule.symbols} multiplier={queued.rule.multiplier ?? 0} top={top} size="size-9" />
+          ) : (
+            <div className="dash-pick" style={{ "--rarity": RIGGED } as CSSProperties}>
+              <span className="dash-label">
+                {target.value ? whose(target) : "Your"} {nextText(game)}
+              </span>
+              <p className="dash-pick-name">{outcomeText(game, queued.rule)}</p>
+            </div>
+          )}
         </QueuedCard>
-      ) : !machine ? (
+      ) : game === "slots" && !machine ? (
         <p className="dash-empty">Coin Slots is closed right now.</p>
       ) : (
         <>
+          {game === "plinko" ? <PlinkoPicker spot={spot} onChange={setSpot} /> : null}
+          {(game === "plinko" && spot === "min") || game === "crash" ? (
+            <MultiplierField
+              label={game === "plinko" ? "Pays at least" : "Crashes at"}
+              min={game === "plinko" ? 0.1 : 1}
+              value={amounts[game]}
+              valid={input !== null}
+              onChange={(next) => setAmounts((current) => ({ ...current, [game]: next }))}
+            />
+          ) : null}
+          {game === "mines" || game === "towers" ? (
+            <SafePicker game={game} max={MAX_SAFE[game]} safe={Math.min(climb.safe, MAX_SAFE[game])} then={climb.then} onChange={(safe, then) => setClimb({ safe, then })} />
+          ) : null}
+          {game === "slots" ? (
+          <>
           <div className="dash-step">
             <span className="dash-label">Quick picks</span>
             <div className="dash-presets">
@@ -884,7 +1069,12 @@ function SlotOverridePanel({ state, ask, target }: { state: AdminDashboardState;
           <div aria-live="polite">
             <Payline symbols={picks} hit={rule?.symbol} multiplier={multiplier} top={top} />
           </div>
-          <Button onClick={queue}>Review and queue</Button>
+          </>
+          ) : null}
+          <GiftPicker mode={mode} sender={who(state.me.account).split("@")[0]} value={giftNote} onChange={setGiftNote} />
+          <Button onClick={queue} disabled={!input}>
+            Review and queue
+          </Button>
         </>
       )}
     </Panel>
@@ -1107,7 +1297,7 @@ function GrantAccess({ admins, selfId, onGrant }: { admins: AdminDashboardState[
 /* --------------------------------------------------------------------------- History */
 
 function OverrideHistory({ state }: { state: AdminDashboardState }) {
-  const rows = [...state.loot, ...state.slots].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const rows = [...state.overrides].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <Panel title="Recent overrides" icon={<Clock aria-hidden className="size-4" />} description="Everything still waiting, then the last ones you queued. Used ones show what was actually recorded.">
       {rows.length === 0 ? (
@@ -1117,23 +1307,16 @@ function OverrideHistory({ state }: { state: AdminDashboardState }) {
           {rows.map((row) => (
             <li key={row.id} className="dash-row">
               <div className="dash-row-main">
-                <span className="dash-icon" data-kind={row.kind === "loot" ? "loot" : "slot"}>
-                  {row.kind === "loot" ? <PackageOpen aria-hidden className="size-4" /> : <Coins aria-hidden className="size-4" />}
-                </span>
+                <OverrideIcon game={row.game} />
                 <div className="dash-row-text">
-                  {row.kind === "loot" ? (
-                    <p className="dash-row-title">
-                      <span className="dash-chip-dot" style={{ "--rarity": rarityColor(row.rarity) } as CSSProperties} />
-                      {itemName(row.item)}
-                    </p>
-                  ) : (
-                    <p className="dash-row-title">
-                      <MiniSymbols symbols={row.symbols} />
-                      {row.status === "consumed" && row.bet !== null ? `bet ${row.bet.toLocaleString("en")} → ${(row.payout ?? 0).toLocaleString("en")}` : `×${row.multiplier}`}
-                    </p>
-                  )}
+                  <p className="dash-row-title">
+                    <OverrideTitle row={row} />
+                  </p>
                   <p className="dash-row-meta" suppressHydrationWarning>
-                    {[forPlayer(row, state.me.id), row.kind === "loot" ? lootCaseInfo(row.case).name : "Coin Slots", ""].filter((part, i) => part || i === 2).join(" · ")}
+                    {[forPlayer(row, state.me.id), row.game === "loot" ? caseText(row.rule) : GAME_INFO[row.game].label, row.plays > 1 ? `${row.used} of ${row.plays} used` : "", row.gift ? "gift note" : ""]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    {" · "}
                     {row.resolvedAt ? when(row.resolvedAt) : `queued ${when(row.createdAt)}`}
                   </p>
                 </div>
@@ -1155,9 +1338,18 @@ function auditDetail(action: string, details: Record<string, unknown>) {
   if (action.startsWith("loot_")) {
     const item = text("item");
     const box = text("case");
-    return [item && itemName(item), box && lootCaseInfo(box).name].filter(Boolean).join(" from ");
+    const rule = ruleSchema.safeParse(details);
+    return [item ? itemName(item) : rule.success ? lootText(rule.data) : "", box && lootCaseInfo(box).name].filter(Boolean).join(" from ");
   }
-  if (action === "slot_override_use") return `bet ${String(details.bet)} → paid ${String(details.payout)}`;
+  if (action.endsWith("_override_use")) {
+    const bet = `bet ${Number(details.bet ?? 0).toLocaleString("en")}`;
+    return details.payout === undefined ? bet : `${bet} → paid ${Number(details.payout).toLocaleString("en")}`;
+  }
+  if (action.includes("_override_")) {
+    const rule = ruleSchema.safeParse(details);
+    const game = action.split("_")[0].replace("slot", "slots") as GamblingGame;
+    return rule.success && rule.data.mode !== "stops" ? outcomeText(game, rule.data) : "";
+  }
   const count = (key: string) => Number(details[key] ?? 0).toLocaleString("en");
   if (action.startsWith("season_premium_")) return [text("season"), Number(details.refund) > 0 ? `refunded ${count("refund")} coins` : ""].filter(Boolean).join(" · ");
   if (action.startsWith("coins_")) return [`${count("amount")} coins`, text("reason")].filter(Boolean).join(" · ");
@@ -1189,15 +1381,16 @@ function AuditLog({ state }: { state: AdminDashboardState }) {
       ) : (
         <ol className="dash-list dash-scroll">
           {entries.map((entry) => {
-            const kind = entry.action.split("_")[0];
+            const group = auditGroup(entry.action);
+            const Icon = group === "admin" ? ShieldCheck : group === "player" ? Coins : GAME_ICONS[entry.action.split("_")[0].replace("slot", "slots") as Override["game"]];
             const self = entry.actor?.id && entry.actor.id === entry.target?.id;
             const detail = auditDetail(entry.action, entry.details);
             const symbols = Array.isArray(entry.details.symbols) ? entry.details.symbols.filter((s): s is string => typeof s === "string") : [];
             return (
               <li key={entry.id} className="dash-row">
                 <div className="dash-row-main">
-                  <span className="dash-icon" data-kind={kind}>
-                    {kind === "admin" ? <ShieldCheck aria-hidden className="size-4" /> : kind === "loot" ? <PackageOpen aria-hidden className="size-4" /> : <Coins aria-hidden className="size-4" />}
+                  <span className="dash-icon" data-kind={group === "gambling" ? "slot" : group}>
+                    <Icon aria-hidden className="size-4" />
                   </span>
                   <div className="dash-row-text">
                     <p className="dash-row-title font-normal">
@@ -1299,26 +1492,19 @@ function FxChart({ state }: { state: AdminDashboardState }) {
   );
 }
 
-function FxQueueRow({ row, selfId }: { row: AdminDashboardState["loot"][number] | AdminDashboardState["slots"][number]; selfId: string }) {
+function FxQueueRow({ row, selfId }: { row: Override; selfId: string }) {
   const now = useNow(Date.parse(row.createdAt));
   const left = Date.parse(row.expiresAt) - now;
   return (
     <li className="geo-row">
-      <span className="dash-icon" data-kind={row.kind === "loot" ? "loot" : "slot"}>
-        {row.kind === "loot" ? <PackageOpen aria-hidden className="size-4" /> : <Coins aria-hidden className="size-4" />}
-      </span>
+      <OverrideIcon game={row.game} />
       <span className="geo-row-main">
-        {row.kind === "loot" ? (
-          <span className="geo-row-title">
-            <span className="dash-chip-dot" style={{ "--rarity": rarityColor(row.rarity) } as CSSProperties} />
-            {itemName(row.item)}
-          </span>
-        ) : (
-          <span className="geo-row-title">
-            <MiniSymbols symbols={row.symbols} />×{row.multiplier}
-          </span>
-        )}
-        <span className="geo-row-meta">{[row.kind === "loot" ? lootCaseInfo(row.case).name : "Coin Slots", forPlayer(row, selfId)].filter(Boolean).join(" · ")}</span>
+        <span className="geo-row-title">
+          <OverrideTitle row={row} />
+        </span>
+        <span className="geo-row-meta">
+          {[row.game === "loot" ? caseText(row.rule) : GAME_INFO[row.game].label, row.plays > 1 ? `${row.used} of ${row.plays} used` : "", forPlayer(row, selfId)].filter(Boolean).join(" · ")}
+        </span>
       </span>
       <span className="geo-row-side" suppressHydrationWarning>
         {left > 0 ? `expires in ${countdown(left)}` : "expiring"}
@@ -1327,9 +1513,9 @@ function FxQueueRow({ row, selfId }: { row: AdminDashboardState["loot"][number] 
   );
 }
 
-/** What's queued for the admin's own next opening and spin. */
+/** Everything still waiting to be played, soonest to expire first. */
 function FxQueue({ state }: { state: AdminDashboardState }) {
-  const rows = [...state.loot, ...state.slots].filter((row) => row.status === "queued").sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+  const rows = state.overrides.filter((row) => row.status === "queued").sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
   return (
     <FxPanel
       kicker="Waiting for the next attempt"
@@ -1347,7 +1533,7 @@ function FxQueue({ state }: { state: AdminDashboardState }) {
           ))}
         </ul>
       ) : (
-        <p className="geo-empty">Nothing queued. Every Lootbox opening and Coin Slots spin uses the normal odds.</p>
+        <p className="geo-empty">Nothing queued. Every Lootbox and gambling game uses the normal odds.</p>
       )}
     </FxPanel>
   );

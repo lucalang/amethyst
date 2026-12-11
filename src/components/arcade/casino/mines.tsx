@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { Loader2, Minus, Plus, RotateCcw } from "lucide-react";
 import { ArcadeProvider } from "@/components/arcade/game-shell";
 import { Button } from "@/components/ui/button";
+import { showGift } from "@/components/arcade/gift-note";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { CASINO_BETS, fmtCoins, fmtMultiplier, MINES_BETS, MINES_MAX_PAYOUT, MINES_TILES, minesChance, minesMultiplier, minesPayout, oneIn, type MinesResult, type MinesRound, type MinesState } from "@/lib/casino";
 import { announceBalance, BetPicker, CasinoHeader, CasinoLayout, coins, RecentList, SessionStats, signed, useCasinoSession, useCasinoSound, type RecentRow } from "./casino-ui";
@@ -47,6 +48,7 @@ function MinesGame({ state, history: initialHistory }: Props) {
     if (result.status !== "active") {
       announceBalance(result.balance);
       record(result.roundId, result.net, result.status === "cashed" ? result.multiplier : 0);
+      showGift(result.gift);
       setHistory((h) =>
         [
           { id: result.roundId, bet: result.bet, mineCount: result.mineCount, safe: result.revealed.length - (result.status === "lost" ? 1 : 0), multiplier: result.multiplier, payout: result.payout, lost: result.status === "lost" },

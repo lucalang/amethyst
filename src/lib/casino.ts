@@ -3,6 +3,7 @@
  * The database settles every round (supabase/migrations/20261222003200_plinko_crash_mines.sql); the
  * formulas here mirror it so the pages can show exact odds and animate what the server decided.
  */
+import type { Gift } from "@/lib/overrides";
 
 /** The bets every casino game accepts (the database checks the same list). */
 export const CASINO_BETS = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000] as const;
@@ -37,7 +38,7 @@ export type PlinkoDrop = {
   balanceAfter: number;
   createdAt: string;
 };
-export type PlinkoDropResult = PlinkoDrop & { replay: boolean; balance: number };
+export type PlinkoDropResult = PlinkoDrop & { replay: boolean; balance: number; gift?: Gift | null };
 
 export const boardKey = (rows: number, risk: string) => `${rows}-${risk}`;
 
@@ -91,6 +92,7 @@ export type CrashRound = {
   net: number;
   balanceAfter: number | null;
   serverNow: string;
+  gift?: Gift | null;
 };
 export type CrashResult = CrashRound & { balance: number; replay?: boolean };
 export type CrashState = { balance: number; serverNow: string; round: CrashRound | null };
@@ -129,7 +131,7 @@ export type MinesRound = {
   balanceAfter: number | null;
   createdAt: string;
 };
-export type MinesResult = MinesRound & { balance: number; replay?: boolean };
+export type MinesResult = MinesRound & { balance: number; replay?: boolean; gift?: Gift | null };
 export type MinesState = { balance: number; round: MinesRound | null };
 
 /** The multiplier after `safe` safe picks with `mines` mines, rounded down to 0.01 like the server. */
@@ -179,7 +181,7 @@ export type TowersRound = {
   balanceAfter: number | null;
   createdAt: string;
 };
-export type TowersResult = TowersRound & { balance: number; replay?: boolean };
+export type TowersResult = TowersRound & { balance: number; replay?: boolean; gift?: Gift | null };
 export type TowersState = { balance: number; round: TowersRound | null };
 
 /** The multiplier after climbing `floors` floors, rounded down to 0.01 like the server. */

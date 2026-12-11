@@ -60,10 +60,24 @@ const RELEASES: readonly Release[] = [
       { kind: "new", feature: "Flutter", text: "Five stages, a new one every 25 pillars, plus bubbles to pick up and a ghost of your best Daily run." },
       { kind: "improved", feature: "Arcade sounds", text: "New sounds made for each game: real munching in Snake, wet slices in Fruit Slice, horns and drums in Front Wars." },
       { kind: "improved", feature: "End screens", text: "Your score counts up, shows how close you came to your best and lists what you earned." },
+      { kind: "new", feature: "Overrides for every gambling game", text: "Admins can set the exact result of a Plinko, Crash, Mines or Towers run too, with a gift note." },
       { kind: "fixed", feature: "Guess The Size", text: "Answers can be submitted again, with the button always in view." },
     ],
     details: {
       new: [
+        {
+          title: "Overrides for every gambling game",
+          body: "In the Admin Dashboard, admins can set the result of their own or another player’s next run.",
+          points: [
+            "Plinko, Crash, Mines and Towers join Coin Slots and Lootboxes.",
+            "Set the result: where the ball lands, when the rocket crashes, or how many tiles and floors are safe.",
+            "Lootboxes can promise a rarity or better, from one case or whichever case is opened next.",
+            "Each override covers exactly one run. The player still picks their own bet and settings.",
+            "Keep it secret, or send a gift note that appears if they win.",
+          ],
+          where: "Admin Dashboard → Overrides",
+          link: { href: "/admin-dashboard", label: "Open the Admin Dashboard" },
+        },
         {
           title: "Flutter stages",
           body: "The sky changes as you fly, and each stage adds a twist. It’s all part of the normal game.",

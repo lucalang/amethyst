@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { ArcadeProvider, useArcade } from "@/components/arcade/game-shell";
 import { Button } from "@/components/ui/button";
+import { showGift } from "@/components/arcade/gift-note";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import {
   CASINO_BETS,
@@ -97,6 +98,7 @@ function CrashGame({ state, history: initialHistory }: Props) {
         );
         if (result.status === "cashed") play(result.cashedAt! >= 10 ? "big" : result.cashedAt! >= 2 ? "win" : "small");
         record(result.roundId, result.net, result.cashedAt ?? 0);
+        showGift(result.gift);
       }
     },
     [play, record],

@@ -2,6 +2,7 @@ import * as z from "zod";
 import { NO_BOOST, boostSchema } from "@/lib/boosters";
 import { frameCaseId } from "@/lib/frames";
 import { INVENTORY_TYPES, INVENTORY_TYPE_LABELS, type InventoryType } from "@/lib/inventory";
+import { giftSchema } from "@/lib/overrides";
 import { RARITY_IDS } from "@/lib/rarities";
 
 /**
@@ -64,6 +65,8 @@ export const openingSchema = z.object({
   remaining: z.number().int().optional(),
   /** Booster state after the opening (open responses only). */
   boost: boostSchema.optional(),
+  /** The note sent along with a gifted pull (open responses only). */
+  gift: giftSchema.nullish(),
 });
 const tierSchema = z.object({
   rarity,
