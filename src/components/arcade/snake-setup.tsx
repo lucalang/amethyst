@@ -1,13 +1,15 @@
 "use client";
 
-import { memo, useEffect, useRef, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { memo, useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
 import {
   ArrowLeftRight,
   Bird,
   Blender,
+  Bot,
   Bomb,
   BrickWall,
   Contrast,
+  Fence,
   Flashlight,
   Flower2,
   Gamepad2,
@@ -25,6 +27,7 @@ import {
   Package,
   Plus,
   Rabbit,
+  Shrink,
   Skull,
   Timer,
   Trophy,
@@ -36,7 +39,6 @@ import {
   FRUIT_COUNT,
   SNAKE_FRUIT_IDS,
   SNAKE_FRUIT_LABELS,
-  SNAKE_MODE_IDS,
   SNAKE_MODES,
   SNAKE_SIZE_IDS,
   SNAKE_SIZES,
@@ -91,8 +93,22 @@ const MODE_LOOK: Record<SnakeMode, { icon: Icon; color: string }> = {
   dimension: { icon: Layers, color: "#2dd4bf" },
   minesweeper: { icon: Bomb, color: "#ff6a2e" },
   timed: { icon: Timer, color: "#60a5fa" },
+  rival: { icon: Bot, color: "#f87171" },
+  shrink: { icon: Shrink, color: "#fb923c" },
+  maze: { icon: Fence, color: "#c08457" },
   blender: { icon: Blender, color: "#f472b6" },
 };
+
+/** The accent color of a mode, as its Setup tile shows it. */
+export const modeColor = (mode: SnakeMode) => MODE_LOOK[mode].color;
+
+/** Modes grouped by what they change, in the order the Setup panel shows them; every mode appears once. */
+const MODE_GROUPS: { label: string; modes: SnakeMode[] }[] = [
+  { label: "Rules", modes: ["classic", "wrap", "peace", "timed", "blender"] },
+  { label: "Board", modes: ["obstacles", "maze", "wall", "portal", "minesweeper", "light", "dimension"] },
+  { label: "Snake", modes: ["twin", "yinyang", "cheese", "ghost", "statue", "shrink", "rival"] },
+  { label: "Fruit", modes: ["winged", "key", "sokoban", "poison"] },
+];
 
 export function ModeIcon({ mode, className }: { mode: SnakeMode; className?: string }) {
   const { icon: Glyph, color } = MODE_LOOK[mode];
@@ -107,7 +123,7 @@ const SPEED_LOOK: Record<SnakeSpeed, { icon: Icon; color: string }> = {
 
 /** A board-size glyph: more lines for bigger boards. */
 function SizeIcon({ size, className }: { size: SnakeSize; className?: string }) {
-  const n = { small: 2, medium: 3, large: 4 }[size];
+  const n = { small: 2, medium: 3, large: 4, huge: 5 }[size];
   const lines = Array.from({ length: n - 1 }, (_, i) => 4 + ((i + 1) * 16) / n);
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden className={className}>
@@ -181,6 +197,56 @@ function Group({ title, value, children }: { title: string; value: ReactNode; ch
   );
 }
 
+type SetupTab = "mode" | "fruit" | "board";
+
+/** The picked mode spelled out: its icon, name and rule, or the modes in a Blender mix. */
+function ModeCard({ setup, best }: { setup: SnakeSetup; best: number | undefined }) {
+  const blending = setup.mode === "blender";
+  const mix = activeModes(setup);
+  const look = MODE_LOOK[setup.mode];
+  return (
+    <div
+      className="relative flex min-h-[5.75rem] items-center gap-3 overflow-hidden rounded-xl border p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.07)]"
+      style={{
+        borderColor: `color-mix(in oklab, ${look.color} 40%, transparent)`,
+        background: `radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, ${look.color} 22%, transparent), transparent 60%), rgb(0 0 0 / 0.2)`,
+      }}
+    >
+      <span
+        className="grid size-14 shrink-0 place-items-center rounded-xl border shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_6px_14px_-6px_rgb(0_0_0/0.7)]"
+        style={{ borderColor: `color-mix(in oklab, ${look.color} 50%, transparent)`, backgroundColor: `color-mix(in oklab, ${look.color} 22%, rgb(0 0 0 / 0.35))` }}
+      >
+        <look.icon aria-hidden className="size-7" style={{ color: look.color }} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-base font-bold tracking-tight">{blending ? "Blender" : SNAKE_MODES[setup.mode].label}</p>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/25 bg-amber-400/12 px-2 py-0.5 text-xs font-semibold text-amber-300 tabular-nums" aria-label={best ? `Best here ${best}` : "No best here yet"}>
+            <Trophy aria-hidden className="size-3.5" />
+            {best ?? "–"}
+          </span>
+        </div>
+        {blending ? (
+          mix.length ? (
+            <p className="mt-0.5 flex flex-wrap gap-1">
+              {mix.map((mode) => (
+                <span key={mode} className="inline-flex items-center gap-1 rounded-md bg-white/[0.07] px-1.5 py-0.5 text-xs">
+                  <ModeIcon mode={mode} className="size-3" />
+                  {SNAKE_MODES[mode].label}
+                </span>
+              ))}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">Pick the modes to mix below.</p>
+          )
+        ) : (
+          <p className="text-xs text-pretty text-muted-foreground">{SNAKE_MODES[setup.mode].tip}.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Mode, fruit, fruit amount, board size and speed. Changes wait for the next round while one is under way. */
 export const SnakeSetupPanel = memo(function SnakeSetupPanel({
   setup,
@@ -201,6 +267,7 @@ export const SnakeSetupPanel = memo(function SnakeSetupPanel({
   const best = records[snakeVariant(setup)];
   const count = setup.fruitCount;
   const blending = setup.mode === "blender";
+  const [tab, setTab] = useState<SetupTab>("mode");
 
   function pickMode(mode: SnakeMode) {
     if (!blending) return update({ mode });
@@ -212,78 +279,109 @@ export const SnakeSetupPanel = memo(function SnakeSetupPanel({
     update({ blend: BLEND_MODE_IDS.filter((m) => m === blendMode || setup.blend.includes(m)) });
   }
 
+  const tabs: { id: SetupTab; label: string; value: string }[] = [
+    { id: "mode", label: blending ? "Blender" : "Mode", value: blending ? `${setup.blend.length} mixed` : SNAKE_MODES[setup.mode].label },
+    { id: "fruit", label: "Fruit", value: `${SNAKE_FRUIT_LABELS[setup.fruit]} × ${count}` },
+    { id: "board", label: "Board", value: `${SNAKE_SIZES[setup.size].label} · ${SNAKE_SPEEDS[setup.speed].label}` },
+  ];
+
   return (
-    <section aria-labelledby="snake-setup-title" className="rounded-2xl border-2 border-border bg-surface/40 p-3.5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="snake-setup-title" className="text-base font-semibold">
-          Setup
-        </h2>
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/12 px-2 py-0.5 text-xs font-semibold text-amber-300 tabular-nums" aria-label={best ? `Best here ${best}` : "No best here yet"}>
-          <Trophy aria-hidden className="size-3.5" />
-          {best ?? "–"}
-        </span>
-      </div>
+    <section
+      aria-labelledby="snake-setup-title"
+      className="flex flex-col gap-3 rounded-2xl border border-white/[0.09] bg-[linear-gradient(180deg,rgb(255_255_255/0.045),rgb(255_255_255/0.015))] p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_18px_40px_-24px_rgb(0_0_0/0.8)]"
+    >
+      <h2 id="snake-setup-title" className="sr-only">
+        Setup
+      </h2>
+      <ModeCard setup={setup} best={best} />
       {locked || waiting ? (
-        <p className="mb-3 flex items-center gap-1.5 rounded-lg bg-amethyst/10 px-2.5 py-1.5 text-xs text-foreground">
+        <p className="-mt-1 flex items-center gap-1.5 rounded-lg bg-amethyst/10 px-2.5 py-1.5 text-xs text-foreground">
           {locked ? <Lock aria-hidden className="size-3.5" /> : <Hourglass aria-hidden className="size-3.5" />}
           {locked ? "Locked during a round" : "Applies next round"}
         </p>
       ) : null}
-      <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
-        <Group title={blending ? "Blender" : "Mode"} value={setupTitle(setup)}>
-          <div className="grid grid-cols-5 gap-1.5" role={blending ? "group" : "radiogroup"} aria-label={blending ? "Modes to mix" : "Mode"}>
-            {SNAKE_MODE_IDS.map((mode) => {
-              const look = MODE_LOOK[mode];
-              const info = SNAKE_MODES[mode];
-              const inMix = blending && mode !== "classic" && mode !== "blender" && setup.blend.includes(mode as BlendMode);
-              const selected = blending ? mode === "blender" || inMix : setup.mode === mode;
-              const reason = !blending || inMix || mode === "blender" ? null : mode === "classic" ? "Pick the modes to mix" : blendClash(setup.blend, mode as BlendMode);
-              const tip = reason ?? (mode === "blender" && blending ? "Click to stop mixing" : blending && mode !== "blender" ? (inMix ? "In the mix" : `Add: ${info.tip}`) : info.tip);
-              return (
-                <Tip key={mode} label={info.label} tip={tip}>
-                  <button
-                    type="button"
-                    {...(blending ? (mode === "blender" ? { "aria-pressed": true } : { "aria-pressed": inMix }) : { role: "radio", "aria-checked": selected })}
-                    aria-label={info.label}
-                    aria-disabled={reason ? true : undefined}
-                    className={cn(tile, "aspect-square")}
-                    style={selected ? picked(look.color) : undefined}
-                    onClick={() => pickMode(mode)}
-                  >
-                    <look.icon aria-hidden className="size-6" style={{ color: look.color }} />
-                    {mode === "blender" && blending && setup.blend.length ? (
-                      <span className="absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full bg-pink-400 text-[0.6rem] font-bold text-black tabular-nums">{setup.blend.length}</span>
-                    ) : null}
-                  </button>
-                </Tip>
-              );
-            })}
+      <div role="tablist" aria-label="Setup sections" className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.07] bg-black/25 p-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`snake-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="snake-tab-panel"
+            className="flex min-w-0 flex-col items-center rounded-lg px-1.5 py-1 text-muted-foreground transition-[background-color,color,box-shadow] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-selected:bg-white/[0.09] aria-selected:text-foreground aria-selected:shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_2px_6px_-2px_rgb(0_0_0/0.6)] motion-reduce:transition-none"
+            onClick={() => setTab(t.id)}
+          >
+            <span className="text-xs font-semibold">{t.label}</span>
+            <span className="max-w-full truncate text-[0.65rem] opacity-75">{t.value}</span>
+          </button>
+        ))}
+      </div>
+      <fieldset id="snake-tab-panel" role="tabpanel" aria-labelledby={`snake-tab-${tab}`} disabled={locked} className="flex min-w-0 flex-col gap-4">
+        {tab === "mode" ? (
+          <div className="flex flex-col gap-2" role={blending ? "group" : "radiogroup"} aria-label={blending ? "Modes to mix" : "Mode"}>
+            {MODE_GROUPS.map((group) => (
+              <div key={group.label} className="flex flex-col gap-1">
+                <span className="text-[0.7rem] font-medium text-muted-foreground">{group.label}</span>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {group.modes.map((mode) => {
+                    const look = MODE_LOOK[mode];
+                    const info = SNAKE_MODES[mode];
+                    const inMix = blending && mode !== "classic" && mode !== "blender" && setup.blend.includes(mode as BlendMode);
+                    const selected = blending ? mode === "blender" || inMix : setup.mode === mode;
+                    const reason = !blending || inMix || mode === "blender" ? null : mode === "classic" ? "Pick the modes to mix" : blendClash(setup.blend, mode as BlendMode);
+                    const tip = reason ?? (mode === "blender" && blending ? "Click to stop mixing" : blending && mode !== "blender" ? (inMix ? "In the mix" : `Add: ${info.tip}`) : info.tip);
+                    return (
+                      <Tip key={mode} label={info.label} tip={tip}>
+                        <button
+                          type="button"
+                          {...(blending ? (mode === "blender" ? { "aria-pressed": true } : { "aria-pressed": inMix }) : { role: "radio", "aria-checked": selected })}
+                          aria-label={info.label}
+                          aria-disabled={reason ? true : undefined}
+                          className={cn(tile, "aspect-square")}
+                          style={selected ? picked(look.color) : undefined}
+                          onClick={() => pickMode(mode)}
+                        >
+                          <look.icon aria-hidden className="size-5" style={{ color: look.color }} />
+                          {mode === "blender" && blending && setup.blend.length ? (
+                            <span className="absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full bg-pink-400 text-[0.6rem] font-bold text-black tabular-nums">{setup.blend.length}</span>
+                          ) : null}
+                        </button>
+                      </Tip>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
-        </Group>
+        ) : null}
 
+        {tab === "fruit" ? (
         <Group title="Fruit" value={SNAKE_FRUIT_LABELS[setup.fruit]}>
-          <div className="grid grid-cols-8 gap-1.5" role="radiogroup" aria-label="Fruit">
+          <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Fruit">
             {SNAKE_FRUIT_IDS.map((fruit) => (
-              <Tip key={fruit} label={SNAKE_FRUIT_LABELS[fruit]} tip={fruit === "salad" ? "A mix of every fruit" : undefined}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={setup.fruit === fruit}
-                  aria-label={SNAKE_FRUIT_LABELS[fruit]}
-                  className={cn(tile, "aspect-square")}
-                  style={setup.fruit === fruit ? picked("#ffd54a") : undefined}
-                  onClick={() => update({ fruit })}
-                >
-                  <FruitIcon fruit={fruit} size={26} />
-                </button>
-              </Tip>
+              <button
+                key={fruit}
+                type="button"
+                role="radio"
+                aria-checked={setup.fruit === fruit}
+                title={fruit === "salad" ? "A mix of every fruit" : undefined}
+                className={cn(tile, "h-16 content-center gap-0.5")}
+                style={setup.fruit === fruit ? picked("#ffd54a") : undefined}
+                onClick={() => update({ fruit })}
+              >
+                <FruitIcon fruit={fruit} size={28} />
+                <span className="text-[0.65rem] font-medium">{SNAKE_FRUIT_LABELS[fruit]}</span>
+              </button>
             ))}
           </div>
         </Group>
+        ) : null}
 
-        <div className="grid grid-cols-2 gap-4">
-          <Group title="Board" value={SNAKE_SIZES[setup.size].label}>
-            <div className="flex gap-1.5" role="radiogroup" aria-label="Board size">
+        {tab === "board" ? (
+        <div className="flex flex-col gap-4">
+          <Group title="Size" value={`${SNAKE_SIZES[setup.size].grid} × ${SNAKE_SIZES[setup.size].grid}`}>
+            <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Board size">
               {SNAKE_SIZE_IDS.map((size) => {
                 const { label, grid } = SNAKE_SIZES[size];
                 return (
@@ -293,11 +391,12 @@ export const SnakeSetupPanel = memo(function SnakeSetupPanel({
                       role="radio"
                       aria-checked={setup.size === size}
                       aria-label={`${label}, ${grid} by ${grid}`}
-                      className={cn(tile, "size-10")}
+                      className={cn(tile, "h-16 content-center gap-1")}
                       style={setup.size === size ? picked("#4fcf6a") : undefined}
                       onClick={() => update({ size })}
                     >
                       <SizeIcon size={size} className="size-6" />
+                      <span className="text-[0.65rem] font-medium">{label}</span>
                     </button>
                   </Tip>
                 );
@@ -306,7 +405,7 @@ export const SnakeSetupPanel = memo(function SnakeSetupPanel({
           </Group>
 
           <Group title="Speed" value={SNAKE_SPEEDS[setup.speed].label}>
-            <div className="flex gap-1.5" role="radiogroup" aria-label="Speed">
+            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Speed">
               {SNAKE_SPEED_IDS.map((speed) => {
                 const { label, tip } = SNAKE_SPEEDS[speed];
                 const look = SPEED_LOOK[speed];
@@ -317,11 +416,12 @@ export const SnakeSetupPanel = memo(function SnakeSetupPanel({
                       role="radio"
                       aria-checked={setup.speed === speed}
                       aria-label={`${label} speed`}
-                      className={cn(tile, "size-10")}
+                      className={cn(tile, "h-16 content-center gap-1")}
                       style={setup.speed === speed ? picked(look.color) : undefined}
                       onClick={() => update({ speed })}
                     >
                       <look.icon aria-hidden className="size-6" style={{ color: look.color }} />
+                      <span className="text-[0.65rem] font-medium">{label}</span>
                     </button>
                   </Tip>
                 );
@@ -329,8 +429,10 @@ export const SnakeSetupPanel = memo(function SnakeSetupPanel({
             </div>
           </Group>
         </div>
+        ) : null}
 
-        <Group title="Amount" value={`× ${count}`}>
+        {tab === "fruit" ? (
+        <Group title="On the board" value={`${count} at a time`}>
             <div className="flex flex-col gap-1.5">
               <div className="flex h-10 items-center justify-between rounded-xl border-2 border-border bg-surface/50">
                 <button
@@ -375,6 +477,7 @@ export const SnakeSetupPanel = memo(function SnakeSetupPanel({
               </div>
             </div>
           </Group>
+        ) : null}
       </fieldset>
     </section>
   );

@@ -4,11 +4,11 @@
   position: relative;
   container-type: inline-size;
   margin-inline: auto;
-  /* --stage-fit (set by GameShell) is the height left below the board's top, so the whole board is on screen. */
+  /* --stage-fit (set by GameShell) is the height left below the board's top, so the whole board is on screen; --stage-below reserves room for controls under it. */
   width: min(
     100%,
     calc(var(--stage-h, min(70dvh, 46rem)) * var(--stage-ratio, 1)),
-    calc(var(--stage-fit, 100dvh) * var(--stage-ratio, 1))
+    calc((var(--stage-fit, 100dvh) - var(--stage-below, 0px)) * var(--stage-ratio, 1))
   );
   aspect-ratio: var(--stage-ratio, 1);
 }
@@ -70,26 +70,26 @@
   background: var(--background);
   color: var(--foreground);
 }
-/* Snake: a fresh lawn around the sunny board. */
+/* Snake: a rich emerald felt with a mint accent, so the sunny board stands out. */
 [data-game-skin="snake"] {
-  --background: #a9d67c;
-  --surface: #c3e6a0;
-  --surface-raised: #d8f1bd;
-  --foreground: #1c3512;
-  --muted-foreground: #385427;
-  --amethyst: #2f6f22;
-  --amethyst-foreground: #ffffff;
-  --rose: #c8402a;
-  --rose-foreground: #ffffff;
-  --destructive: #a82c1a;
-  --ink-rgb: 28 53 18;
-  --paper-rgb: 235 250 215;
-  --accent-rgb: 47 111 34;
-  --rose-rgb: 200 64 42;
-  --shadow-rgb: 28 53 18;
-  --shadow-alpha: 0.35;
-  --theme-dark: 0;
-  color-scheme: light;
+  --background: #1d5a3c;
+  --surface: #236646;
+  --surface-raised: #2a7350;
+  --foreground: #f0faf3;
+  --muted-foreground: #b9dcc7;
+  --amethyst: #8ff0bf;
+  --amethyst-foreground: #06281a;
+  --rose: #ff7a66;
+  --rose-foreground: #2a0703;
+  --destructive: #ff9a8a;
+  --ink-rgb: 255 255 255;
+  --paper-rgb: 29 90 60;
+  --accent-rgb: 143 240 191;
+  --rose-rgb: 255 107 94;
+  --shadow-rgb: 0 0 0;
+  --shadow-alpha: 0.75;
+  --theme-dark: 1;
+  color-scheme: dark;
 }
 /* Who Am I?: a gem-lit night parlor. */
 [data-game-skin="who-am-i"] {

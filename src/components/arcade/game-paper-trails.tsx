@@ -3,6 +3,8 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { MotionLevel } from "@/lib/preferences";
 import { observeCanvas, startLoop, toRgb, withAlpha, type CanvasSize } from "./engine";
 import { useArcadeRun } from "./coin-reward";
@@ -10,6 +12,7 @@ import { EndScreen } from "./end-screen";
 import { useCompetitionLock } from "./competition";
 import { focusQuietly, GameOverlay, GameShell, Stat, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import type { SoundName } from "./sound";
+import { useLocalStorageValue, writeLocal } from "@/components/workspace/client-utils";
 import { ARENA, WIN_SHARE, createArena, seededRandom, share, stepArena, type Arena, type DeathReason, type Racer } from "./paper-trails/arena";
 import {
   botSkins,
@@ -498,6 +501,20 @@ const ARROWS: Record<string, [number, number]> = {
   D: [1, 0],
 };
 
+type Steering = "mouse" | "keys";
+const STEERING_KEY = "paper-trails-steer";
+
+/**
+ * False only on phones; laptops (touchscreen or not), desktops and tablets with keyboards count as computers. The game is loaded
+ * on the client only, so this is read once, straight away.
+ */
+function isComputer() {
+  if (typeof window === "undefined") return false;
+  // Touchscreen laptops report touch too, so only a small touch screen (a phone) counts as touch-only.
+  const touchOnly = navigator.maxTouchPoints > 0 && Math.min(window.screen.width, window.screen.height) < 600;
+  return !touchOnly;
+}
+
 export default function GamePaperTrails({ records: initialRecords }: { records: Record<string, number> }) {
   const { play, effects, rootRef, look } = useArcade();
   const theme = useMemo(() => paperTrailsTheme(look), [look]);
@@ -509,6 +526,16 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
   const held = useRef(new Set<string>());
   const touch = useRef<{ x: number; y: number; id: number } | null>(null);
   const lastMouse = useRef<{ x: number; y: number } | null>(null);
+  // On a computer the player picks mouse or keys; with keys the mouse never steers, so a nudge can’t cost a run.
+  const [finePointer] = useState(isComputer);
+  const storedSteering = useLocalStorageValue(STEERING_KEY);
+  const [pickedSteering, setPickedSteering] = useState<Steering | null>(null);
+  const steering: Steering = pickedSteering ?? (storedSteering === "keys" ? "keys" : "mouse");
+  const mouseSteers = !finePointer || steering === "mouse";
+  function chooseSteering(next: Steering) {
+    setPickedSteering(next);
+    writeLocal(STEERING_KEY, next);
+  }
   const [phase, setPhase] = useState<Phase>("ready");
   const [hud, setHud] = useState<Hud>({ share: 0, peak: 0, kills: 0, rank: 1, score: 0 });
   const [result, setResult] = useState<PaperTrailsResult | null>(null);
@@ -623,6 +650,7 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
     // A tap starts the first run; a finished run restarts only from its button, so its result can't be skipped by accident.
     if (game.phase === "ready") game.press();
     if (event.pointerType === "mouse") {
+      if (!mouseSteers) return;
       game.aimAt(event.clientX, event.clientY);
       return;
     }
@@ -633,6 +661,7 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
     const game = gameRef.current;
     if (!game) return;
     if (event.pointerType === "mouse") {
+      if (!mouseSteers) return;
       // The mouse steers only while it moves, so arrow keys still work with the pointer resting on the board.
       const last = lastMouse.current;
       if (last && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 4) return;
@@ -667,6 +696,22 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
           <Stat label="Best" value={Math.max(best, hud.score).toLocaleString("en")} highlight={hud.score > 0 && hud.score >= best} />
           <Stat label="Rank" value={`#${hud.rank}`} className="hidden sm:flex" />
           <Stat label="Cuts" value={hud.kills} />
+          {finePointer ? (
+            <div role="group" aria-label="Steer with" className="ml-auto flex items-center gap-1 self-center">
+              <span className="mr-0.5 text-xs text-muted-foreground">Steer</span>
+              {([
+                ["mouse", "Mouse", "Steer toward the mouse pointer (keys work too)"],
+                ["keys", "Keys", "Arrow keys or WASD only; the mouse never steers"],
+              ] as const).map(([id, label, title]) => (
+                <Button key={id} size="sm" variant={steering === id ? "default" : "outline"} className="h-8 px-2.5" aria-pressed={steering === id} title={title} onClick={() => {
+                  chooseSteering(id);
+                  canvasRef.current?.focus({ preventScroll: true });
+                }}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+          ) : null}
         </>
       }
       actions={
@@ -690,11 +735,31 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
           onPointerCancel={() => (touch.current = null)}
           onContextMenu={(event) => event.preventDefault()}
         />
+        {/* Asked each time Paper Trails opens on a computer: mouse or keys, with the last choice highlighted. */}
+        <SteeringDialog open={finePointer && phase === "ready" && pickedSteering === null} current={steering} remembered={storedSteering !== null} onChoose={chooseSteering} />
         {phase === "ready" ? (
-          <GameOverlay title="Paper Trails" actions={<Button size="sm" onClick={pressAndFocus}>Start</Button>}>
+          <GameOverlay
+            title="Paper Trails"
+            actions={
+              finePointer ? (
+                <>
+                  {(["mouse", "keys"] as const).map((id) => (
+                    <Button key={id} size="sm" variant={steering === id ? "default" : "outline"} onClick={() => {
+                      chooseSteering(id);
+                      pressAndFocus();
+                    }}>
+                      {id === "mouse" ? "Play with mouse" : "Play with keys (WASD)"}
+                    </Button>
+                  ))}
+                </>
+              ) : (
+                <Button size="sm" onClick={pressAndFocus}>Start</Button>
+              )
+            }
+          >
             Leave your land, draw a trail and loop back home to claim everything inside. Claim {Math.round(WIN_SHARE * 100)}% of the arena to win.
             <span className="mt-1 block text-xs">
-              Steer with the arrow keys, WASD or the mouse; on touch, drag the way you want to go. Cross a rival’s trail to knock them out, but if anyone crosses yours, your run ends. The edge is
+              {finePointer ? "Pick how you steer: with keys, moving the mouse does nothing." : "Drag the way you want to go."} Cross a rival’s trail to knock them out, but if anyone crosses yours, your run ends. The edge is
               safe to slide along. Rivals are computer-controlled.
             </span>
           </GameOverlay>
@@ -718,5 +783,99 @@ export default function GamePaperTrails({ records: initialRecords }: { records: 
         ) : null}
       </div>
     </GameShell>
+  );
+}
+
+function Keycap({ label, small = false }: { label: string; small?: boolean }) {
+  return (
+    <kbd
+      className={cn(
+        "grid place-items-center rounded-md border border-b-[3px] border-border bg-background font-sans font-bold text-foreground shadow-sm",
+        small ? "size-6 text-[10px]" : "size-9 text-sm",
+      )}
+    >
+      {label}
+    </kbd>
+  );
+}
+
+/** A mouse with the path its pointer leads your piece along. */
+function MouseArt() {
+  return (
+    <svg viewBox="0 0 132 76" aria-hidden className="h-full w-auto">
+      <rect x="14" y="16" width="34" height="50" rx="17" fill="var(--background)" stroke="currentColor" strokeWidth="2" className="text-border" />
+      <line x1="31" y1="16" x2="31" y2="36" stroke="currentColor" strokeWidth="2" className="text-border" />
+      <rect x="29" y="22" width="4" height="8" rx="2" className="fill-amethyst" />
+      <path d="M54 52 C 76 64, 86 22, 104 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeDasharray="1 6" strokeLinecap="round" className="text-amethyst" />
+      <path d="M104 12 v19 l5 -5 l4 8.5 l3.6 -1.7 l-4 -8.3 h7 z" className="fill-foreground" stroke="var(--background)" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** WASD, with the arrow keys beside it. */
+function KeysArt() {
+  return (
+    <div aria-hidden className="flex items-end gap-5">
+      <div className="grid grid-cols-3 gap-1">
+        <span />
+        <Keycap label="W" />
+        <span />
+        <Keycap label="A" />
+        <Keycap label="S" />
+        <Keycap label="D" />
+      </div>
+      <div className="grid grid-cols-3 gap-0.5 opacity-70">
+        <span />
+        <Keycap label="↑" small />
+        <span />
+        <Keycap label="←" small />
+        <Keycap label="↓" small />
+        <Keycap label="→" small />
+      </div>
+    </div>
+  );
+}
+
+/** Asked each time Paper Trails opens on a computer: steer with the mouse, or with keys only. */
+function SteeringDialog({ open, current, remembered, onChoose }: { open: boolean; current: Steering; remembered: boolean; onChoose: (steering: Steering) => void }) {
+  const options = [
+    { id: "mouse", title: "Mouse", text: "Your piece heads toward the pointer. Keys still work too.", art: <MouseArt /> },
+    { id: "keys", title: "Keyboard", text: "Only the keys steer. Moving the mouse does nothing, so a bump can’t end your run.", art: <KeysArt /> },
+  ] as const;
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onChoose(current)}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="text-xl">How do you want to steer?</DialogTitle>
+          <DialogDescription>Asked each time you open Paper Trails. The Steer switch above the arena changes it mid-session.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {options.map((option) => {
+            const last = remembered && option.id === current;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                autoFocus={option.id === current}
+                onClick={() => onChoose(option.id)}
+                className={cn(
+                  "group grid overflow-hidden rounded-2xl border text-left transition duration-150 hover:-translate-y-0.5 hover:border-amethyst hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amethyst motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                  last ? "border-amethyst/70" : "border-border",
+                )}
+              >
+                <span className="relative grid h-32 place-items-center border-b border-border bg-[radial-gradient(circle_at_1px_1px,var(--border)_1px,transparent_0)] bg-size-[14px_14px] bg-muted/40 py-4 transition-colors group-hover:bg-amethyst/10">
+                  {option.art}
+                  {last ? <span className="absolute top-2.5 right-2.5 rounded-full bg-amethyst px-2 py-0.5 text-[11px] font-semibold text-white">Last used</span> : null}
+                </span>
+                <span className="grid gap-1 p-4">
+                  <span className="text-base font-bold">{option.title}</span>
+                  <span className="text-sm text-muted-foreground text-pretty">{option.text}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

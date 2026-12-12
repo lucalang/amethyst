@@ -33,7 +33,7 @@ const SETTLE_MS = 340;
 const ARM_MS = 450;
 const MAX_QUEUED = 3;
 
-type Round = { mode: Mode; board: Board; phase: RoundPhase; celebrated: boolean; date: string | null; maxTile: number };
+type Round = { mode: Mode; board: Board; phase: RoundPhase; celebrated: boolean; date: string | null; maxTile: number; counted: boolean };
 type Overlay = "hidden" | "shown" | "armed";
 /** `beat` alternates so the same CSS animation restarts on every move. */
 type MoveFx = { dir: Direction; beat: number };
@@ -43,15 +43,27 @@ const AXIS: Record<Direction, [number, number]> = { left: [-1, 0], right: [1, 0]
 
 /** Record per setup: the classic 4×4 keeps the original record (""). */
 const variantOf = (round: Round) => (round.mode === "daily" ? dailyVariant(round.date ?? "") : round.mode === "4x4" ? "" : round.mode);
-const metricsOf = (round: Round) => ({ maxTile: round.maxTile, cells: round.board.size * round.board.size });
+/**
+ * What a run reports. `merges` are the merges since the last report and `games` is 1 only for a board's first
+ * report, so a board played across several runs (leaving and coming back, continuing past 2048) is one game.
+ */
+const metricsOf = (round: Round, merges: number) => ({ maxTile: round.maxTile, cells: round.board.size * round.board.size, merges, games: round.counted ? 0 : 1 });
 
 const storageKey = (userId: string, mode: Mode) => `archive:arcade:2048:${userId}:${mode}`;
 const modeKey = (userId: string) => `archive:arcade:2048:${userId}:mode`;
 
+function saveRound(userId: string, round: Round) {
+  try {
+    window.localStorage.setItem(storageKey(userId, round.mode), JSON.stringify(toSaved(round.board, round.phase, round.celebrated, round.date, round.counted)));
+  } catch {
+    // Storage full or blocked: the round still plays, it just won't resume.
+  }
+}
+
 function freshRound(mode: Mode): Round {
   const date = mode === "daily" ? dailyDate() : null;
   const board = newBoard(sizeOf(mode), date ? seedFrom(`2048:${date}`) : null);
-  return { mode, board, phase: "playing", celebrated: false, date, maxTile: highestTile(board) };
+  return { mode, board, phase: "playing", celebrated: false, date, maxTile: highestTile(board), counted: false };
 }
 
 /**
@@ -108,7 +120,9 @@ export default function Game2048({ records: initialRecords, userId }: { records:
   const [gain, setGain] = useState<{ key: number; value: number } | null>(null);
   const [moveFx, setMoveFx] = useState<MoveFx | null>(null);
   const [pulse, setPulse] = useState<Pulse | null>(null);
-  const { begin: beginRun, finish: finishRun, coins } = useArcadeRun("2048");
+  const { begin: beginRun, finish: finishRun, active: runOpen, coins } = useArcadeRun("2048");
+  const merges = useRef(0);
+  const reporter = useRef<(target: Round, options?: { keepalive?: boolean; announce?: boolean }) => void>(() => {});
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -123,28 +137,24 @@ export default function Game2048({ records: initialRecords, userId }: { records:
   // Every change is saved at once, so a refresh or a later visit resumes exactly here.
   useEffect(() => {
     if (lockedBoard !== null) return;
-    try {
-      window.localStorage.setItem(storageKey(userId, round.mode), JSON.stringify(toSaved(round.board, round.phase, round.celebrated, round.date)));
-    } catch {
-      // Storage full or blocked: the round still plays, it just won't resume.
-    }
+    saveRound(userId, round);
   }, [round, userId, lockedBoard]);
 
   // Leaving mid-game still keeps a new best (and counts the run's coins).
   useEffect(() => {
     const current = roundRef;
-    const from = baseline;
     const moving = moveTimer;
     const timers = endTimers;
+    const report = reporter;
     return () => {
       if (moving.current !== null) window.clearTimeout(moving.current);
       for (const id of timers.current) window.clearTimeout(id);
       const last = current.current;
       submit(last.board.score, { keepalive: true, variant: variantOf(last) });
-      finishRun(last.board.score - from.current, metricsOf(last), { keepalive: true });
+      report.current(last, { keepalive: true });
       if (last.maxTile > 2) sendAchievementEvent({ type: "run_progress", game: "2048", maxTile: last.maxTile });
     };
-  }, [submit, finishRun]);
+  }, [submit]);
 
   // A finished round scrolls its result into view; once the buttons accept input they take focus.
   useEffect(() => {
@@ -165,9 +175,21 @@ export default function Game2048({ records: initialRecords, userId }: { records:
     endTimers.current = [];
   }
 
-  function settle(target: Round, options?: { announce?: boolean }) {
-    finishRun(target.board.score - baseline.current, metricsOf(target), options);
+  /** Reports the open run once. Its first report also marks the board as a counted game, saved at once so a reload can't count it again. */
+  function settle(target: Round, options?: { keepalive?: boolean; announce?: boolean }) {
+    const open = runOpen();
+    finishRun(target.board.score - baseline.current, metricsOf(target, merges.current), options);
+    if (!open) return;
+    merges.current = 0;
+    if (target.counted) return;
+    const counted = { ...target, counted: true };
+    if (roundRef.current === target) commit(counted);
+    if (lockedBoard === null) saveRound(userId, counted);
   }
+
+  useEffect(() => {
+    reporter.current = settle;
+  });
 
   /** Shows the result after the final animations, then accepts input on it a moment later. */
   function reveal(phase: "won" | "over") {
@@ -189,6 +211,7 @@ export default function Game2048({ records: initialRecords, userId }: { records:
     const result = slide(current.board, direction);
     if (!result.moved) return false;
     beginRun(variantOf(current));
+    merges.current += result.merges;
     const maxTile = Math.max(current.maxTile, result.largestMerge);
     let phase: RoundPhase = "playing";
     let celebrated = current.celebrated;

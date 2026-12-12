@@ -23,6 +23,9 @@ export const SNAKE_MODE_IDS = [
   "dimension",
   "minesweeper",
   "timed",
+  "rival",
+  "shrink",
+  "maze",
   "blender",
 ] as const;
 export type SnakeMode = (typeof SNAKE_MODE_IDS)[number];
@@ -50,6 +53,9 @@ export const BLEND_MODE_IDS = [
   "light",
   "dimension",
   "minesweeper",
+  "rival",
+  "shrink",
+  "maze",
 ] as const;
 export type BlendMode = (typeof BLEND_MODE_IDS)[number];
 
@@ -74,6 +80,9 @@ export const SNAKE_MODES: Record<SnakeMode, { label: string; tip: string }> = {
   dimension: { label: "Dimension", tip: "Fruit flips between two layers" },
   minesweeper: { label: "Landmines", tip: "Don't linger in danger zones" },
   timed: { label: "Timed", tip: "60 seconds on the clock" },
+  rival: { label: "Rival", tip: "A computer snake races you for fruit" },
+  shrink: { label: "Shrink", tip: "Your tail keeps shrinking, so keep eating" },
+  maze: { label: "Maze", tip: "Walls split the board into rooms" },
   blender: { label: "Blender", tip: "Mix several modes" },
 };
 
@@ -85,6 +94,7 @@ const CLASHES: [BlendMode, BlendMode, string][] = [
   ["key", "sokoban", "Key and Boxes both lock fruit away"],
   ["winged", "key", "Flying fruit can't sit in a locked box"],
   ["winged", "sokoban", "Flying fruit can't sit in a crate"],
+  ["rival", "yinyang", "Yin Yang already fills the board with snakes"],
 ];
 
 /** Why `mode` can't join this mix, or null when it can. */
@@ -95,12 +105,13 @@ export function blendClash(blend: readonly BlendMode[], mode: BlendMode): string
   return null;
 }
 
-export const SNAKE_SIZE_IDS = ["small", "medium", "large"] as const;
+export const SNAKE_SIZE_IDS = ["small", "medium", "large", "huge"] as const;
 export type SnakeSize = (typeof SNAKE_SIZE_IDS)[number];
 export const SNAKE_SIZES: Record<SnakeSize, { label: string; grid: number }> = {
   small: { label: "Small", grid: 14 },
   medium: { label: "Medium", grid: 20 },
   large: { label: "Large", grid: 26 },
+  huge: { label: "Huge", grid: 32 },
 };
 
 export const SNAKE_FRUIT_IDS = [

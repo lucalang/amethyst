@@ -36,16 +36,28 @@ const FUSE_MS = 1200;
 const MAX_PORTAL_PAIRS = 3;
 /** One simulation step of the shared loop. */
 const STEP_MS = 1000 / 60;
+/** A move into something deadly waits this long for a last-moment turn. */
+const GRACE_MS = 110;
+/** Resuming from pause counts down 3, 2, 1 over this long. */
+const COUNTDOWN_MS = 1500;
+/** Shrink: a tail cell goes this often; the snake starts longer and each fruit adds two cells. */
+const SHRINK_MS = 3000;
+const SHRINK_START = 6;
+/** Rival: a crashed computer snake comes back after this long. */
+const RIVAL_BACK_MS = 5000;
 export const LAYER_HUES = ["#22b5a5", "#c64fdc"] as const;
+const RIVAL_HUE = "#e0464e";
 
 export type Direction = "up" | "down" | "left" | "right";
 export type Phase = "ready" | "playing" | "paused" | "over";
-export type OverReason = "crash" | "time" | "cleared" | "boom";
+export type OverReason = "crash" | "time" | "cleared" | "boom" | "starved";
 export type SnakeStatus = {
   layer: 0 | 1 | null;
   /** Seconds left on scrambled controls, and where each arrow currently steers. */
   scrambled: { seconds: number; map: Record<Direction, Direction> } | null;
   ghost: number | null;
+  /** Rival: seconds until the computer snake is back, else null. */
+  rival: number | null;
 };
 
 /** A body cell, the direction the snake moved to enter it, and a per-snake serial number. */
@@ -65,8 +77,13 @@ type Snake = {
   ghostLeft: number;
   fuse: number;
   dead: boolean;
+  diedAt: number;
   /** Head and tail were just swapped: skip this step's glide. */
   frozen: boolean;
+  /** Rival: steered by the computer; its fruit never scores. */
+  ai: boolean;
+  /** Cells still to grow without eating (Shrink fruit add two). */
+  grow: number;
 };
 type Fruit = Point & { kind: SnakeFruit; born: number; layer: 0 | 1; lock: number | null; vx: number; vy: number; from: Point; movedAt: number };
 type Key = Point & { lock: number; born: number };
@@ -158,6 +175,42 @@ function scatter(grid: number, lanes: number[], density: number, maxLength: numb
   return new Set();
 }
 
+/**
+ * Maze: rooms on a lattice. Posts stand at every corner; each wall between two posts is there most
+ * of the time and always has a doorway, so every room stays connected. Rows the snakes start on
+ * stay open: no wall runs along them and every wall crossing them has a gap there.
+ */
+function mazeWalls(grid: number, lanes: number[], random: () => number): Set<number> {
+  const rand = (count: number) => Math.floor(random() * count);
+  const step = grid >= 32 ? 6 : 5;
+  const nearLane = (y: number) => lanes.some((lane) => Math.abs(y - lane) <= 1);
+  const lines: number[] = [];
+  for (let p = step; p <= grid - 4; p += step) lines.push(p);
+  const rows = lines.filter((p) => !nearLane(p));
+  const walls = new Set<number>();
+  const add = (x: number, y: number) => walls.add(y * grid + x);
+  for (const x of lines) for (const y of rows) add(x, y);
+  for (const vertical of [true, false]) {
+    const across = vertical ? rows : lines;
+    const bounds = [-1, ...across, grid];
+    for (const p of vertical ? lines : rows) {
+      for (let k = 0; k < bounds.length - 1; k += 1) {
+        if (random() < 0.2) continue;
+        const from = bounds[k] + 1;
+        const to = bounds[k + 1];
+        if (to - from < 3) continue;
+        const door = from + rand(to - from);
+        for (let q = from; q < to; q += 1) {
+          if (q === door || (vertical && nearLane(q))) continue;
+          if (vertical) add(p, q);
+          else add(q, p);
+        }
+      }
+    }
+  }
+  return connected(walls, grid) ? walls : new Set();
+}
+
 type Hooks = {
   onPhase: (phase: Phase) => void;
   onScore: (score: number) => void;
@@ -232,6 +285,16 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
   let diedAt = 0;
   let resetAt = 0;
   let reason: OverReason = "crash";
+  /** Fruit the player ate this round. */
+  let eaten = 0;
+  let shrinkIn = SHRINK_MS;
+  /** Milliseconds until a crashed rival comes back; 0 while it is on the board or not in play. */
+  let rivalIn = 0;
+  /** Crashed rivals fading out where they died. */
+  let wrecks: Snake[] = [];
+  /** How long the current move has waited for a rescuing turn. */
+  let waited = 0;
+  let countdown = 0;
 
   const idx = (x: number, y: number) => y * grid + x;
   const cellOf = (p: Point) => p.y * grid + p.x;
@@ -263,6 +326,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       layer,
       scrambled: scramble ? { seconds: Math.ceil(scrambleLeft / 1000), map: scramble } : null,
       ghost: ghost > 0 ? Math.ceil(ghost / 1000) : null,
+      rival: rivalIn > 0 ? Math.ceil(rivalIn / 1000) : null,
     };
     const key = JSON.stringify(status);
     if (key === shownStatus) return;
@@ -273,6 +337,8 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
   function floater(p: Point, text: string, color: string) {
     floaters.push({ x: p.x, y: p.y, text, color, born: performance.now() });
   }
+
+  const players = () => snakes.filter((s) => !s.ai);
 
   // ---------------------------------------------------------------------------
   // Board queries
@@ -327,6 +393,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     const seen = new Set<number>();
     const stack: number[] = [];
     for (const s of snakes) {
+      if (s.ai) continue;
       const c = cellOf(s.cells[0]);
       if (!seen.has(c)) {
         seen.add(c);
@@ -547,6 +614,85 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     mines.push({ ...at(options[rand(options.length)]), born: now });
   }
 
+  /** The rival enters on open cells far from the player, with room ahead of it. */
+  function spawnRival(now: number) {
+    const free = new Set(freeCells());
+    const pool = [...free];
+    const far = Math.floor(grid / 3);
+    const open = (x: number, y: number) => inBounds(x, y) && free.has(idx(x, y));
+    for (let tries = 0; tries < 120 && pool.length; tries += 1) {
+      const { x, y } = at(takeRandom(pool, random));
+      if (players().some((s) => span(s.cells[0].x, x) < far && span(s.cells[0].y, y) < far)) continue;
+      for (const dir of DIRS) {
+        const v = VECTORS[dir];
+        const room = [-2, -1, 1, 2, 3].every((k) => open(x + v.x * k, y + v.y * k));
+        if (!room) continue;
+        const rival = makeSnake(x, y, dir, false, true);
+        rival.ateAt = now;
+        snakes.push(rival);
+        bursts.push({ x, y, color: "#f87171", born: now });
+        floater({ x, y }, "Rival!", "#f87171");
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The rival's next heading: toward the nearest fruit it can reach, never into anything deadly,
+   * and only into spaces big enough for its body. It stays clear of the player's next cells.
+   */
+  function steerRival(s: Snake) {
+    const h = s.cells[0];
+    const playerNext = new Set<number>();
+    for (const p of players()) for (const n of neighbours(cellOf(p.cells[0]))) playerNext.add(n);
+    const blocked = blockedSet();
+    for (const o of snakes) {
+      const keep = o.grow > 0 ? o.cells.length : o.cells.length - 1;
+      for (let i = 0; i < keep; i += 1) blocked.add(cellOf(o.cells[i]));
+    }
+    const targets = new Set(fruits.filter((f) => f.lock === null && (layer === null || f.layer === layer)).map(cellOf));
+    let best: { dir: Direction; score: number } | null = null;
+    let straight: number | null = null;
+    for (const dir of DIRS) {
+      if (dir === OPPOSITE[s.dir]) continue;
+      let x = h.x + VECTORS[dir].x;
+      let y = h.y + VECTORS[dir].y;
+      if (!inBounds(x, y)) {
+        if (!wrap) continue;
+        x = wrapped(x);
+        y = wrapped(y);
+      }
+      const exit = portalExit(idx(x, y));
+      const c = exit ? cellOf(exit) : idx(x, y);
+      if (!peace && (blocked.has(c) || solidAt(c))) continue;
+      // Breadth-first from the cell: distance to fruit and how much room is behind it.
+      const dist = new Map([[c, 0]]);
+      const queue = [c];
+      let found = Infinity;
+      for (let i = 0; i < queue.length && queue.length < 500; i += 1) {
+        const at0 = queue[i];
+        const d = dist.get(at0) as number;
+        if (targets.has(at0) && d < found) found = d;
+        for (const n of neighbours(at0)) {
+          if (dist.has(n) || blocked.has(n)) continue;
+          dist.set(n, d + 1);
+          queue.push(n);
+        }
+      }
+      let score = found === Infinity ? 200 : found;
+      if (queue.length < s.cells.length + 3) score += 1000 - queue.length;
+      if (playerNext.has(c)) score += 60;
+      if (dir === s.dir) score -= 0.5;
+      score += random() * 0.8;
+      if (dir === s.dir) straight = score;
+      if (!best || score < best.score) best = { dir, score };
+    }
+    // Now and then it carries straight on when that is safe, so a quick player can beat it to a fruit.
+    if (straight !== null && straight < 1000 && random() < 0.08) s.queue = [];
+    else if (best) s.queue = [best.dir];
+  }
+
   function crateSolvable(k: Crate) {
     const dx = Math.sign(k.target.x - k.x);
     const dy = Math.sign(k.target.y - k.y);
@@ -638,17 +784,20 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
   // Round lifecycle
   // ---------------------------------------------------------------------------
 
-  function makeSnake(x: number, y: number, dir: Direction, flip: boolean): Snake {
+  function makeSnake(x: number, y: number, dir: Direction, flip: boolean, ai = false, length = START_LENGTH): Snake {
     const v = VECTORS[dir];
-    const cells = Array.from({ length: START_LENGTH }, (_, i) => ({ x: x - v.x * i, y: y - v.y * i, d: dir, id: START_LENGTH - 1 - i }));
+    const cells = Array.from({ length }, (_, i) => ({ x: x - v.x * i, y: y - v.y * i, d: dir, id: length - 1 - i }));
     return {
       cells,
-      lastTail: { ...cells[START_LENGTH - 1] },
+      lastTail: { ...cells[length - 1] },
       dir,
       from: dir,
       queue: [],
       flip,
-      nextId: START_LENGTH,
+      ai,
+      grow: 0,
+      diedAt: 0,
+      nextId: length,
       ateAt: -1e4,
       swallows: [],
       ghost: new Set(),
@@ -668,22 +817,27 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     peace = modes.has("peace");
     wrap = peace || modes.has("wrap");
     const twin = modes.has("yinyang");
-    const x = Math.floor(grid * (twin ? 0.3 : 0.4));
-    const y = Math.floor(grid * (twin ? 0.3 : 0.5));
-    snakes = [makeSnake(x, y, "right", false)];
-    if (twin) snakes.push(makeSnake(grid - 1 - x, grid - 1 - y, "left", true));
+    const rival = modes.has("rival");
+    const length = modes.has("shrink") ? SHRINK_START : START_LENGTH;
+    const x = Math.floor(grid * (twin || rival ? 0.3 : 0.4)) + (length - START_LENGTH);
+    const y = Math.floor(grid * (twin || rival ? 0.3 : 0.5));
+    snakes = [makeSnake(x, y, "right", false, false, length)];
+    if (twin) snakes.push(makeSnake(grid - 1 - x, grid - 1 - y, "left", true, false, length));
+    if (rival) snakes.push(makeSnake(grid - 1 - x, grid - 1 - y, "left", false, true));
     const lanes = snakes.map((s) => s.cells[0].y);
-    stones = modes.has("obstacles") ? scatter(grid, lanes, 0.05, 4, new Set(), random) : new Set();
+    bricks.clear();
+    statues.clear();
+    const maze = modes.has("maze") ? mazeWalls(grid, lanes, random) : new Set<number>();
+    for (const c of maze) bricks.set(c, -1e4);
+    stones = modes.has("obstacles") ? scatter(grid, lanes, maze.size ? 0.025 : 0.05, 4, maze, random) : new Set();
     if (modes.has("dimension")) {
-      const first = scatter(grid, lanes, 0.035, 1, stones, random);
-      crystals = [first, scatter(grid, lanes, 0.035, 1, new Set([...stones, ...first]), random)];
+      const first = scatter(grid, lanes, 0.035, 1, new Set([...stones, ...maze]), random);
+      crystals = [first, scatter(grid, lanes, 0.035, 1, new Set([...stones, ...maze, ...first]), random)];
       layer = 0;
     } else {
       crystals = [new Set(), new Set()];
       layer = null;
     }
-    bricks.clear();
-    statues.clear();
     fruits = [];
     keys = [];
     crates = [];
@@ -694,6 +848,12 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     floaters = [];
     ticks = 0;
     score = 0;
+    eaten = 0;
+    shrinkIn = SHRINK_MS;
+    rivalIn = 0;
+    wrecks = [];
+    waited = 0;
+    countdown = 0;
     interval = pace();
     statics += 1;
     elapsed = 0;
@@ -716,11 +876,14 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
   function end(why: OverReason) {
     reason = why;
     diedAt = performance.now();
-    for (const s of snakes) s.queue = [];
+    for (const s of snakes) {
+      s.queue = [];
+      if (s.dead) s.diedAt = diedAt;
+    }
     // Show the last completed move rather than freezing mid-step (the clock may stop mid-step).
     if (why !== "time") elapsed = interval;
     setPhase("over");
-    hooks.live().play(why === "crash" ? "over" : why === "boom" ? "bomb" : "win");
+    hooks.live().play(why === "crash" || why === "starved" ? "over" : why === "boom" ? "bomb" : "win");
     hooks.onOver(score, why);
   }
 
@@ -771,7 +934,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
   /** Statue: the last few tail cells turn to stone. */
   function petrify(now: number) {
     let changed = false;
-    for (const s of snakes) {
+    for (const s of players()) {
       if (s.cells.length < 5) continue;
       const parts = s.cells.splice(s.cells.length - Math.min(3, s.cells.length - 4));
       s.lastTail = { ...s.cells[s.cells.length - 1] };
@@ -823,9 +986,24 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     }
   }
 
+  /** Rival: a crash takes it off the board for a while; it fades where it died. */
+  function knockOut(s: Snake, now: number) {
+    s.dead = true;
+    s.diedAt = now;
+    s.queue = [];
+    snakes = snakes.filter((o) => o !== s);
+    wrecks.push(s);
+    rivalIn = RIVAL_BACK_MS;
+    bursts.push({ ...s.cells[0], color: "#f87171", born: now, big: true });
+    floater(s.cells[0], "Rival crashed!", "#f87171");
+    hooks.live().play("miss", 0.8);
+  }
+
   function tick() {
     const now = performance.now();
     ticks += 1;
+    waited = 0;
+    for (const s of snakes) if (s.ai) steerRival(s);
     const plans = snakes.map((s) => {
       s.frozen = false;
       s.from = s.dir;
@@ -850,9 +1028,12 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       const food = out ? undefined : fruits.find((f) => f.x === x && f.y === y && f.lock === null && (layer === null || f.layer === layer));
       return { s, x, y, out, food };
     });
-    if (plans.length === 2 && plans[0].food && plans[0].food === plans[1].food) plans[1].food = undefined;
+    // Two heads reaching the same fruit: the first snake (the player) gets it.
+    for (let i = 1; i < plans.length; i += 1) {
+      if (plans[i].food && plans.slice(0, i).some((p) => p.food === plans[i].food)) plans[i].food = undefined;
+    }
 
-    const vacating = new Set(plans.filter((p) => !p.food).map((p) => p.s));
+    const vacating = new Set(plans.filter((p) => !p.food && p.s.grow === 0).map((p) => p.s));
     const crashed: Snake[] = [];
     for (const p of plans) {
       if (p.out) {
@@ -861,7 +1042,8 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       }
       const c = idx(p.x, p.y);
       const crate = crateAt(c);
-      if (crate && !pushCrate(crate, p.s.dir, now) && !peace) {
+      // The rival never pushes crates: they are the player's puzzle.
+      if (crate && (p.s.ai || !pushCrate(crate, p.s.dir, now)) && !peace) {
         crashed.push(p.s);
         continue;
       }
@@ -869,19 +1051,34 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       const headOn = plans.some((q) => q !== p && q.x === p.x && q.y === p.y);
       if (solidAt(c) || lockedAt(c) || hitsBody(c, vacating) || headOn) crashed.push(p.s);
     }
-    if (crashed.length) {
+    if (crashed.some((s) => !s.ai)) {
       for (const s of crashed) s.dead = true;
       return end("crash");
     }
+    for (const s of crashed) knockOut(s, now);
+    const moves = plans.filter((p) => !crashed.includes(p.s));
 
-    for (const { s, x, y, food } of plans) {
+    for (const { s, x, y, food } of moves) {
       s.lastTail = { ...s.cells[s.cells.length - 1] };
       const head: Cell = { x, y, d: s.dir, id: s.nextId++ };
-      s.cells = [head, ...(food ? s.cells : s.cells.slice(0, -1))];
+      const grows = food || s.grow > 0;
+      if (!food && s.grow > 0) s.grow -= 1;
+      s.cells = [head, ...(grows ? s.cells : s.cells.slice(0, -1))];
     }
 
     let ate = false;
-    for (const { s, x, y, food } of plans) {
+    for (const { s, x, y, food } of moves) {
+      if (s.ai) {
+        // The rival's fruit is simply gone: no points, no effects.
+        if (!food) continue;
+        fruits = fruits.filter((f) => f !== food);
+        s.ateAt = now;
+        s.swallows.push(ticks);
+        bursts.push({ x, y, color: FRUIT_COLORS[food.kind], born: now });
+        floater({ x, y }, "Stolen!", "#f87171");
+        hooks.live().play("tap", 0.8);
+        continue;
+      }
       const c = idx(x, y);
       const key = keys.find((k) => cellOf(k) === c);
       if (key) {
@@ -909,6 +1106,8 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       fruits = fruits.filter((f) => f !== food);
       ate = true;
       score += 1;
+      eaten += 1;
+      if (modes.has("shrink")) s.grow += 1;
       s.ateAt = now;
       s.swallows.push(ticks);
       if (hooks.live().effects !== "off") bursts.push({ x, y, color: FRUIT_COLORS[food.kind], born: now, eat: true });
@@ -934,17 +1133,38 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     if (!fruits.length && !crates.length) end("cleared");
   }
 
-  /** Milliseconds per move for the round's speed, quickening evenly with each fruit. */
+  /** Milliseconds per move for the round's speed, quickening evenly with each fruit eaten. */
   function pace() {
     const { start, min } = SNAKE_SPEEDS[setup.speed];
-    return Math.max(min, start - (score * (start - min)) / SPEED_RAMP);
+    return Math.max(min, start - (eaten * (start - min)) / SPEED_RAMP);
+  }
+
+  /** Whether the player's next move, as things stand, would end the run. */
+  function doomed(s: Snake) {
+    if (peace) return false;
+    const h = s.cells[0];
+    const d = s.queue[0] ?? s.dir;
+    let x = h.x + VECTORS[d].x;
+    let y = h.y + VECTORS[d].y;
+    if (!inBounds(x, y)) {
+      if (!wrap) return true;
+      x = wrapped(x);
+      y = wrapped(y);
+    }
+    const exit = portalExit(idx(x, y));
+    const c = exit ? cellOf(exit) : idx(x, y);
+    // Crates may still be pushed; tick decides.
+    if (crateAt(c)) return false;
+    const eats = fruits.some((f) => cellOf(f) === c && f.lock === null);
+    const vacating = new Set(snakes.filter((o) => o.grow === 0 && !(o === s && eats)));
+    return solidAt(c) || lockedAt(c) || hitsBody(c, vacating);
   }
 
   /** Danger zones burn in real time, so the fuse lasts as long at every speed. */
   function burnFuses(ms: number) {
     if (!mines.length) return;
     const now = performance.now();
-    for (const s of snakes) {
+    for (const s of players()) {
       const h = s.cells[0];
       const zone = mines.filter((m) => Math.abs(m.x - h.x) <= 1 && Math.abs(m.y - h.y) <= 1);
       s.fuse = zone.length ? s.fuse + ms : 0;
@@ -961,9 +1181,45 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     }
   }
 
+  /** Shrink: the tail loses a cell (pending growth goes first); with nothing left to lose the run ends. */
+  function shrinkTails() {
+    const now = performance.now();
+    for (const s of players()) {
+      if (s.grow > 0) {
+        s.grow -= 1;
+        continue;
+      }
+      if (s.cells.length > 2) {
+        const gone = s.cells.pop() as Cell;
+        s.lastTail = { ...s.cells[s.cells.length - 1] };
+        if (hooks.live().effects !== "off") bursts.push({ ...gone, color: "#fb923c", born: now });
+        continue;
+      }
+      if (peace) continue;
+      s.dead = true;
+      return end("starved");
+    }
+  }
+
   function step(ms: number) {
     if (phase !== "playing") return;
+    if (countdown > 0) {
+      countdown = Math.max(0, countdown - ms);
+      return;
+    }
     clock += ms;
+    if (rivalIn > 0) {
+      rivalIn = Math.max(0, rivalIn - ms);
+      if (rivalIn === 0 && !spawnRival(performance.now())) rivalIn = 1000;
+    }
+    if (modes.has("shrink")) {
+      shrinkIn -= ms;
+      if (shrinkIn <= 0) {
+        shrinkIn = SHRINK_MS;
+        shrinkTails();
+        if (phase !== "playing") return;
+      }
+    }
     if (timeLeft !== null) {
       timeLeft = Math.max(0, timeLeft - ms);
       emitTime();
@@ -996,6 +1252,12 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     emitStatus();
     elapsed += ms;
     while (elapsed >= interval && phase === "playing") {
+      // A move into something deadly waits a moment for a last-second turn instead of ending the run.
+      if (waited < GRACE_MS && players().some(doomed)) {
+        waited += ms;
+        elapsed = interval;
+        break;
+      }
       elapsed -= interval;
       tick();
     }
@@ -1110,7 +1372,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     const pop = (born: number) => (moving ? easeOutBack((now - born) / 260) : 1);
     const bob = (seed: number) => (full && phase !== "over" ? Math.sin(now / 320 + seed) * 0.035 : 0);
     // Simulation runs in fixed steps; motion is drawn between them so it stays smooth at any refresh rate.
-    const ahead = phase === "playing" ? alpha * STEP_MS : 0;
+    const ahead = phase === "playing" && countdown === 0 ? alpha * STEP_MS : 0;
     const vclock = clock + ahead;
     const t = phase === "ready" ? 1 : Math.min(1, (elapsed + ahead) / interval);
     const settled = (born: number) => !moving || now - born >= 300;
@@ -1237,7 +1499,16 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       drawCrate(ctx, cx(k.from.x + (k.x - k.from.x) * m), cy(k.from.y + (k.y - k.from.y) * m), cell * 0.94 * pop(k.born), k.kind, hueOf(k.hue));
     }
 
+    // Crashed rivals fade out where they died.
+    wrecks = wrecks.filter((w) => now - w.diedAt < 1100);
+    for (const w of wrecks) {
+      ctx.globalAlpha = fadeIn * (moving ? 1 - easeOut((now - w.diedAt - 500) / 600) : 1);
+      drawSnake(w, 1, cell, ox, oy, now, effects, 1, theme);
+    }
+    ctx.globalAlpha = fadeIn;
+
     const heads = snakes.map((s, i) => drawSnake(s, i, cell, ox, oy, now, effects, t, theme));
+    const playerHeads = heads.filter((_, i) => !snakes[i].ai);
 
     ctx.globalAlpha = 1;
     const eatMs = eatLife(theme.effect);
@@ -1266,7 +1537,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
           lc.fillStyle = `rgb(6 4 12 / ${0.94 * (1 - lift)})`;
           lc.fillRect(ox, oy, board, board);
           lc.globalCompositeOperation = "destination-out";
-          for (const h of heads) {
+          for (const h of playerHeads) {
             const glow = lc.createRadialGradient(h.x, h.y, cell * 1.6, h.x, h.y, cell * 3.6);
             glow.addColorStop(0, "rgb(0 0 0 / 1)");
             glow.addColorStop(1, "rgb(0 0 0 / 0)");
@@ -1328,6 +1599,18 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       label(f.text, cx(f.x), cy(f.y) - cell * (0.6 + (moving ? easeOut(k) * 0.9 : 0)), Math.max(11, cell * 0.55), f.color);
     }
     ctx.globalAlpha = 1;
+
+    // Resume countdown: 3, 2, 1 in the middle of the board over a light dim.
+    if (countdown > 0 && phase === "playing") {
+      const left = countdown / (COUNTDOWN_MS / 3);
+      const n = Math.ceil(left);
+      const k = n - left;
+      ctx.fillStyle = "rgb(0 0 0 / 0.18)";
+      ctx.fillRect(ox, oy, board, board);
+      ctx.globalAlpha = moving ? 1 - k * k : 1;
+      label(String(n), ox + board / 2, oy + board / 2, Math.max(28, board * 0.16) * (moving ? 1.25 - easeOut(k * 3) * 0.25 : 1), "#ffffff");
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
 
     // Frame: an inked wall, a dashed line when edges wrap, colored by layer in Dimension.
@@ -1388,13 +1671,20 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     const moving = effects !== "off";
     const path = snakePath(s, t);
     const { total, cellDist } = path;
-    const fade = s.dead ? (moving ? Math.min(1, (now - diedAt) / 450) : 1) * 0.6 : 0;
-    const colors = snakeColors(theme, which, fade);
+    const since = now - s.diedAt;
+    const fade = s.dead ? (moving ? Math.min(1, since / 450) : 1) * 0.3 : 0;
+    let colors = snakeColors(theme, s.ai ? 0 : which, fade);
+    // The rival wears the player's look, tinted red so it is never mistaken for you.
+    if (s.ai) colors = { body: mix(colors.body, RIVAL_HUE, 0.6), edge: theme.style === "hand-drawn" ? colors.edge : mix(colors.edge, RIVAL_HUE, 0.4), mark: mix(colors.mark, RIVAL_HUE, 0.5) };
     const board = theme.ground.board;
     const ghostOn = s.ghostLeft > 0 && s.ghost.size > 0;
     // Ghost segments turn pale and dashed; they flicker during the last moments of the effect.
     const flicker = ghostOn && s.ghostLeft < 1500 && (moving ? Math.floor(now / 140) % 2 === 0 : false);
-    const ghostColors = { body: mix(colors.body, board, 0.62), edge: mix(colors.edge, board, 0.45), mark: mix(colors.mark, board, 0.62) };
+    // A dead snake goes gray segment by segment, from the tail up to the head.
+    const ghostColors = s.dead
+      ? { body: mix(colors.body, "#9a968e", 0.62), edge: mix(colors.edge, "#57534e", 0.5), mark: mix(colors.mark, "#9a968e", 0.66) }
+      : { body: mix(colors.body, board, 0.62), edge: mix(colors.edge, board, 0.45), mark: mix(colors.mark, board, 0.62) };
+    const greyFrom = s.dead ? total * (1 - (moving ? easeOut(since / 750) : 1)) : Infinity;
     const width = cell * 0.72;
 
     type Section = { from: number; to: number; ghost: boolean };
@@ -1407,7 +1697,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
         gaps.push(cellDist[i]);
         return;
       }
-      const ghost = ghostOn && !flicker && s.ghost.has(c.id);
+      const ghost = (ghostOn && !flicker && s.ghost.has(c.id)) || cellDist[i] >= greyFrom - 1e-6;
       const last = sections[sections.length - 1];
       if (last && last.ghost === ghost && Math.abs(last.to - from) < 1e-6) last.to = to;
       else sections.push({ from, to, ghost });
@@ -1432,7 +1722,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       if (cellDist[i] >= neck || isGap(s.cells[i], i)) continue;
       marks.push({ d: cellDist[i], id: s.cells[i].id, angle: ANGLES[s.cells[i].d] });
     }
-    paintSnakeBody(ctx, { path, px, cell, sections, neck, blobs, swallows, gaps, marks, colors, ghost: ghostColors, theme, now, moving });
+    paintSnakeBody(ctx, { path, px, cell, sections, neck, blobs, swallows, gaps, marks, colors, ghost: ghostColors, theme, now, moving, solidGhost: s.dead });
 
     // Head.
     const headAt = px(path.segs[0].pts[0]);
@@ -1441,7 +1731,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     if (turn > Math.PI) turn -= Math.PI * 2;
     if (turn < -Math.PI) turn += Math.PI * 2;
     const angle = fromAngle + turn * (moving && !s.frozen ? easeOut(t / 0.45) : 1);
-    const sinceDeath = (now - diedAt) / 240;
+    const sinceDeath = since / 240;
     const bump = s.dead && moving && sinceDeath < 1 ? Math.sin(sinceDeath * Math.PI) * 0.18 : 0;
     const eat = moving ? Math.max(0, 1 - (now - s.ateAt) / 200) : 0;
     const happy = now - s.ateAt < 320 && !s.dead;
@@ -1458,13 +1748,13 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       angle,
       cell,
       eat,
-      colors,
+      colors: greyFrom <= 1e-6 ? ghostColors : colors,
       theme,
       dead: s.dead,
       hungry,
       happy,
       blinking: effects === "full" && !s.dead && (now + which * 900) % 3400 < 120,
-      tongue: !hungry && effects === "full" && now % 2600 < 200,
+      tongue: !hungry && !s.dead && effects === "full" && now % 2600 < 200,
       dizzy: scramble !== null,
       worried,
       now,
@@ -1483,12 +1773,18 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
   function start() {
     if (phase !== "ready" && phase !== "paused") return;
     if (phase === "ready" && date !== null && date !== dailyDate()) reset();
+    // Coming back from a pause counts down first, so the run never resumes before you are ready.
+    if (phase === "paused") countdown = COUNTDOWN_MS;
     setPhase("playing");
   }
 
   return {
     get score() {
       return score;
+    },
+    /** Length the player grew to: starting length plus one per fruit eaten. */
+    get length() {
+      return START_LENGTH + eaten;
     },
     get phase() {
       return phase;
@@ -1506,7 +1802,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       if (phase === "over") return;
       start();
       const mapped = scramble ? scramble[input] : input;
-      for (const s of snakes) {
+      for (const s of players()) {
         const want = s.flip ? OPPOSITE[mapped] : mapped;
         const last = s.queue[s.queue.length - 1] ?? s.dir;
         if (want === last || want === OPPOSITE[last] || s.queue.length >= MAX_QUEUED_TURNS) continue;

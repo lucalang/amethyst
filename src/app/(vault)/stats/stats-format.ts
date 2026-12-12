@@ -25,3 +25,6 @@ export function formatDuration(seconds: number) {
 }
 
 export const formatUnit = (value: number, unit: StatUnit) => (unit === "bytes" ? formatBytes(value) : formatDuration(value));
+
+/** A part of a whole as a whole-number percentage, or a dash when there is no whole. */
+export const share = (part: number, total: number) => (total > 0 ? `${Math.round((part / total) * 100)}%` : "—");

@@ -732,12 +732,48 @@ function Lobby({ state, busy, over, wager, onJoin, onConsent }: {
           </div>
         )}
       </section>
-      {!over ? <ConsentPanel state={state} busy={busy} onConsent={onConsent} /> : null}
+      {!over ? <ConsentPanel state={state} busy={busy} onConsent={onConsent} compact /> : null}
+      <QuestionModeDialog open={!over && state.custom.you === null} state={state} busy={busy} onConsent={onConsent} />
     </div>
   );
 }
 
 /** Custom questions: off unless both players opt in, with the limits spelled out first. */
+/** Asked once per match, before the first round: question cards or typed chat questions. Chat needs both players. */
+function QuestionModeDialog({ open, state, busy, onConsent }: { open: boolean; state: WhoAmIState; busy: boolean; onConsent: (custom: boolean) => void }) {
+  const [later, setLater] = useState(false);
+  const them = state.custom.them === null ? "hasn’t chosen yet" : state.custom.them ? "wants to type questions" : "chose question cards";
+  const choice = "grid gap-1 rounded-xl border border-border p-4 text-left transition-colors hover:border-amethyst hover:bg-amethyst/10 focus-visible:outline-2 focus-visible:outline-amethyst disabled:opacity-50";
+  return (
+    <Dialog open={open && !later} onOpenChange={(next) => !next && setLater(true)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>How do you want to ask questions?</DialogTitle>
+          <DialogDescription>
+            {state.names.them} {them}. Typed questions are only used if you both choose them.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" className={choice} onClick={() => onConsent(false)} disabled={busy} autoFocus>
+            <span className="font-bold">Question cards</span>
+            <span className="text-sm text-muted-foreground text-pretty">Pick from ready-made questions. Answers are checked automatically, so nobody can lie.</span>
+          </button>
+          <button type="button" className={choice} onClick={() => onConsent(true)} disabled={busy}>
+            <span className="flex items-center gap-1.5 font-bold">
+              <MessageSquareWarning aria-hidden className="size-4 text-amber-400" />
+              Type my own
+            </span>
+            <span className="text-sm text-muted-foreground text-pretty">
+              Ask any yes/no question, cards stay available too. <strong className="text-foreground">Your opponent answers typed questions themselves</strong>, so only choose this with someone you trust.
+            </span>
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">You can switch back to cards only at any time.</p>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ConsentPanel({ state, busy, onConsent, compact = false }: { state: WhoAmIState; busy: boolean; onConsent: (custom: boolean) => void; compact?: boolean }) {
   const [understood, setUnderstood] = useState(false);
   const label = (value: boolean | null) => (value === null ? "Not decided" : value ? "Opted in" : "Cards only");

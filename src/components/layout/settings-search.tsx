@@ -108,10 +108,10 @@ export function SettingsSearch({ area }: { area: SettingsArea }) {
   return (
     <div className="relative z-30 mb-6 flex min-w-0 flex-wrap items-center justify-between gap-3">
       <nav aria-label="Account preferences" className="flex shrink-0 gap-1.5">
-        {(["Settings", "Customization"] as const).map((destination) => (
+        {(["Settings", "Customization", "Stats"] as const).map((destination) => (
           <Link
             key={destination}
-            href={destination === "Settings" ? "/settings" : "/customization"}
+            href={destination === "Settings" ? "/settings" : destination === "Customization" ? "/customization" : "/stats"}
             aria-current={area === destination ? "true" : undefined}
             className={cn(
               "rounded-md border px-3 py-1.5 text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
@@ -132,12 +132,12 @@ export function SettingsSearch({ area }: { area: SettingsArea }) {
         <Input
           ref={inputRef}
           role="combobox"
-          aria-label="Search Settings and Customization"
+          aria-label="Search Settings, Customization and Stats"
           aria-autocomplete="list"
           aria-expanded={expanded}
           aria-controls={listId}
           aria-activedescendant={expanded && results[active] ? `${listId}-${active}` : undefined}
-          placeholder="Search Settings & Customization"
+          placeholder="Search Settings, Customization & Stats"
           autoComplete="off"
           spellCheck={false}
           value={query}

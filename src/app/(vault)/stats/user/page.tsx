@@ -3,17 +3,17 @@ import { Suspense } from "react";
 import { ACHIEVEMENTS } from "@/lib/achievements";
 import { ARCADE_GAMES } from "@/lib/arcade";
 import { requireUser } from "@/lib/supabase/auth";
-import { SettingsHeader } from "../settings-ui";
+import { SettingsHeader } from "../../settings/settings-ui";
 import { StatsHistoryProvider, type StatsSnapshot } from "../stats-history";
 import { StatsLoading } from "../stats-ui";
 import { MyStatsView, type MyStats } from "./my-stats";
 
-export const metadata: Metadata = { title: "Stats · Settings" };
+export const metadata: Metadata = { title: "User · Stats" };
 
 type Raw = Record<string, unknown>;
 
 export default function MyStatsPage() {
-  return <><SettingsHeader title="Stats" description="Your own numbers across the archive, To Do and the Arcade." /><Suspense fallback={<StatsLoading />}><MyStatsData /></Suspense></>;
+  return <><SettingsHeader title="User" description="Your own numbers across the archive, To Do and the Arcade." /><Suspense fallback={<StatsLoading />}><MyStatsData /></Suspense></>;
 }
 
 async function MyStatsData() {

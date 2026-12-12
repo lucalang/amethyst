@@ -77,13 +77,14 @@ export function newBoard(size: BoardSize = 4, seed: number | null = null): Board
  * Slide every tile toward `direction`. Equal neighbours merge once per move (2-2-2-2 → 4-4).
  * A new tile appears only when something actually moved.
  */
-export function slide(board: Board, direction: Direction): { board: Board; moved: boolean; gained: number; largestMerge: number } {
+export function slide(board: Board, direction: Direction): { board: Board; moved: boolean; gained: number; largestMerge: number; merges: number } {
   const { size } = board;
   const at = new Map(live(board.tiles).map((tile) => [tile.row * size + tile.col, tile]));
   const tiles: Tile[] = [];
   let moved = false;
   let gained = 0;
   let largestMerge = 0;
+  let merges = 0;
 
   for (let index = 0; index < size; index += 1) {
     const cells = line(size, direction, index);
@@ -113,13 +114,14 @@ export function slide(board: Board, direction: Direction): { board: Board; moved
       tiles.push({ id: nextId++, value: group.value, row, col, merged: true });
       gained += group.value;
       largestMerge = Math.max(largestMerge, group.value);
+      merges += 1;
     });
   }
 
-  if (!moved) return { board, moved: false, gained: 0, largestMerge: 0 };
+  if (!moved) return { board, moved: false, gained: 0, largestMerge: 0, merges: 0 };
   const fresh = spawn(tiles, size, board.rng);
   if (fresh.tile) tiles.push(fresh.tile);
-  return { board: { size, tiles, score: board.score + gained, rng: fresh.rng }, moved, gained, largestMerge };
+  return { board: { size, tiles, score: board.score + gained, rng: fresh.rng }, moved, gained, largestMerge, merges };
 }
 
 /** Whether any move is still possible: an empty cell or two equal neighbours. */
@@ -158,9 +160,11 @@ export type SavedRound = {
   celebrated: boolean;
   /** Daily challenge date (UTC), or null for regular play. */
   date: string | null;
+  /** The round's first run has reported, so the game is already in the lifetime "games played" stat. */
+  counted?: boolean;
 };
 
-export function toSaved(board: Board, phase: RoundPhase, celebrated: boolean, date: string | null): SavedRound {
+export function toSaved(board: Board, phase: RoundPhase, celebrated: boolean, date: string | null, counted: boolean): SavedRound {
   return {
     v: 1,
     size: board.size,
@@ -170,13 +174,14 @@ export function toSaved(board: Board, phase: RoundPhase, celebrated: boolean, da
     phase,
     celebrated,
     date,
+    counted,
   };
 }
 
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
 /** A saved round read back, or null when it is from an older version or damaged. */
-export function fromSaved(raw: unknown): { board: Board; phase: RoundPhase; celebrated: boolean; date: string | null } | null {
+export function fromSaved(raw: unknown): { board: Board; phase: RoundPhase; celebrated: boolean; date: string | null; counted: boolean } | null {
   if (!raw || typeof raw !== "object") return null;
   const save = raw as Partial<SavedRound>;
   if (save.v !== 1 || !SIZES.includes(save.size as BoardSize) || !isInt(save.score, 0, 100_000_000) || !Array.isArray(save.tiles)) return null;
@@ -200,5 +205,5 @@ export function fromSaved(raw: unknown): { board: Board; phase: RoundPhase; cele
   const board: Board = { size, tiles, score: save.score, rng: save.rng ?? null };
   // A round saved as still playing with no moves left is really over.
   const phase = save.phase === "playing" && !hasMoves(board) ? "over" : save.phase;
-  return { board, phase, celebrated: save.celebrated, date: save.date ?? null };
+  return { board, phase, celebrated: save.celebrated, date: save.date ?? null, counted: save.counted === true };
 }

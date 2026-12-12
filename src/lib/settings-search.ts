@@ -1,7 +1,7 @@
 import { SHORTCUT_ACTIONS } from "@/lib/preferences";
 import { SHORTCUT_LABELS } from "@/lib/shortcuts";
 
-export type SettingsArea = "Settings" | "Customization";
+export type SettingsArea = "Settings" | "Customization" | "Stats";
 type SearchSetting = { label: string; target: string; keywords?: string; path?: string };
 type SearchSection = {
   area: SettingsArea;
@@ -113,10 +113,13 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SearchSection[] = [
     area: "Settings", section: "Labels", path: "/settings/labels", keywords: "tags categories rename merge delete create", settings: [],
   },
   {
-    area: "Settings", section: "Stats", path: "/settings/stats", keywords: "my statistics totals progress entries completed tasks steps storage command palette time played slots coins games achievements", settings: [],
+    area: "Stats", section: "User", path: "/stats/user", keywords: "my statistics totals progress entries completed tasks steps storage command palette time played slots coins games achievements", settings: [],
   },
   {
-    area: "Settings", section: "Amethyst Stats", path: "/settings/amethyst-stats", keywords: "statistics totals platform storage coins economy circulation slots most played game redemptions cosmetics lines of code languages largest file migrations components tests commits codebase", settings: [],
+    area: "Stats", section: "Minigames", path: "/stats/minigames", keywords: "statistics lifetime 2048 merges score earned games played flutter pillars passed power-ups collected snake fruit runs arcade rounds most played game slots return tournament entries wagers", settings: [],
+  },
+  {
+    area: "Stats", section: "Other", path: "/stats/other", keywords: "amethyst statistics totals platform storage coins economy circulation redemptions cosmetics cases quests lines of code languages largest file migrations components tests commits codebase", settings: [],
   },
   {
     area: "Settings", section: "Other", path: "/settings/other", keywords: "old versions archive legacy classic replay cutscenes pulls rarities preview", settings: [],

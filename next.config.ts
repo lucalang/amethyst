@@ -51,6 +51,8 @@ const nextConfig: NextConfig = {
         destination: `/customization/${section}`,
         permanent: true,
       })),
+      { source: "/settings/stats", destination: "/stats/user", permanent: true },
+      { source: "/settings/amethyst-stats", destination: "/stats/other", permanent: true },
       { source: "/arcade/shop", destination: "/shop/cosmetics", permanent: true },
       { source: "/arcade/lootboxes", destination: "/shop/cases", permanent: true },
     ];

@@ -84,7 +84,7 @@ type Pipe = {
 };
 type Pickup = { kind: PickupKind; x: number; prevX: number; y: number };
 type Ghost = { date: string; score: number; path: number[] };
-export type FlutterTally = { closeCalls: number; stage: string };
+export type FlutterTally = { closeCalls: number; stage: string; powerUps: number };
 
 type Hooks = {
   onPhase: (phase: Phase) => void;
@@ -203,6 +203,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
   let banner = 0;
   let scoredAt = -1000;
   let closeCalls = 0;
+  let powerUps = 0;
   let closeAt: { y: number; at: number } | null = null;
   // Crash: a few frozen steps, then the flyer tumbles; `shake` fades out over the same moment.
   let freeze = 0;
@@ -245,7 +246,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     return { x, prevX: x, gapY: baseY, prevGapY: baseY, baseY, gap, fullGap: gap, prevGap: gap, breath, breathAt: wind * Math.PI * 2, reach, swing: swing * Math.PI * 2, scored: false, grazed: false };
   }
 
-  const tally = (): FlutterTally => ({ closeCalls, stage: STAGES[stage].name });
+  const tally = (): FlutterTally => ({ closeCalls, stage: STAGES[stage].name, powerUps });
 
   function reset() {
     pipes = [];
@@ -257,6 +258,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     stageMix = 1;
     banner = 0;
     closeCalls = 0;
+    powerUps = 0;
     closeAt = null;
     freeze = 0;
     shake = 0;
@@ -440,6 +442,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (pickup.kind === "shield") shield = true;
       else if (pickup.kind === "tiny") tiny = TINY_STEPS;
       else slow = SLOW_STEPS;
+      powerUps += 1;
       hooks.live().play("pickup");
       return false;
     });
@@ -632,6 +635,9 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     get score() {
       return score;
     },
+    get powerUps() {
+      return powerUps;
+    },
     get phase() {
       return phase;
     },
@@ -691,7 +697,7 @@ export default function GameFlutter({ records: initialRecords }: { records: Reco
   const [score, setScore] = useState(0);
   const [mode, setMode] = useState<Mode>("classic");
   const [runDate, setRunDate] = useState<string | null>(null);
-  const [tally, setTally] = useState<FlutterTally>({ closeCalls: 0, stage: STAGES[0].name });
+  const [tally, setTally] = useState<FlutterTally>({ closeCalls: 0, stage: STAGES[0].name, powerUps: 0 });
   /** The end screen waits until the crash has played out. */
   const [ended, setEnded] = useState(false);
   const endTimer = useRef(0);
@@ -715,7 +721,7 @@ export default function GameFlutter({ records: initialRecords }: { records: Reco
     setEnded(false);
     endTimer.current = window.setTimeout(() => setEnded(true), END_DELAY);
     submit(final, { variant: date ? dailyVariant(date) : "" });
-    finishRun(final, { obstacles: final });
+    finishRun(final, { obstacles: final, powerups: run.powerUps });
     sendAchievementEvent({ type: "run_finished", game: "flutter", obstacles: final });
   });
 
@@ -733,7 +739,7 @@ export default function GameFlutter({ records: initialRecords }: { records: Reco
     return () => {
       window.clearTimeout(endTimer.current);
       submit(game.score, { keepalive: true, variant: game.runDate ? dailyVariant(game.runDate) : "" });
-      finishRun(game.score, { obstacles: game.score }, { keepalive: true });
+      finishRun(game.score, { obstacles: game.score, powerups: game.powerUps }, { keepalive: true });
       if (game.score > 0) sendAchievementEvent({ type: "run_progress", game: "flutter", obstacles: game.score });
       game.destroy();
       gameRef.current = null;

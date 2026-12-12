@@ -163,6 +163,7 @@ export function GameShell({
   stats,
   actions,
   leaderboard = "",
+  wide = false,
   children,
 }: {
   game: ArcadeGameId;
@@ -172,6 +173,8 @@ export function GameShell({
   actions?: ReactNode;
   /** The board the leaderboard link opens (the mode currently picked). */
   leaderboard?: string | null;
+  /** Let the shell grow wider than usual, for games whose board and side panel both need room. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const { rootRef, sound, toggleSound, look, setLook } = useArcade();
@@ -206,7 +209,7 @@ export function GameShell({
         tabIndex={-1}
         data-arcade-game
           data-game-active={active ? "true" : "false"}
-        className="arcade-shell mx-auto flex w-full max-w-6xl flex-col gap-2 px-3 py-2.5 outline-none md:gap-3 md:px-6 md:py-6"
+        className={cn("arcade-shell mx-auto flex w-full flex-col gap-2 px-3 py-2.5 outline-none md:gap-3 md:px-6 md:py-6", wide ? "max-w-[88rem]" : "max-w-6xl")}
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
           <nav aria-label="Arcade navigation" className="flex items-center gap-1.5">

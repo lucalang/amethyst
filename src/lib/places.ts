@@ -1,5 +1,6 @@
 import {
   Award,
+  BarChart3,
   Bomb,
   Castle,
   BookOpen,
@@ -58,7 +59,7 @@ const AREA_OF_GROUP: Record<NavGroup, PlaceArea> = {
 };
 const MAIN_AREAS: Record<string, PlaceArea> = { home: "archive", archive: "archive", todo: "todo", arcade: "arcade", shop: "shop" };
 
-/** Settings and Customization sections (the same pages as their section navigation). */
+/** Settings, Customization and Stats sections (the same pages as their section navigation). */
 const ACCOUNT_SECTIONS: [string, string, string?][] = [
   ["/settings", "General settings", "preferences"],
   ["/settings/password", "Change password", "security"],
@@ -75,8 +76,9 @@ const ACCOUNT_SECTIONS: [string, string, string?][] = [
   ["/settings/data", "Import and export", "backup download upload csv json spreadsheet"],
   ["/settings/templates", "Templates"],
   ["/settings/labels", "Labels", "categories tags"],
-  ["/settings/stats", "My stats", "statistics"],
-  ["/settings/amethyst-stats", "Amethyst Stats", "statistics"],
+  ["/stats/user", "My stats", "statistics"],
+  ["/stats/minigames", "Minigame stats", "statistics 2048 flutter snake lifetime"],
+  ["/stats/other", "Amethyst Stats", "statistics"],
   ["/settings/other", "Other settings", "cutscenes"],
 ];
 
@@ -129,7 +131,8 @@ function buildPlaces(): Place[] {
     add({ id: `lab:${experiment.id}`, label: experiment.title, href: `/lab/${experiment.id}`, area: "explore", icon: FlaskConical, detail: "The Lab", keywords: experiment.tags.join(" ") });
   }
   for (const [href, label, keywords] of ACCOUNT_SECTIONS) {
-    add({ id: `account:${href}`, label, href, area: "account", icon: href.startsWith("/customization") ? LayoutTemplate : Settings, detail: "Settings", keywords });
+    const stats = href.startsWith("/stats");
+    add({ id: `account:${href}`, label, href, area: "account", icon: stats ? BarChart3 : href.startsWith("/customization") ? LayoutTemplate : Settings, detail: stats ? "Stats" : "Settings", keywords });
   }
   // Pages that only exist as links elsewhere.
   add({ id: "explore:start", label: "Getting started", href: "/start", area: "explore", icon: BookOpen, detail: "Explore", keywords: "welcome intro" });

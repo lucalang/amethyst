@@ -38,7 +38,7 @@ const TAKES = {
   // Casino.
   reels: 1, "reel-stop": 2, "lose-soft": 1, "win-small": 1, "win-big": 1, "win-mega": 1, jackpot: 1,
   // Reaching the top of Towers: the one loud exception, chosen by hand.
-  "towers-summit": 1,
+  "towers-summit-short": 1,
 } as const;
 
 type Clip = keyof typeof TAKES;
@@ -298,7 +298,8 @@ const CASINO_VOICES: Partial<Record<SlotSound, Voice>> = {
   // Towers' last floors get wilder on the way up: drums and wind under the marimba, then a boom and a rumble.
   "tower-high": [layer("marimba", 0.24, { rate: 2, fixed: true }), layer("drum", 0.2, { fixed: true }), layer("gust-up", 0.14)],
   "tower-higher": [phrase("marimba-up", 0.26), layer("drums-light", 0.24, { fixed: true }), layer("boom-small", 0.2, { fixed: true }), layer("rumble", 0.16, { fixed: true, lowpass: 900 })],
-  summit: [layer("towers-summit", 0.34, { fixed: true, fade: 0.04 })],
+  // Cut before the giggle at the end; a new file name, because sounds are cached for a week.
+  summit: [layer("towers-summit-short", 0.42, { fixed: true, fade: 0.04 })],
 };
 
 const buffers = new Map<string, AudioBuffer | Promise<AudioBuffer | null> | null>();

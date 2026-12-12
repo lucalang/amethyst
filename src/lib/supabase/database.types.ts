@@ -367,6 +367,20 @@ export type Database = {
                 { foreignKeyName: "command_palette_uses_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
               ]
             },
+            "minigame_stats": {
+              Row: { user_id: string; stat: string; value: number }
+              Insert: { user_id: string; stat: string; value?: number }
+              Update: { user_id?: string; stat?: string; value?: number }
+              Relationships: [
+                { foreignKeyName: "minigame_stats_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
+              ]
+            },
+            "minigame_stat_tracking": {
+              Row: { stat: string; tracked_since: string }
+              Insert: { stat: string; tracked_since?: string }
+              Update: { stat?: string; tracked_since?: string }
+              Relationships: []
+            },
             "categories": {
                   Row: {
                     "collection_id": string,"created_at": string,"id": string,"kind": string | null,"name": string,"updated_at": string,"user_id": string
@@ -619,6 +633,7 @@ isOneToOne: false
             "stats_history": { Args: { p_scope: "amethyst" | "personal" }; Returns: Json }
             "stats_recorded_history": { Args: { p_scope: "amethyst" | "personal" }; Returns: Json }
             "amethyst_stats": { Args: Record<PropertyKey, never>; Returns: Json }
+            "admin_override_stats": { Args: Record<PropertyKey, never>; Returns: Json }
             "my_stats": { Args: Record<PropertyKey, never>; Returns: Json }
             "record_command_palette_use": { Args: Record<PropertyKey, never>; Returns: undefined }
             "member_profile": {

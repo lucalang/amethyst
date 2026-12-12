@@ -156,6 +156,11 @@ function cel(ctx: Ctx, shape: () => void, base: string, shade: string, { line = 
     ctx.save();
     shape();
     ctx.clip();
+    // Bounce light: a lighter band along the shaded edge, left showing by the shifted base.
+    shape();
+    ctx.lineWidth = shift * 1.3;
+    ctx.strokeStyle = mix(shade, "#ffffff", 0.28);
+    ctx.stroke();
     ctx.translate(-shift * 1.6, -shift * 1.6);
     shape();
     ctx.fillStyle = base;
@@ -181,9 +186,18 @@ function cel(ctx: Ctx, shape: () => void, base: string, shade: string, { line = 
   ctx.save();
   shape();
   ctx.clip();
+  // Bounce light along the shaded edge: the shifted base hides it everywhere else.
+  shape();
+  ctx.lineWidth = shift * 1.1;
+  ctx.strokeStyle = mix(shade, "#ffffff", 0.3);
+  ctx.stroke();
   ctx.translate(-shift, -shift);
   shape();
-  ctx.fillStyle = base;
+  // The lit side turns gently from a brighter top-left into the base color.
+  const lit = ctx.createRadialGradient(-22, -24, 2, -6, -6, 46);
+  lit.addColorStop(0, mix(base, "#ffffff", 0.16));
+  lit.addColorStop(1, base);
+  ctx.fillStyle = lit;
   ctx.fill();
   ctx.restore();
   if (gloss) {
@@ -193,6 +207,10 @@ function cel(ctx: Ctx, shape: () => void, base: string, shade: string, { line = 
     ctx.beginPath();
     ctx.ellipse(-16, -16, 9, 15, 0.7, 0, Math.PI * 2);
     ctx.fillStyle = "rgb(255 255 255 / 0.42)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-4, -27, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = "rgb(255 255 255 / 0.6)";
     ctx.fill();
     ctx.restore();
   }

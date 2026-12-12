@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDownUp, BarChart3, Bookmark, Command, Compass, Frame, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, BarChart3, Bookmark, Command, Compass, Frame, Gamepad2, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Item = { href: string; label: string; icon: LucideIcon; active: (pathname: string) => boolean };
@@ -93,16 +93,22 @@ const ITEMS: Item[] = [
     active: (pathname) => pathname.startsWith("/settings/data"),
   },
   {
-    href: "/settings/stats",
-    label: "Stats",
+    href: "/stats/user",
+    label: "User",
     icon: PieChart,
-    active: (pathname) => pathname.startsWith("/settings/stats"),
+    active: (pathname) => pathname.startsWith("/stats/user"),
   },
   {
-    href: "/settings/amethyst-stats",
-    label: "Amethyst Stats",
+    href: "/stats/minigames",
+    label: "Minigames",
+    icon: Gamepad2,
+    active: (pathname) => pathname.startsWith("/stats/minigames"),
+  },
+  {
+    href: "/stats/other",
+    label: "Other",
     icon: BarChart3,
-    active: (pathname) => pathname.startsWith("/settings/amethyst-stats"),
+    active: (pathname) => pathname.startsWith("/stats/other"),
   },
   {
     href: "/settings/other",
@@ -112,10 +118,12 @@ const ITEMS: Item[] = [
   },
 ];
 
+const TITLES = { settings: "Settings", customization: "Customization", stats: "Stats" } as const;
+
 /** Section navigation: a sidebar on wide screens, a sticky segmented strip on small ones. */
-export function SettingsNav({ area = "settings" }: { area?: "settings" | "customization" }) {
+export function SettingsNav({ area = "settings" }: { area?: "settings" | "customization" | "stats" }) {
   const pathname = usePathname();
-  const title = area === "settings" ? "Settings" : "Customization";
+  const title = TITLES[area];
   const items = ITEMS.filter((item) => item.href.startsWith(`/${area}`));
   return (
     <nav

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDuration } from "@/app/(vault)/settings/stats-format";
+import { formatBytes, formatDuration } from "@/app/(vault)/stats/stats-format";
 
 describe("stats formatting", () => {
   it("scales bytes to the largest whole unit", () => {

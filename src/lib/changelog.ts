@@ -51,6 +51,163 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-12-stats-minigames",
+    date: "2026-12-12",
+    title: "A Stats area, with lifetime minigame totals",
+    intro: "Stats now sits next to Settings and Customization, with User, Minigames and Other sections. Minigames keeps your lifetime totals for 2048, Flutter and Snake.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Stats", text: "A third area beside Settings and Customization. User holds your own numbers, Minigames your game totals and the minigame stats across Amethyst, and Other the rest of Amethyst Stats." },
+      { kind: "new", feature: "2048, Flutter and Snake totals", text: "2048: merges, score earned and games played. Flutter: pillars passed, games played and power-ups collected. Snake: fruit collected and runs played. Switch between Yours and Everyone to see your totals or all players' together." },
+      { kind: "improved", feature: "Moved to Minigames", text: "Arcade rounds played, Most played game, Slots return, Tournament entries and Wagers played moved from Amethyst Stats, with the same totals and history." },
+      { kind: "improved", feature: "Honest start dates", text: "Merges, 2048 games and Flutter power-ups count from this update. The other totals include your finished rounds already on record." },
+    ],
+    details: {
+      new: [
+        {
+          title: "The Stats area",
+          body: "Stats joins Settings and Customization at the top of those pages, and it has its own search results.",
+          points: [
+            "User: your own numbers across the archive, To Do and the Arcade, exactly as before.",
+            "Minigames: your lifetime 2048, Flutter and Snake totals, plus the minigame totals across everyone using Amethyst.",
+            "Other: the rest of Amethyst Stats, from the archive and the coin economy to the codebase.",
+            "Old Stats and Amethyst Stats links open User and Other.",
+          ],
+          where: "The Stats tab beside Settings and Customization",
+          link: { href: "/stats/minigames", label: "Open Minigame stats" },
+        },
+        {
+          title: "Lifetime minigame totals",
+          body: "Only these are tracked. Yours shows your own totals, which nobody else sees; Everyone adds up every player's, without showing who did what.",
+          points: [
+            "2048: merges (two equal tiles combining), score earned and games played, across every board size and the Daily.",
+            "Flutter: pillars passed, games played and power-ups collected (Shield, Slow and Tiny), in Classic and the Daily.",
+            "Snake: fruit collected and runs played, in every mode. A rival's fruit never counts.",
+            "Wagers and Tournaments count like any other round.",
+          ],
+          where: "Stats → Minigames",
+          link: { href: "/stats/minigames", label: "See your totals" },
+        },
+      ],
+      improved: [
+        {
+          title: "What counts, and what doesn't",
+          body: "A round counts once, when the game reports it and the server accepts it, so reloading, retrying or a second tab never counts it twice.",
+          points: [
+            "A round you leave, restart or switch away from counts up to that point.",
+            "A 2048 game counts from its first move and once, however many times you leave and come back to it.",
+            "A round that never reported (for example, the tab was closed) or that the server rejected counts nothing.",
+          ],
+          where: "Stats → Minigames",
+        },
+        {
+          title: "Where totals come from",
+          body: "Each minigame stat says whether it counts from this update or includes your earlier rounds.",
+          points: [
+            "Counted from this update: 2048 merges, 2048 games played and Flutter power-ups.",
+            "Include your earlier finished rounds: 2048 score earned, Flutter pillars and games, Snake fruit and runs.",
+          ],
+          where: "Stats → Minigames",
+        },
+        {
+          title: "Minigame stats moved from Amethyst Stats",
+          body: "Arcade rounds played, Most played game, Slots return, Tournament entries and Wagers played now sit under Across Amethyst in Minigames. Their totals and history are unchanged; every other Amethyst Stat stays in Other.",
+          where: "Stats → Minigames and Stats → Other",
+          link: { href: "/stats/other", label: "Open Other" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-12-snake-upgrade",
+    date: "2026-12-12",
+    title: "Bigger, better Snake",
+    intro: "Snake gets three new modes, a Huge board, fairer controls, a redesigned page and a graphics upgrade for every look.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "New modes", text: "Rival (a computer snake races you for fruit), Shrink (your tail keeps shrinking) and Maze (walls split the board into rooms). All three work in Blender." },
+      { kind: "improved", feature: "Fairer controls", text: "A turn pressed a split second late still saves you, and resuming from pause counts down 3, 2, 1." },
+      { kind: "improved", feature: "Graphics", text: "Every snake look and board now has real shading, scales, soft shadows and more detailed fruit. A crashed snake turns gray from tail to head." },
+      { kind: "improved", feature: "Redesigned page", text: "Everything fits on one screen, no scrolling. Setup is a hero card for your mode and best score plus Mode, Fruit and Board tabs, with modes grouped into Rules, Board, Snake and Fruit. The board is much bigger (the score moved beside it on wide screens) on a new emerald background with a mint accent, status chips float over it, Regular and Daily moved into the top bar, and on phones Setup opens as a sheet above a bigger touch pad." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Rival, Shrink and Maze",
+          body: "Three new modes, each also available in Blender.",
+          points: [
+            "Rival: a red computer snake hunts the same fruit. Fruit it eats is gone. If it crashes, into a wall or into you, it comes back five seconds later. Running into it ends your run.",
+            "Shrink: you start longer, your tail loses a cell every three seconds, and each fruit adds two cells. If there is nothing left to lose, you starve.",
+            "Maze: walls with doorways split the board into rooms. Mixed with Obstacles, fewer rocks appear.",
+            "Rival can't be mixed with Yin Yang.",
+          ],
+          where: "Arcade → Snake → Setup",
+          link: { href: "/arcade/snake", label: "Play Snake" },
+        },
+        {
+          title: "Huge board",
+          body: "A fourth board size: 32 × 32 cells, for long runs.",
+          where: "Arcade → Snake → Setup → Board",
+        },
+      ],
+      improved: [
+        {
+          title: "Fairer controls",
+          body: "Small changes that make Snake play better without changing what it is.",
+          points: [
+            "If your next move would crash, the game waits a split second for a turn you pressed just too late.",
+            "Resuming from pause counts down 3, 2, 1 before the snake moves again.",
+            "The start screen shows your best score for the current setup.",
+          ],
+        },
+        {
+          title: "Graphics upgrade for every look",
+          body: "Every snake skin, art style and board gets more detail.",
+          points: [
+            "Snakes have rounded shading, fine scales and a soft shadow on the board.",
+            "Fruit and other objects have a lighter edge on their shaded side and a sharper highlight.",
+            "Boards have subtle cell-to-cell variation, darker corners and a shadow cast by the frame.",
+            "A crashed snake turns gray segment by segment, from the tail up to the head.",
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-12-steering-and-questions",
+    date: "2026-12-12",
+    title: "Steer your way, ask your way",
+    intro: "Paper Trails lets you steer with keys only, and Who Am I? asks how you want to ask questions.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Paper Trails", text: "On a computer, choose Mouse or Keys before you play. With Keys, moving the mouse never steers." },
+      { kind: "improved", feature: "Who Am I?", text: "A popup asks whether you want question cards or to type your own questions." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Mouse or keys in Paper Trails",
+          body: "On a computer a popup asks how you want to steer each time you open the game: Mouse or Keys (WASD or arrows). With keys, the mouse is ignored completely, so bumping it can’t cost you a run.",
+          points: ["Your choice is remembered, and the Steer switch above the arena changes it any time."],
+          where: "Arcade → Paper Trails",
+          link: { href: "/arcade/paper-trails", label: "Play Paper Trails" },
+        },
+      ],
+      improved: [
+        {
+          title: "Question choice in Who Am I? Wagers",
+          body: "Before your first Wager round, a popup asks how you want to ask questions: Question cards (answers checked automatically) or Type my own (your opponent answers, so only with someone you trust). Typed questions are only used if you both choose them, and you can switch back to cards at any time.",
+          where: "Arcade → Wagers → a Who Am I? round",
+          link: { href: "/arcade/wagers", label: "Open Wagers" },
+        },
+        {
+          title: "Towers summit sound",
+          body: "The sound for reaching the top floor in Towers is a little louder and ends before the giggle at the end.",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-12-who-am-i-wagers",
     date: "2026-12-12",
     title: "Who Am I? in Wagers",

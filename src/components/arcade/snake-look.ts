@@ -493,6 +493,34 @@ export function paintGround(b: Ctx, theme: SnakeTheme, ox: number, oy: number, c
       b.fill();
     }
   }
+
+  // Finish shared by every look: faint per-cell variation so the ground never reads as one flat
+  // fill, a soft fall-off toward the corners and a shadow cast inward by the frame.
+  if (style !== "neon") {
+    for (let y = 0; y < rows; y += 1)
+      for (let x = 0; x < cols; x += 1) {
+        const v = hash(x * 7919 + y * 104729 + 11) - 0.5;
+        if (Math.abs(v) < 0.2) continue;
+        b.fillStyle = v > 0 ? `rgb(255 255 255 / ${(v * 0.08).toFixed(3)})` : `rgb(0 0 0 / ${(-v * 0.09).toFixed(3)})`;
+        b.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+      }
+  }
+  const falloff = b.createRadialGradient(ox + w / 2, oy + h / 2, Math.min(w, h) * 0.3, ox + w / 2, oy + h / 2, Math.hypot(w, h) * 0.55);
+  falloff.addColorStop(0, "rgb(0 0 0 / 0)");
+  falloff.addColorStop(1, `rgb(0 0 0 / ${style === "neon" ? 0.3 : 0.13})`);
+  b.fillStyle = falloff;
+  b.fillRect(ox, oy, w, h);
+  const scale = Math.hypot(b.getTransform().a, b.getTransform().b) || 1;
+  b.save();
+  b.shadowColor = style === "neon" ? "rgb(0 0 0 / 0.5)" : "rgb(20 12 4 / 0.24)";
+  b.shadowBlur = cell * 0.55 * scale;
+  b.shadowOffsetY = cell * 0.1 * scale;
+  b.lineWidth = cell;
+  b.strokeStyle = "#000";
+  b.beginPath();
+  b.roundRect(ox - cell / 2, oy - cell / 2, w + cell, h + cell, corner + cell / 2);
+  b.stroke();
+  b.restore();
   b.restore();
 }
 
@@ -803,7 +831,71 @@ export type BodySpec = {
   theme: SnakeTheme;
   now: number;
   moving: boolean;
+  /** Pale sections are drawn solid instead of dashed (a dead snake fading out). */
+  solidGhost?: boolean;
 };
+
+let shadowLayer: HTMLCanvasElement | null = null;
+
+/**
+ * A soft drop shadow: the shape is drawn opaque into a spare layer, then laid down once at low
+ * opacity, so overlapping strokes never stack into dark blotches.
+ */
+function dropShadow(ctx: Ctx, dx: number, dy: number, alpha: number, draw: (c: Ctx) => void) {
+  const { width, height } = ctx.canvas;
+  shadowLayer ??= document.createElement("canvas");
+  if (shadowLayer.width !== width || shadowLayer.height !== height) {
+    shadowLayer.width = width;
+    shadowLayer.height = height;
+  }
+  const s = shadowLayer.getContext("2d");
+  if (!s) return;
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.clearRect(0, 0, width, height);
+  const m = ctx.getTransform();
+  s.setTransform(m);
+  s.lineJoin = ctx.lineJoin;
+  s.lineCap = ctx.lineCap;
+  draw(s);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(shadowLayer, dx * m.a, dy * m.d);
+  ctx.restore();
+}
+
+/** Small overlapping scales in staggered rows along the body, open toward the tail. */
+function paintScales(ctx: Ctx, spec: BodySpec, width: number, color: string) {
+  const { path, px, cell, sections, neck } = spec;
+  const pitch = 0.2;
+  const r = width * 0.13;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(0.7, cell * 0.03);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const sec of sections) {
+    if (sec.ghost) continue;
+    let row = Math.round(sec.from / pitch);
+    for (let d = row * pitch + pitch; d < Math.min(sec.to, neck) - 0.1; d += pitch, row += 1) {
+      const a = pointAt(path, d);
+      const b = pointAt(path, Math.min(d + 0.05, path.total));
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 1e-4) continue;
+      const tx = (b.x - a.x) / len;
+      const ty = (b.y - a.y) / len;
+      const angle = Math.atan2(ty, tx);
+      const p = px(a);
+      for (const lane of row % 2 ? [-0.5, 0.5] : [-1, 0, 1]) {
+        const ox = p.x - ty * lane * width * 0.24;
+        const oy = p.y + tx * lane * width * 0.24;
+        ctx.moveTo(ox + Math.cos(angle - 1.3) * r, oy + Math.sin(angle - 1.3) * r);
+        ctx.arc(ox, oy, r, angle - 1.3, angle + 1.3);
+      }
+    }
+  }
+  ctx.stroke();
+  ctx.lineCap = "butt";
+}
 
 /** The body: outline, fill, the skin's markings and the art style's shading. */
 export function paintSnakeBody(ctx: Ctx, spec: BodySpec) {
@@ -816,31 +908,43 @@ export function paintSnakeBody(ctx: Ctx, spec: BodySpec) {
   ctx.lineJoin = style === "pixel" ? "miter" : "round";
   ctx.lineCap = "butt";
 
-  const tube = (color: (ghost: boolean) => string, extra: number, dashed = false, from = 0, trim = 0, blobs = true) => {
+  const tube = (color: (ghost: boolean) => string, extra: number, dashed = false, from = 0, trim = 0, blobs = true, target: Ctx = ctx) => {
     const w = Math.max(0.5, width + extra * 2);
     for (const sec of sections) {
-      ctx.strokeStyle = color(sec.ghost);
-      ctx.lineWidth = w;
-      if (dashed && sec.ghost) ctx.setLineDash([cell * 0.22, cell * 0.14]);
+      target.strokeStyle = color(sec.ghost);
+      target.lineWidth = w;
+      if (dashed && sec.ghost && !spec.solidGhost) target.setLineDash([cell * 0.22, cell * 0.14]);
       for (const part of slice(path, sec.from + from, Math.min(sec.to, neck) - trim)) {
-        trace(ctx, part.map(px), corner);
-        ctx.stroke();
+        trace(target, part.map(px), corner);
+        target.stroke();
       }
-      ctx.setLineDash([]);
+      target.setLineDash([]);
     }
     if (!blobs) return;
     for (const blob of spec.blobs) {
       const sec = sectionAt(blob.d);
       if (!sec) continue;
       const p = px(pointAt(path, blob.d));
-      ctx.fillStyle = color(sec.ghost);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, Math.max(0.5, blob.r + extra), 0, Math.PI * 2);
-      ctx.fill();
+      target.fillStyle = color(sec.ghost);
+      target.beginPath();
+      target.arc(p.x, p.y, Math.max(0.5, blob.r + extra), 0, Math.PI * 2);
+      target.fill();
     }
   };
   const edgeOf = (g: boolean) => (g ? ghost.edge : colors.edge);
   const bodyOf = (g: boolean) => (g ? ghost.body : colors.body);
+
+  // Every look but the ones with their own shadow or glow sits on the board with a soft shadow.
+  if (style === "cartoon" || style === "pixel" || style === "mosaic") {
+    dropShadow(ctx, cell * 0.06, cell * 0.12, 0.2, (c) => {
+      tube(() => "#000", edge, false, 0, 0, true, c);
+      const head = px(pointAt(path, 0));
+      c.fillStyle = "#000";
+      c.beginPath();
+      c.arc(head.x, head.y, width * 0.66, 0, Math.PI * 2);
+      c.fill();
+    });
+  }
 
   if (style === "clay") {
     const shadow = mix(theme.ground.board, "#3a2414", 0.22);
@@ -860,7 +964,19 @@ export function paintSnakeBody(ctx: Ctx, spec: BodySpec) {
     ctx.restore();
     tube(edgeOf, edge * 0.7, true);
   } else tube(edgeOf, edge, true);
-  tube(bodyOf, 0);
+  if (style === "cartoon" || style === "pixel") {
+    // Rounded volume: a shaded base with the lit body shifted toward the light on top, leaving a
+    // darker band along the far side, then a fine scale pattern on the lit part.
+    tube((g) => mix(bodyOf(g), edgeOf(g), 0.3), 0);
+    ctx.save();
+    ctx.translate(-cell * 0.03, -cell * 0.045);
+    tube(bodyOf, -width * 0.1);
+    ctx.restore();
+    if (style === "cartoon") paintScales(ctx, spec, width, withAlpha(colors.edge, 0.13));
+  } else {
+    tube(bodyOf, 0);
+    if (style === "clay") paintScales(ctx, spec, width, "rgb(0 0 0 / 0.05)");
+  }
 
   if (style === "clay") {
     ctx.save();

@@ -1,5 +1,5 @@
-import { BookOpenCheck, Code2, Coins, Component, Crown, Database, Dices, FileCode2, FlaskConical, Gamepad2, Gift, GitCommitHorizontal, HardDrive, KeyRound, Languages, LibraryBig, ListChecks, ListTodo, Package, ScrollText, Sparkles, Swords, Trophy, Type, Wallet } from "lucide-react";
-import { formatBytes } from "../stats-format";
+import { BookOpenCheck, Code2, Coins, Component, Database, FileCode2, FlaskConical, Gift, GitCommitHorizontal, HardDrive, KeyRound, Languages, LibraryBig, ListChecks, ListTodo, Package, ScrollText, Sparkles, Type, Wallet } from "lucide-react";
+import { formatBytes, share } from "../stats-format";
 import { Bar, day, fmt, Group, Stat } from "../stats-ui";
 
 export type PlatformStats = {
@@ -9,10 +9,10 @@ export type PlatformStats = {
   todoTasks: number;
   storage: { bytes: number; files: number };
   coins: { total: number; arcade: number; codes: number; achievements: number };
-  economy: { circulation: number; in: number; out: number; slotBet: number; slotPayout: number };
+  economy: { circulation: number; in: number; out: number };
   redemptions: { total: number; repeats: number };
   cosmeticsGranted: number;
-  play: { runs: number; topGames: { title: string; runs: number }[]; cases: number; tournamentEntries: number; wagers: number; quests: number };
+  play: { cases: number; quests: number };
 };
 type Languages = { typescript: number; javascript: number; css: number; sql: number };
 type CodeCounts = { commits: number; files: number; lines: number; characters: number; migrations?: number; components?: number; tests?: number; languages?: Languages };
@@ -24,14 +24,11 @@ const LANGUAGE_LABELS: [keyof Languages, string, string][] = [
   ["sql", "SQL", "bg-amethyst/35"],
   ["javascript", "JavaScript", "bg-foreground/40"],
 ];
-const share = (part: number, total: number) => (total > 0 ? `${Math.round((part / total) * 100)}%` : "—");
 
 /** Platform-wide totals (aggregates only) and a reproducible snapshot of the codebase. */
 export function AmethystStatsView({ platform, code, computedAt }: { platform: PlatformStats; code: CodeStats; computedAt: string }) {
   const codeHistory = (key: "lines" | "characters" | "commits" | "migrations" | "components" | "tests") => (code.history ?? [{ date: code.generatedAt.slice(0, 10), ...code }])
     .flatMap((snapshot) => (typeof snapshot[key] === "number" ? [{ date: snapshot.date, value: snapshot[key] }] : []));
-  const [topGame, ...runnersUp] = platform.play.topGames;
-  const slotReturn = share(platform.economy.slotPayout, platform.economy.slotBet);
   return (
     <>
       <Group id="library" title="Across Amethyst" wide meta={<>Live totals across every account · <time dateTime={computedAt}>as of {day.format(new Date(computedAt))}</time></>}>
@@ -70,30 +67,10 @@ export function AmethystStatsView({ platform, code, computedAt }: { platform: Pl
           value={platform.economy.circulation}
           definition={<>Coins sitting in wallets right now. {fmt(platform.economy.in)} have come in through every source, including Slots payouts, and {fmt(platform.economy.out)} have been spent or bet.</>}
         />
-        <Stat
-          historyKey={["slot_payout"]}
-          totalKey="slot_bet" percent
-          icon={Dices}
-          label="Slots return"
-          value={slotReturn}
-          definition={platform.economy.slotBet ? <>{fmt(platform.economy.slotPayout)} coins paid out for {fmt(platform.economy.slotBet)} bet. Under 100% means the machines keep more than they pay.</> : "Nobody has spun the Slots yet."}
-        >
-          {platform.economy.slotBet ? <Bar label={`${slotReturn} returned`} parts={[{ value: Math.min(platform.economy.slotPayout, platform.economy.slotBet), className: "bg-amethyst" }, { value: Math.max(platform.economy.slotBet - platform.economy.slotPayout, 0), className: "bg-transparent" }]} /> : null}
-        </Stat>
         <Stat historyKey="cosmetics_granted" icon={Gift} label="Cosmetics granted" value={platform.cosmeticsGranted} definition="All unique account–cosmetic ownerships, including shop purchases and grants from codes or achievements." />
       </Group>
-      <Group id="play" title="Arcade & play" meta="Live totals" wide>
-        <Stat historyKey="arcade_runs" icon={Gamepad2} label="Arcade rounds played" value={platform.play.runs} definition="Finished rounds of every Arcade game. Sudoku completions are included." />
-        <Stat
-          historyKey="top_game_runs"
-          icon={Crown}
-          label="Most played game"
-          value={topGame?.title ?? "—"}
-          definition={topGame ? <>{fmt(topGame.runs)} finished rounds.{runnersUp.length ? <> Next: {runnersUp.map((game) => `${game.title} (${fmt(game.runs)})`).join(", ")}.</> : null} The history follows whichever game led on each day.</> : "No finished rounds yet."}
-        />
+      <Group id="play" title="Cases & quests" meta="Live totals" wide>
         <Stat historyKey="cases_opened" icon={Package} label="Cases opened" value={platform.play.cases} definition="Every case opened, counting each case in a multi-open." />
-        <Stat historyKey="tournament_entries" icon={Trophy} label="Tournament entries" value={platform.play.tournamentEntries} definition="Times anyone joined a Daily Tournament." />
-        <Stat historyKey="wagers_played" icon={Swords} label="Wagers played" value={platform.play.wagers} definition="Accepted wagers that have finished, whatever the result." />
         <Stat historyKey="quests_claimed" icon={ScrollText} label="Season quests completed" value={platform.play.quests} definition="Season Pass quests finished and claimed." />
       </Group>
       <Group
