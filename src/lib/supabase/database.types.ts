@@ -873,6 +873,21 @@ isOneToOne: false
 "admin_cancel_override":
 { Args: { "p_kind": string,"p_id": string }; Returns: Json
                            },
+"admin_send_gift":
+{ Args: { "p_request": string,"p_user": string,"p_kind": string,"p_payload": Json,"p_note"?: string | null }; Returns: Json
+                           },
+"admin_withdraw_gift":
+{ Args: { "p_id": string }; Returns: Json
+                           },
+"inbox_count":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"inbox_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"claim_gift":
+{ Args: { "p_id": string }; Returns: Json
+                           },
 "admin_vault_publish":
 { Args: { "p_code_hash": string,"p_loose_hash": string,"p_format": "compact" | "phrase","p_label": string,"p_coins": number,"p_items": string[],"p_achievements": string[],"p_starts_at": string | null,"p_expires_at": string | null,"p_max_redemptions": number | null,"p_per_account_limit": number,"p_audience": "everyone" | "allowlist","p_allowlist": string[],"p_confirm_repeat": boolean,"p_draft"?: string | null,"p_loot"?: Json }; Returns: string
                            },

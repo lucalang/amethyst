@@ -3,6 +3,7 @@
  * player route accepts. The database checks admin access, ownership, balances and the season itself.
  */
 import { z } from "zod";
+import { giftSchema } from "@/lib/inbox";
 
 const account = z.object({ id: z.string(), name: z.string().nullable(), email: z.string().nullable(), avatarUrl: z.string().nullable() }).nullable();
 
@@ -30,6 +31,8 @@ export const playerSchema = z.object({
   cosmetics: z.array(z.object({ id: z.string(), kind: z.string(), rarity: z.string().nullable(), acquiredAt: z.string() })),
   catalog: z.array(z.object({ id: z.string(), kind: z.string(), rarity: z.string().nullable() })),
   boosters: z.array(z.object({ id: z.string(), multiplier: z.number().int(), quantity: z.number().int(), active: z.number().int() })),
+  /** Gifts still waiting in their Inbox. */
+  gifts: z.array(giftSchema).default([]),
 });
 
 export type AdminPlayer = z.infer<typeof playerSchema>;

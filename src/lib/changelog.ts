@@ -51,6 +51,59 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-12-inbox",
+    date: "2026-12-12",
+    title: "Your Inbox",
+    intro: "Gifts now wait in your Inbox until you claim them, and claiming one plays a scene of its own.",
+    icon: "box",
+    highlights: [
+      { kind: "new", feature: "Inbox", text: "Coins, Season Pass Premium, cosmetics and boosted openings from the team wait here until you claim them." },
+      { kind: "new", feature: "Claim scenes", text: "Coins rain, a crown rises, a gem bursts open: every kind of gift has its own moment." },
+      { kind: "improved", feature: "Gifted overrides", text: "Admins can send a rigged run to someone’s Inbox. It only starts working once they claim it." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Inbox",
+          body: "When an admin gives you something, it no longer lands straight away. It waits in your Inbox until you claim it.",
+          points: [
+            "A red number on your avatar and on Tools shows how many gifts are waiting.",
+            "Each gift shows who sent it and their message.",
+            "Unclaimed gifts never expire.",
+            "Claimed gifts stay listed with a shortcut to use them, like opening the Season Pass or playing the rigged game.",
+          ],
+          where: "Account menu → Tools → Inbox",
+          link: { href: "/inbox", label: "Open your Inbox" },
+        },
+        {
+          title: "Claim scenes",
+          body: "Claiming a gift plays a short full-screen moment in the style of the Admin Dashboard.",
+          points: [
+            "Coins rain down, Premium raises a crown, a cosmetic bursts open in its rarity colour, boosters surge and a rigged run unlocks.",
+            "Tap anywhere to skip it. With animations off you just see the gift move to Claimed.",
+          ],
+          where: "Inbox → Claim",
+          link: { href: "/inbox", label: "Open your Inbox" },
+        },
+      ],
+      improved: [
+        {
+          title: "Giving things from the Admin Dashboard",
+          body: "Gifts go through the Inbox now, and admins can see what is still waiting.",
+          points: [
+            "Giving coins, Premium, a cosmetic or boosted openings sends it to the player’s Inbox. Taking things away still happens at once.",
+            "When you give coins, your message is what the player sees with the gift.",
+            "The player’s page lists gifts they haven’t claimed yet, and you can take one back.",
+            "Overrides are either Secret, working on the next try as before, or sent to their Inbox with an optional message. The gift note after a win is gone.",
+            "An override waiting in someone’s Inbox shows as In their Inbox and never expires. Once claimed, it waits up to 7 days for their next try.",
+          ],
+          where: "Admin Dashboard → Players and Overrides",
+          link: { href: "/admin-dashboard", label: "Open the Admin Dashboard" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-11-flutter-stages",
     date: "2026-12-11",
     title: "Flutter stages, new sounds and end screens",
@@ -73,6 +126,7 @@ const RELEASES: readonly Release[] = [
             "Set the result: where the ball lands, when the rocket crashes, or how many tiles and floors are safe.",
             "Lootboxes can promise a rarity or better, from one case or whichever case is opened next.",
             "Each override covers exactly one run. The player still picks their own bet and settings.",
+            "Plinko and Towers overrides can wait for one risk or difficulty, such as only a Master climb.",
             "Keep it secret, or send a gift note that appears if they win.",
           ],
           where: "Admin Dashboard → Overrides",
@@ -106,6 +160,7 @@ const RELEASES: readonly Release[] = [
             "In Space Blaster, rocks crumble and ships explode, and the lasers are easier on the ears.",
             "The Descent sounds like a dive and The Ascent like a climb, while Front Wars has drums, horns and timber.",
             "Gambling games play clay chips, wooden reels and a marimba. In Plinko, each note falls with the ball.",
+            "In Towers, the last floors get wilder as you climb, and reaching the top plays a sound all its own.",
           ],
         },
         { title: "End screens", body: "Games share one end screen in their own colors, with your score, your best, a few facts about the run and your coins. It opens calmly, and a new best gets its own moment." },

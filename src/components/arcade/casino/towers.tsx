@@ -115,7 +115,10 @@ function TowersGame({ state, history: initialHistory }: Props) {
       const result = await apiFetch<TowersResult>("/api/arcade/towers", { method: "POST", json: { action: "pick", roundId: round.roundId, floor, tile } });
       setPicked(floor);
       if (result.status === "lost") play("lose");
-      else if (result.status === "cashed") play(result.multiplier >= 10 ? "mega" : "big");
+      // The last three floors get louder and wilder; reaching the top (which cashes out) has its own sound.
+      else if (result.status === "cashed") play(result.picks.length >= TOWERS_FLOORS ? "summit" : result.multiplier >= 10 ? "mega" : "big");
+      else if (result.picks.length === TOWERS_FLOORS - 1) play("tower-higher");
+      else if (result.picks.length === TOWERS_FLOORS - 2) play("tower-high");
       else play("match", Math.min(4, result.picks.length / 2));
       apply(result);
     } catch (error) {

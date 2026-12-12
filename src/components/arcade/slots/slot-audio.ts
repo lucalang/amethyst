@@ -23,7 +23,11 @@ export type SlotSound =
   | "win"
   | "big"
   | "mega"
-  | "jackpot";
+  | "jackpot"
+  // Towers: the last two floors below the top, then the top itself.
+  | "tower-high"
+  | "tower-higher"
+  | "summit";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -200,10 +204,12 @@ export function playSlotSound(name: SlotSound, value = 0) {
       arpeggio(0, 2, 0.08, 0.22, 0.22);
       clink(0.18, 0.1);
       break;
+    case "tower-high":
     case "win":
       arpeggio(0, 4, 0.08, 0.28, 0.24);
       shower(0.3, 5, 0.4, 0.1);
       break;
+    case "tower-higher":
     case "big":
       arpeggio(0, 6, 0.07, 0.35, 0.24);
       chord([523.25, 659.25, 783.99, 1046.5], 0.45, 0.8, 0.1);
@@ -220,6 +226,7 @@ export function playSlotSound(name: SlotSound, value = 0) {
       shower(0.5, 20, 1.4, 0.1);
       sparkle(0.8, 16, 1.2, 0.05);
       break;
+    case "summit":
     case "jackpot":
       // Drum roll into a I–IV–V–I fanfare, a long shimmer and a shower of coins.
       for (let i = 0; i < 10; i += 1) noise(i * 0.045, 0.05, 1400, 700, 0.1 + i * 0.025);

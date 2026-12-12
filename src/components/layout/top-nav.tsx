@@ -4,9 +4,10 @@ import { CommandPaletteButton } from "./command-palette";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IntentLink as Link } from "./intent-link";
 import { usePathname } from "next/navigation";
-import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, Star, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
+import { Award, Backpack, BookMarked, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clover, Crown, Disc3, FlaskConical, Gift, History, Hourglass, Info, KeyRound, LayoutDashboard, LibraryBig, LogIn, LogOut, PackageOpen, Palette, ScrollText, Settings, ShieldCheck, Star, StickyNote, Trash2, Trophy, UserPlus, UserRound, Wrench, type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { WhatsNewButton } from "@/components/layout/whats-new";
+import { InboxBadge, useInboxCount } from "@/components/inbox/inbox-count";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -50,6 +51,8 @@ export type AccountSummary = {
   email: string | null;
   /** Shows the Admin entry; the admin pages and functions check permission themselves. */
   admin?: boolean;
+  /** Unclaimed Inbox gifts when the page was rendered (the badges keep it fresh). */
+  inbox?: number;
   /** A guest session: Arcade only. */
   guest?: boolean;
 };
@@ -61,6 +64,7 @@ const TOOL_GROUPS: readonly ToolGroup[] = [
     id: "arcade",
     label: "Arcade",
     links: [
+      { href: "/inbox", label: "Inbox", icon: Gift },
       { href: "/arcade/season", label: "Season Pass", icon: Crown },
       { href: "/arcade/season?tab=quests", label: "Quests", icon: ScrollText },
       { href: "/arcade/leaderboards", label: "Leaderboards", icon: Trophy },
@@ -135,7 +139,7 @@ function DestinationSwitcher({ current, guest, compact }: { current: Destination
   );
 }
 
-function ToolsPanel({ admin, onBack }: { admin: boolean; onBack: () => void }) {
+function ToolsPanel({ admin, inbox, onBack }: { admin: boolean; inbox: number; onBack: () => void }) {
   const baseId = useId();
   const slim = useSlimMode();
   const backRef = useRef<HTMLDivElement>(null);
@@ -163,9 +167,10 @@ function ToolsPanel({ admin, onBack }: { admin: boolean; onBack: () => void }) {
           <DropdownMenuLabel id={`${baseId}-${group.id}`}>{group.label}</DropdownMenuLabel>
           <div className="grid grid-cols-3 gap-1">
             {group.links.map(({ href, label, icon: Icon }) => (
-              <DropdownMenuItem key={href} asChild className="min-h-16 flex-col justify-center gap-1.5 px-1 text-center text-xs focus:[&_svg]:translate-x-0">
-                <Link href={href}>
+              <DropdownMenuItem key={href} asChild className="relative min-h-16 flex-col justify-center gap-1.5 px-1 text-center text-xs focus:[&_svg]:translate-x-0">
+                <Link href={href} aria-label={href === "/inbox" && inbox ? `Inbox, ${inbox} unclaimed` : undefined}>
                   <Icon aria-hidden className="size-5" /> {label}
+                  {href === "/inbox" ? <InboxBadge count={inbox} className="absolute top-1.5 right-2" /> : null}
                 </Link>
               </DropdownMenuItem>
             ))}
@@ -229,6 +234,7 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
   const area = destinationFor(pathname);
   const inArchive = area?.id === "archive";
   const guest = Boolean(account.guest);
+  const inbox = useInboxCount(account.inbox ?? 0, !guest);
   const [menuView, setMenuView] = useState<"main" | "tools" | "favorites">("main");
   const favoritesRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
@@ -284,8 +290,9 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
 
           <DropdownMenu onOpenChange={(open) => open && setMenuView("main")}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Account menu" className="shrink-0">
+              <Button variant="ghost" size="icon" aria-label={inbox ? `Account menu, ${inbox} unclaimed ${inbox === 1 ? "gift" : "gifts"}` : "Account menu"} className="relative shrink-0">
                 <ProfileAvatar name={account.name} src={account.avatarUrl} decoration={account.decoration} className="size-7 text-xs" />
+                <InboxBadge count={inbox} className="pointer-events-none absolute -top-0.5 -right-0.5" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className={menuView === "tools" ? "w-80 max-w-[calc(100vw-1rem)]" : "w-60"}>
@@ -324,6 +331,7 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
               ) : menuView === "tools" ? (
                 <ToolsPanel
                   admin={Boolean(account.admin)}
+                  inbox={inbox}
                   onBack={() => {
                     setMenuView("main");
                     requestAnimationFrame(() => toolsRef.current?.focus());
@@ -387,7 +395,8 @@ export function TopNav({ account, collections, icons = {}, latestChangeId }: { a
                 }}
               >
                 <Wrench aria-hidden /> Tools
-                <ChevronRight aria-hidden className="ml-auto" />
+                <InboxBadge count={inbox} className="ml-auto" />
+                <ChevronRight aria-hidden className={inbox ? undefined : "ml-auto"} />
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <form action="/auth/signout" method="post">

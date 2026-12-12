@@ -7,7 +7,7 @@ import { OVERRIDE_GAMES, ruleSchema } from "@/lib/overrides";
 
 export const ADMIN_ROLES = ["owner", "admin"] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
-export const OVERRIDE_STATUSES = ["queued", "consumed", "expired", "cancelled"] as const;
+export const OVERRIDE_STATUSES = ["gifted", "queued", "consumed", "expired", "cancelled"] as const;
 export type OverrideStatus = (typeof OVERRIDE_STATUSES)[number];
 
 const account = z.object({ id: z.string(), name: z.string().nullable(), email: z.string().nullable(), avatarUrl: z.string().nullable() }).nullable();

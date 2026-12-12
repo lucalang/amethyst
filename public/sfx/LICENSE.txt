@@ -19,4 +19,7 @@ Arcade sound effects
    Edited from Freesound recordings 462362, 858309 (applause),648387, 566189, 447932, 397608, 397609, 676626, 371897, 362622, 362624 (paper), 443467, 443468, 755233, 344659 (fruit), 495117, 495118, 515621, 159669, 841834 (juice), 687010 and 386385 (fire), freesound.org/s/<number>
    License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
 
-5. Everything else was made for Amethyst.
+5. The top of Towers (towers-summit-*)
+   Supplied by the site owner for Amethyst.
+
+6. Everything else was made for Amethyst.

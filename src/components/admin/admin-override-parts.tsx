@@ -4,7 +4,7 @@
 
 import { EyeOff, Gift } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { NOTE_MAX, PLINKO_SPOTS, canGift, type PlinkoSpot } from "@/lib/overrides";
+import { NOTE_MAX, OVERRIDE_DIFFICULTIES, PLINKO_SPOTS, canGift, difficultyLabel, type DifficultyGame, type PlinkoSpot } from "@/lib/overrides";
 
 export type GiftNote = { gift: boolean; note: string };
 export const NO_GIFT: GiftNote = { gift: false, note: "" };
@@ -18,21 +18,26 @@ export function GiftPicker({ mode, sender, value, onChange }: { mode: string; se
   if (!canGift(mode)) return null;
   return (
     <div className="dash-step">
-      <span className="dash-label">Do they find out?</span>
-      <div className="dash-chips" role="group" aria-label="Whether the player is told">
+      <span className="dash-label">How they get it</span>
+      <div className="dash-chips" role="group" aria-label="Secret or sent to their Inbox">
         <button type="button" className="dash-chip" aria-pressed={!value.gift} onClick={() => onChange({ ...value, gift: false })}>
-          <EyeOff aria-hidden className="size-3.5" /> Keep it secret
+          <EyeOff aria-hidden className="size-3.5" /> Secret
         </button>
         <button type="button" className="dash-chip" aria-pressed={value.gift} onClick={() => onChange({ ...value, gift: true })}>
-          <Gift aria-hidden className="size-3.5" /> Gift note if they win
+          <Gift aria-hidden className="size-3.5" /> Send to their Inbox
         </button>
       </div>
       {value.gift ? (
         <>
           <Input value={value.note} maxLength={NOTE_MAX} onChange={(event) => onChange({ ...value, note: event.target.value })} placeholder="Add a message (optional)" aria-label="Message to the player" />
-          <p className="dash-hint">They see “{sender} sent you some luck”{value.note.trim() ? " with your message" : ""}.</p>
+          <p className="dash-hint">
+            It waits in their Inbox as a gift from {sender}
+            {value.note.trim() ? " with your message" : ""} and only starts working once they claim it. It never expires.
+          </p>
         </>
-      ) : null}
+      ) : (
+        <p className="dash-hint">Works on their next try. They’re never told.</p>
+      )}
     </div>
   );
 }
@@ -50,6 +55,28 @@ export function PlinkoPicker({ spot, onChange }: { spot: PlinkoSpot; onChange: (
       </div>
       <p className="dash-hint" aria-live="polite">
         {PLINKO_SPOTS.find((option) => option.mode === spot)?.hint}
+      </p>
+    </div>
+  );
+}
+
+/** Which Plinko risk or Towers difficulty the override waits for; null takes the next run on any. */
+export function DifficultyPicker({ game, value, onChange }: { game: DifficultyGame; value: string | null; onChange: (value: string | null) => void }) {
+  return (
+    <div className="dash-step">
+      <span className="dash-label">{game === "plinko" ? "Risk" : "Difficulty"}</span>
+      <div className="dash-chips" role="group" aria-label={game === "plinko" ? "Risk" : "Difficulty"}>
+        <button type="button" className="dash-chip" aria-pressed={value === null} onClick={() => onChange(null)}>
+          Any
+        </button>
+        {OVERRIDE_DIFFICULTIES[game].map((option) => (
+          <button key={option.id} type="button" className="dash-chip" aria-pressed={value === option.id} onClick={() => onChange(option.id)}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className="dash-hint" aria-live="polite">
+        {value ? `Waits until they play on ${difficultyLabel(game, value)}; other ${game === "plinko" ? "drops" : "climbs"} play normally.` : `Takes their next ${game === "plinko" ? "drop" : "climb"}, whatever they choose.`}
       </p>
     </div>
   );

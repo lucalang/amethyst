@@ -30,6 +30,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if ("response" in parsed) return parsed.response;
 
   const body = parsed.data;
+  // Giving goes to the player's Inbox and lands when they claim it; taking away stays immediate.
+  const gift =
+    body.action === "premium" && body.premium
+      ? { kind: "premium", payload: {} }
+      : body.action === "coins" && body.amount > 0
+        ? { kind: "coins", payload: { amount: body.amount }, note: body.reason }
+        : body.action === "cosmetic" && body.owned
+          ? { kind: "cosmetic", payload: { item: body.item } }
+          : body.action === "booster" && body.op === "give"
+            ? { kind: "booster", payload: { booster: body.booster, charges: body.charges } }
+            : null;
+  if (gift) {
+    const { data, error } = await ctx.supabase.rpc("admin_send_gift", { p_request: body.id, p_user: id, p_kind: gift.kind, p_payload: gift.payload, p_note: gift.note ?? null });
+    if (error) return dbError(error, "The gift couldn’t be sent. Nothing was sent.");
+    return jsonResponse(data);
+  }
   const { data, error } =
     body.action === "premium"
       ? await ctx.supabase.rpc("admin_set_season_premium", { p_request: body.id, p_user: id, p_premium: body.premium, p_refund: body.refund })

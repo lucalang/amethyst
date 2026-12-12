@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api-client";
 import { playerSchema, type AdminPlayer, type PlayerActionResult } from "@/lib/admin-players";
 import { describeItem, inventoryItemLabel } from "@/lib/inventory";
+import { giftText, type Gift } from "@/lib/inbox";
 import { RARITIES, isRarity } from "@/lib/rarities";
 import { createRequestId } from "@/lib/request-id";
 import type { AdminAccount } from "@/lib/vault-admin";
@@ -39,7 +40,7 @@ function momentFor(action: Record<string, unknown>, player: AdminPlayer | null):
       const id = String(action.item);
       if (!action.owned) return { kind: "fracture", kicker: `Taken from ${name}`, title: itemName(id) };
       const rarity = player?.catalog.find((item) => item.id === id)?.rarity;
-      return { kind: "gift", kicker: `Given to ${name}`, title: itemName(id), color: rarity && isRarity(rarity) ? RARITIES[rarity].color : "#c9a2ff" };
+      return { kind: "gift", kicker: `Sent to ${name}’s Inbox`, title: itemName(id), color: rarity && isRarity(rarity) ? RARITIES[rarity].color : "#c9a2ff" };
     }
     case "booster":
       if (action.op === "give") return { kind: "surge", kicker: "Boosted openings", title: `+${Number(action.charges).toLocaleString("en")}` };
@@ -123,6 +124,23 @@ export function PlayerTools({ ask }: { ask: Ask }) {
     });
   };
 
+  const withdraw = (gift: Gift) => {
+    if (!playerId) return;
+    const id = playerId;
+    const { title } = giftText(gift);
+    ask({
+      title: "Take this gift back?",
+      label: "Take back",
+      body: <p>{title} leaves their Inbox before they claim it.</p>,
+      destructive: true,
+      run: async () => {
+        await apiFetch(`/api/admin/dashboard/gifts/${gift.id}`, { method: "DELETE" });
+        void load(id);
+        return `Took back ${title}.`;
+      },
+    });
+  };
+
   const searching = q.length >= 2 && found?.q !== q;
   const results = q.length >= 2 && found?.q === q ? found.accounts : undefined;
 
@@ -176,12 +194,12 @@ export function PlayerTools({ ask }: { ask: Ask }) {
           </button>
         </p>
       ) : null}
-      {player ? <PlayerDetail player={player} change={change} onClose={close} /> : null}
+      {player ? <PlayerDetail player={player} change={change} withdraw={withdraw} onClose={close} /> : null}
     </section>
   );
 }
 
-function PlayerDetail({ player, change, onClose }: { player: AdminPlayer; change: Change; onClose: () => void }) {
+function PlayerDetail({ player, change, withdraw, onClose }: { player: AdminPlayer; change: Change; withdraw: (gift: Gift) => void; onClose: () => void }) {
   const name = who(player.account);
   const unused = player.boosters.reduce((sum, booster) => sum + booster.quantity, 0);
   const stats = [
@@ -231,6 +249,41 @@ function PlayerDetail({ player, change, onClose }: { player: AdminPlayer; change
       <CoinTool {...tool} />
       <CosmeticTool {...tool} />
       <BoosterTool {...tool} />
+      <WaitingGifts gifts={player.gifts} withdraw={withdraw} />
+    </div>
+  );
+}
+
+/** Gifts sent to this player that they haven't claimed yet. */
+function WaitingGifts({ gifts, withdraw }: { gifts: Gift[]; withdraw: (gift: Gift) => void }) {
+  if (!gifts.length) return null;
+  return (
+    <div className="dash-step">
+      <span className="dash-label">Waiting in their Inbox</span>
+      <ul className="dash-list" aria-label="Unclaimed gifts">
+        {gifts.map((gift) => {
+          const text = giftText(gift);
+          return (
+            <li key={gift.id} className="dash-row">
+              <div className="dash-row-main">
+                <div className="dash-row-text">
+                  <p className="dash-row-title">{text.title}</p>
+                  <p className="dash-row-meta">
+                    {text.detail} · sent {when(gift.createdAt)}
+                    {gift.from ? ` by ${gift.from}` : ""}
+                    {gift.note ? ` · “${gift.note}”` : ""}
+                  </p>
+                </div>
+              </div>
+              <div className="dash-row-actions">
+                <Button variant="outline" size="sm" onClick={() => withdraw(gift)}>
+                  Take back
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -249,11 +302,11 @@ function PremiumTool({ player, name, change }: Tool) {
 
   function grant() {
     change(
-      "Grant Season Pass Premium?",
-      "Grant Premium",
-      <p>{name} gets the Premium track for this season right away and can claim premium rewards for tiers they’ve already reached. No coins are charged.</p>,
+      "Send Season Pass Premium?",
+      "Send to Inbox",
+      <p>Premium goes to {name}’s Inbox. Once they claim it they get the Premium track for this season and can claim premium rewards for tiers they’ve already reached. No coins are charged.</p>,
       { action: "premium", premium: true, refund: false },
-      () => `${name} now has Premium.`,
+      () => `Sent Premium to ${name}’s Inbox.`,
     );
   }
 
@@ -329,10 +382,10 @@ function CoinTool({ player, name, change }: Tool) {
   function review() {
     if (!ready) return;
     const signed = mode === "give" ? value : -value;
-    const verb = mode === "give" ? "Gave" : "Took";
+    const verb = mode === "give" ? "Sent" : "Took";
     change(
-      mode === "give" ? "Give coins?" : "Take coins?",
-      mode === "give" ? "Give coins" : "Take coins",
+      mode === "give" ? "Send coins?" : "Take coins?",
+      mode === "give" ? "Send to Inbox" : "Take coins",
       <dl className="dash-summary">
         <div>
           <dt>Player</dt>
@@ -345,11 +398,11 @@ function CoinTool({ player, name, change }: Tool) {
         <div>
           <dt>Balance</dt>
           <dd>
-            {coins(player.wallet.balance)} → {coins(player.wallet.balance + signed)}
+            {mode === "give" ? "Goes to their Inbox; lands when they claim it" : `${coins(player.wallet.balance)} → ${coins(player.wallet.balance + signed)}`}
           </dd>
         </div>
         <div>
-          <dt>Reason</dt>
+          <dt>{mode === "give" ? "Message" : "Reason"}</dt>
           <dd>{text}</dd>
         </div>
       </dl>,
@@ -357,7 +410,7 @@ function CoinTool({ player, name, change }: Tool) {
       (result) => {
         setAmount("");
         setReason("");
-        return `${verb} ${coins(value)}.${typeof result.balance === "number" ? ` New balance: ${coins(result.balance)}.` : ""}`;
+        return `${verb} ${coins(value)}${mode === "give" ? " to their Inbox" : ""}.${typeof result.balance === "number" ? ` New balance: ${coins(result.balance)}.` : ""}`;
       },
       mode === "take",
     );
@@ -375,7 +428,7 @@ function CoinTool({ player, name, change }: Tool) {
           ))}
         </div>
         <Input className="w-32" type="number" inputMode="numeric" min={1} max={1000000} value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Amount" aria-label="Amount of coins" />
-        <Input className="min-w-48 flex-1" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason (required)" aria-label="Reason" />
+        <Input className="min-w-48 flex-1" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={mode === "give" ? "Message (they’ll see it)" : "Reason (required)"} aria-label={mode === "give" ? "Message" : "Reason"} />
         <Button size="sm" onClick={review} disabled={!ready}>
           Review
         </Button>
@@ -417,13 +470,13 @@ function CosmeticTool({ player, name, change }: Tool) {
 
   function give(id: string) {
     change(
-      "Give this cosmetic?",
-      "Give item",
+      "Send this cosmetic?",
+      "Send to Inbox",
       <p>
-        {name} gets {itemName(id)} ({itemType(id)}). No coins are charged.
+        {itemName(id)} ({itemType(id)}) goes to {name}’s Inbox and is theirs once they claim it. No coins are charged.
       </p>,
       { action: "cosmetic", item: id, owned: true },
-      () => `Gave ${itemName(id)} to ${name}.`,
+      () => `Sent ${itemName(id)} to ${name}’s Inbox.`,
     );
   }
 
@@ -511,16 +564,16 @@ function BoosterTool({ player, name, change }: Tool) {
     const label = `×${booster.multiplier} luck booster`;
     const text =
       op === "give"
-        ? `${name} gets ${charges.toLocaleString("en")} unused boosted openings of the ${label}.`
+        ? `${charges.toLocaleString("en")} boosted openings of the ${label} go to ${name}’s Inbox and are theirs once claimed.`
         : op === "take"
           ? `${charges.toLocaleString("en")} unused boosted openings of the ${label} are removed. No coins are refunded.`
           : `The ${booster.active.toLocaleString("en")} active boosted openings of the ${label} end now. No coins are refunded.`;
     change(
-      op === "give" ? "Give boosted openings?" : op === "take" ? "Take boosted openings?" : "End the active booster?",
-      op === "give" ? "Give" : op === "take" ? "Take" : "End booster",
+      op === "give" ? "Send boosted openings?" : op === "take" ? "Take boosted openings?" : "End the active booster?",
+      op === "give" ? "Send to Inbox" : op === "take" ? "Take" : "End booster",
       <p>{text}</p>,
       { action: "booster", booster: booster.id, op, charges: op === "end" ? null : charges },
-      () => (op === "give" ? `Gave ${charges.toLocaleString("en")} boosted openings.` : op === "take" ? `Took ${charges.toLocaleString("en")} boosted openings.` : `Ended the ${label}.`),
+      () => (op === "give" ? `Sent ${charges.toLocaleString("en")} boosted openings to their Inbox.` : op === "take" ? `Took ${charges.toLocaleString("en")} boosted openings.` : `Ended the ${label}.`),
       op !== "give",
     );
   }

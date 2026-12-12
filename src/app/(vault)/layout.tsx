@@ -32,14 +32,15 @@ export default async function VaultLayout({ children }: { children: ReactNode })
     measureServer("layout.cosmetics", () => loadOwnedCosmetics(ctx).catch(() => [])),
     isAdmin(ctx),
     loadOwnBadges(ctx).catch(() => []),
+    ctx.guest ? 0 : Promise.resolve(ctx.supabase.rpc("inbox_count")).then((result) => result.data ?? 0, () => 0),
   ]);
-  let [profile, collections, preferences, owned, admin, badges] = await loadShell(() => loadProfile(ctx).catch(() => null));
+  let [profile, collections, preferences, owned, admin, badges, inbox] = await loadShell(() => loadProfile(ctx).catch(() => null));
   if (!profile) {
     if (!(await ensureProfile(ctx))) redirect("/auth/session-expired");
     // The cached read above saw no row, so re-read the new profile directly.
     const fresh = async () =>
       (await ctx.supabase.from("users").select("display_name, avatar_url, avatar_decoration, profile_title, intro_seen_on").eq("id", ctx.userId).maybeSingle()).data;
-    [profile, collections, preferences, owned, admin, badges] = await loadShell(fresh);
+    [profile, collections, preferences, owned, admin, badges, inbox] = await loadShell(fresh);
   }
   // Every account needs a username. Nothing else renders until it has one; saving it revalidates this layout.
   if (profile && !ctx.guest && !profile.display_name?.trim()) {
@@ -52,7 +53,7 @@ export default async function VaultLayout({ children }: { children: ReactNode })
   const avatarDecoration = toAvatarDecoration(profile?.avatar_decoration);
   const title = isProfileTitleId(profile?.profile_title) ? profile.profile_title : null;
   // The email is never used as a name; it only appears as private account detail.
-  const account = { name: profile?.display_name?.trim() || null, avatarUrl: profile?.avatar_url ?? null, decoration: avatarDecoration, email: ctx.email ?? null, admin, guest: ctx.guest };
+  const account = { name: profile?.display_name?.trim() || null, avatarUrl: profile?.avatar_url ?? null, decoration: avatarDecoration, email: ctx.email ?? null, admin, guest: ctx.guest, inbox };
   const collectionIcons = Object.fromEntries(collections.map((item) => [item.id, <CollectionIcon key={item.id} icon={item.icon} className="size-full" />]));
   return (
     <AppShell

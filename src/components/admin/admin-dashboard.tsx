@@ -23,7 +23,7 @@ import { RARITIES, isRarity, rarityRank } from "@/lib/rarities";
 import { createRequestId } from "@/lib/request-id";
 import { winningRule } from "@/lib/slots";
 import type { AdminAccount } from "@/lib/vault-admin";
-import { GiftPicker, MultiplierField, NO_GIFT, PlinkoPicker, SafePicker, giftJson, type GiftNote } from "./admin-override-parts";
+import { DifficultyPicker, GiftPicker, MultiplierField, NO_GIFT, PlinkoPicker, SafePicker, giftJson, type GiftNote } from "./admin-override-parts";
 import { PlayerTools } from "./admin-players";
 import { FlashyDashboard, FxCounters, FxPanel, type FxCelebration } from "./admin-dashboard-fx";
 import type { GeodeMoment } from "./admin-dashboard-moments";
@@ -55,7 +55,7 @@ const GAME_ICONS: Record<Override["game"], LucideIcon> = { loot: PackageOpen, sl
 /** The glow of a queued gambling result. */
 const RIGGED = "rgb(251 191 36)";
 const ROLE_LABEL: Record<AdminRole, string> = { owner: "Owner", admin: "Admin" };
-const STATUS_LABEL: Record<OverrideStatus, string> = { queued: "Queued", consumed: "Used", expired: "Expired", cancelled: "Cancelled" };
+const STATUS_LABEL: Record<OverrideStatus, string> = { gifted: "In their Inbox", queued: "Queued", consumed: "Used", expired: "Expired", cancelled: "Cancelled" };
 const ACTION_LABEL: Record<string, string> = {
   admin_grant: "granted admin access",
   admin_role_change: "changed an admin role",
@@ -80,6 +80,8 @@ const ACTION_LABEL: Record<string, string> = {
   booster_grant: "gave boosted openings",
   booster_take: "took boosted openings",
   booster_end: "ended an active luck booster",
+  gift_send: "sent an Inbox gift",
+  gift_withdraw: "took back an Inbox gift",
 };
 const AUDIT_FILTERS = [
   { id: "all", label: "All" },
@@ -242,7 +244,7 @@ export function AdminDashboard({ initial }: { initial: AdminDashboardState }) {
   }
   const owner = state.me.role === "owner";
   const { overrides } = state;
-  const queued = overrides.filter((row) => row.status === "queued").length;
+  const queued = overrides.filter((row) => (row.status === "queued" || row.status === "gifted")).length;
   const used = overrides.filter((row) => row.status === "consumed").length;
   const owners = state.admins.filter((admin) => admin.role === "owner").length;
 
@@ -559,10 +561,10 @@ function QueuedCard({ row, onCancel, children }: { row: Override; onCancel: () =
   return (
     <div className="dash-queued">
       <div className="dash-queued-head">
-        <StatusPill status="queued" />
+        <StatusPill status={row.status} />
         <span className="dash-countdown" suppressHydrationWarning>
           <Clock aria-hidden className="size-3.5" />
-          {left > 0 ? `expires in ${countdown(left)}` : "expiring"}
+          {row.status === "gifted" ? "waits until they claim it" : left > 0 ? `expires in ${countdown(left)}` : "expiring"}
         </span>
         <Button variant="outline" size="sm" className="ml-auto" onClick={onCancel}>
           <X aria-hidden />
@@ -572,7 +574,7 @@ function QueuedCard({ row, onCancel, children }: { row: Override; onCancel: () =
       {children}
       <p className="dash-hint">
         Waits for the {nextText(row.game)}
-        {row.gift ? " · sends a gift note if they win" : " · stays secret"}
+        {row.status === "gifted" ? " · starts working once they claim it from their Inbox" : row.gift ? " · claimed from their Inbox" : " · stays secret"}
       </p>
     </div>
   );
@@ -700,7 +702,7 @@ function QueueSummary({ game, mode, giftNote, target }: { game: Override["game"]
   );
 }
 const queuedFor = (state: AdminDashboardState, target: Target, game: Override["game"]) =>
-  state.overrides.find((row) => row.game === game && row.status === "queued" && row.playerId === (target.value?.id ?? state.me.id));
+  state.overrides.find((row) => row.game === game && (row.status === "queued" || row.status === "gifted") && row.playerId === (target.value?.id ?? state.me.id));
 const queueOverride = (id: string, input: RuleInput, giftNote: GiftNote, target: Target) =>
   apiFetch("/api/admin/dashboard/overrides", { method: "POST", json: { id, ...input, ...giftJson(giftNote, input.rule.mode), player: target.value?.id } });
 
@@ -924,6 +926,7 @@ function GamblingOverridePanel({ state, ask, target }: { state: AdminDashboardSt
   const [spot, setSpot] = useState<PlinkoSpot>("best");
   const [amounts, setAmounts] = useState({ plinko: "10", crash: "25" });
   const [climb, setClimb] = useState<{ safe: number; then: "normal" | "lose" }>({ safe: 5, then: "lose" });
+  const [difficulty, setDifficulty] = useState<{ plinko: string | null; towers: string | null }>({ plinko: null, towers: null });
   const [giftNote, setGiftNote] = useState(NO_GIFT);
   const machine = state.machine;
   const choices = (machine?.reels ?? []).map((reel) => [...new Set(reel)]);
@@ -946,7 +949,8 @@ function GamblingOverridePanel({ state, ask, target }: { state: AdminDashboardSt
           : game === "crash"
             ? { mode: "point", point: Number(amounts.crash) }
             : { mode: "safe", safe: Math.min(climb.safe, MAX_SAFE[game]), then: climb.then };
-    const parsed = ruleInputs[game].safeParse(rule);
+    const only = game === "plinko" || game === "towers" ? difficulty[game] : null;
+    const parsed = ruleInputs[game].safeParse(only ? { ...rule, difficulty: only } : rule);
     return parsed.success ? ({ game, rule: parsed.data } as RuleInput) : null;
   }
   const input = build();
@@ -1026,6 +1030,9 @@ function GamblingOverridePanel({ state, ask, target }: { state: AdminDashboardSt
           ) : null}
           {game === "mines" || game === "towers" ? (
             <SafePicker game={game} max={MAX_SAFE[game]} safe={Math.min(climb.safe, MAX_SAFE[game])} then={climb.then} onChange={(safe, then) => setClimb({ safe, then })} />
+          ) : null}
+          {game === "plinko" || game === "towers" ? (
+            <DifficultyPicker game={game} value={difficulty[game]} onChange={(value) => setDifficulty((current) => ({ ...current, [game]: value }))} />
           ) : null}
           {game === "slots" ? (
           <>
@@ -1355,6 +1362,11 @@ function auditDetail(action: string, details: Record<string, unknown>) {
   if (action.startsWith("coins_")) return [`${count("amount")} coins`, text("reason")].filter(Boolean).join(" · ");
   if (action.startsWith("cosmetic_")) return itemName(text("item") ?? "");
   if (action.startsWith("booster_")) return `${count("charges")} openings · ${text("booster") ?? ""}`;
+  if (action.startsWith("gift_")) {
+    const kind = text("kind");
+    const what = kind === "coins" ? `${count("amount")} coins` : kind === "premium" ? "Season Pass Premium" : kind === "cosmetic" ? itemName(text("item") ?? "") : kind === "booster" ? `${count("charges")} openings · ${text("booster") ?? ""}` : "a rigged run";
+    return [what, text("note")].filter(Boolean).join(" · ");
+  }
   return "";
 }
 
@@ -1507,7 +1519,7 @@ function FxQueueRow({ row, selfId }: { row: Override; selfId: string }) {
         </span>
       </span>
       <span className="geo-row-side" suppressHydrationWarning>
-        {left > 0 ? `expires in ${countdown(left)}` : "expiring"}
+        {row.status === "gifted" ? "waits until they claim it" : left > 0 ? `expires in ${countdown(left)}` : "expiring"}
       </span>
     </li>
   );
@@ -1515,7 +1527,7 @@ function FxQueueRow({ row, selfId }: { row: Override; selfId: string }) {
 
 /** Everything still waiting to be played, soonest to expire first. */
 function FxQueue({ state }: { state: AdminDashboardState }) {
-  const rows = state.overrides.filter((row) => row.status === "queued").sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+  const rows = state.overrides.filter((row) => (row.status === "queued" || row.status === "gifted")).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
   return (
     <FxPanel
       kicker="Waiting for the next attempt"

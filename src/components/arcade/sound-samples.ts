@@ -37,6 +37,8 @@ const TAKES = {
   "war-start": 1, "war-conquest": 1, "war-victory": 1, "war-defeat": 1,
   // Casino.
   reels: 1, "reel-stop": 2, "lose-soft": 1, "win-small": 1, "win-big": 1, "win-mega": 1, jackpot: 1,
+  // Reaching the top of Towers: the one loud exception, chosen by hand.
+  "towers-summit": 1,
 } as const;
 
 type Clip = keyof typeof TAKES;
@@ -44,7 +46,8 @@ type Clip = keyof typeof TAKES;
  * `rate` changes speed and pitch; `tuned` snaps the caller's pitch to a pentatonic scale, so rising streaks
  * play as a melody (untuned layers vary slightly every time instead); `fixed` ignores the caller's pitch.
  */
-type Layer = { clip: Clip; volume: number; rate?: number; delay?: number; tuned?: boolean; fixed?: boolean; lowpass?: number };
+/** `fade` (seconds) softens both ends of a clip cut out of a longer recording, so its edges never click. */
+type Layer = { clip: Clip; volume: number; rate?: number; delay?: number; tuned?: boolean; fixed?: boolean; lowpass?: number; fade?: number };
 type Voice = readonly Layer[];
 type Voices = Partial<Record<SoundName, Voice>>;
 
@@ -290,6 +293,10 @@ const CASINO_VOICES: Partial<Record<SlotSound, Voice>> = {
   big: [phrase("win-big", 0.28)],
   mega: [phrase("win-mega", 0.32)],
   jackpot: [phrase("jackpot", 0.38)],
+  // Towers' last floors get wilder on the way up: drums and wind under the marimba, then a boom and a rumble.
+  "tower-high": [layer("marimba", 0.24, { rate: 2, fixed: true }), layer("drum", 0.2, { fixed: true }), layer("gust-up", 0.14)],
+  "tower-higher": [phrase("marimba-up", 0.26), layer("drums-light", 0.24, { fixed: true }), layer("boom-small", 0.2, { fixed: true }), layer("rumble", 0.16, { fixed: true, lowpass: 900 })],
+  summit: [layer("towers-summit", 0.34, { fixed: true, fade: 0.04 })],
 };
 
 const buffers = new Map<string, AudioBuffer | Promise<AudioBuffer | null> | null>();
@@ -413,7 +420,16 @@ function playVoice(ctx: AudioContext, voice: Voice, pitch: number, level: number
         out = out.connect(filter);
       }
       out.connect(gain).connect(busFor(ctx));
-      source.start(ctx.currentTime + (part.delay ?? 0));
+      const at = ctx.currentTime + (part.delay ?? 0);
+      if (part.fade) {
+        const full = gain.gain.value;
+        const end = at + audio.duration / source.playbackRate.value;
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(full, at + part.fade);
+        gain.gain.setValueAtTime(full, end - part.fade);
+        gain.gain.linearRampToValueAtTime(0, end);
+      }
+      source.start(at);
       source.onended = () => gain.disconnect();
     };
     if (buffer instanceof Promise) void buffer.then(start);
