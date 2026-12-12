@@ -25,7 +25,7 @@ const TAKES = {
   // The Guess The ... quiz show.
   "quiz-lock": 1, "quiz-great": 1, "quiz-good": 1, "quiz-miss": 1, "quiz-win": 1, "quiz-end": 1,
   // Bodies, fruit and air.
-  munch: 4, juicy: 5, slash: 4, splat: 2, "snake-down": 1, bump: 2, gust: 2, "gust-up": 2, dive: 2, "deep-thud": 1,
+  munch: 4, juicy: 5, slash: 4, swish: 1, splat: 2, "snake-down": 1, bump: 2, gust: 2, "gust-up": 2, dive: 2, "deep-thud": 1,
   // Space and blasts.
   pew: 3, rock: 3, ship: 3, ping: 2, charge: 1, thrust: 2, "space-win": 1, "boom-small": 2, boom: 2, "boom-big": 1, rumble: 1, launch: 1,
   // The daily streak: the flame with its notes (timed to StreakBurst), then its landing on the chip.
@@ -96,7 +96,8 @@ const SHARED: Voices = {
 const GAME_VOICES: Record<string, Voices> = {
   // Air and a harp. The flap itself has no clip on purpose: see `flap` in sound.ts.
   flutter: {
-    point: [layer("flutter-point", 0.12, { fixed: true })],
+    // Passing a pillar: the original chime, quieter (every replacement tried was worse).
+    point: [layer("flutter-point", 0.07, { fixed: true })],
     graze: [layer("gust", 0.16, { rate: 1.7 })],
     hit: [layer("bump", 0.28)],
     move: [layer("wood-light", 0.18)],
@@ -119,7 +120,8 @@ const GAME_VOICES: Record<string, Voices> = {
     miss: [layer("bubble", 0.22, { rate: 0.6 })],
   },
   "fruit-slice": {
-    swoosh: [layer("slash", 0.12)],
+    // Moving the blade: a real wooden stick swung through the air (CC0), darkened. Picked by ear.
+    swoosh: [layer("swish", 0.1)],
     squish: [layer("juicy", 0.38)],
     tap: [layer("pop", 0.1, { rate: 0.8 })],
     miss: [layer("splat", 0.22)],
@@ -142,7 +144,7 @@ const GAME_VOICES: Record<string, Voices> = {
     record: [layer("maze-win", 0.2, { rate: 1.12 })],
   },
   "space-blaster": {
-    laser: [layer("pew", 0.08)],
+    laser: [layer("pew", 0.035, { lowpass: 3200 })],
     chip: [layer("ping", 0.12)],
     boom: [layer("ship", 0.2)],
     crumble: [layer("rock", 0.2)],

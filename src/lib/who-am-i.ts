@@ -84,6 +84,19 @@ export const ROSTER: readonly Character[] = [
   c("vale", "Vale", "sapphire", "short", "dark", "none", { beard: true, smiling: true }),
   c("wren", "Wren", "emerald", "short", "red", "none", { companion: true }),
   c("zed", "Zed", "ruby", "curly", "dark", "cap", { glasses: true, beard: true, smiling: true }),
+  // The second dozen (20261223000500_who_am_i_turns): a bigger board makes every round last longer.
+  c("anya", "Anya", "topaz", "long", "dark", "crown", { earrings: true, scarf: true }),
+  c("basil", "Basil", "amethyst", "curly", "silver", "wizard", { glasses: true, beard: true }),
+  c("cleo", "Cleo", "ruby", "short", "violet", "flowers", { smiling: true, companion: true }),
+  c("dario", "Dario", "emerald", "none", "none", "cap", { beard: true, smiling: true }),
+  c("esme", "Esme", "sapphire", "long", "gold", "none", { glasses: true, smiling: true, companion: true }),
+  c("finn", "Finn", "topaz", "curly", "gold", "none", { beard: true, scarf: true, companion: true }),
+  c("greta", "Greta", "emerald", "short", "silver", "crown", { glasses: true, earrings: true, scarf: true }),
+  c("hugo", "Hugo", "sapphire", "none", "none", "none", { beard: true, smiling: true, scarf: true }),
+  c("ines", "Ines", "amethyst", "long", "red", "cap", { earrings: true, companion: true }),
+  c("juno", "Juno", "ruby", "curly", "violet", "none", { earrings: true, smiling: true }),
+  c("lark", "Lark", "topaz", "long", "silver", "flowers", { glasses: true, companion: true }),
+  c("moss", "Moss", "emerald", "curly", "dark", "wizard", { smiling: true, scarf: true }),
 ];
 
 /** Question categories: a UI grouping only (the database mirrors each card's trait, op and value, not its group). */
@@ -252,8 +265,10 @@ export function botMove(knowledge: Knowledge, level: BotLevel, random: () => num
 
 // --- Wager rounds (server state as each player may see it) ---------------------------------------------
 
-export const WHO_AM_I_TURN_SECONDS = 120;
-export const WHO_AM_I_MAX_STRIKES = 2;
+/** One turn: a question (or a guess) and time to read the answer. The opponent has 30 s to answer. */
+export const WHO_AM_I_TURN_SECONDS = 60;
+export const WHO_AM_I_ANSWER_SECONDS = 30;
+export const WHO_AM_I_MAX_STRIKES = 3;
 export const WHO_AM_I_MAX_TURNS = 80;
 export const CUSTOM_QUESTION_MAX = 140;
 export const CUSTOM_QUESTION_MIN = 3;
@@ -264,7 +279,7 @@ export type CustomAnswer = "yes" | "no" | "unsure" | "none";
 export type WhoAmIEvent = {
   seq: number;
   by: Side | "system";
-  kind: "start" | "ask" | "answer" | "guess" | "timeout" | "end";
+  kind: "start" | "ask" | "answer" | "guess" | "timeout" | "pass" | "end";
   card: string | null;
   text: string | null;
   answer: CustomAnswer | null;
@@ -279,7 +294,9 @@ export type WhoAmIState = {
   round: number;
   wagerStatus: string;
   roundOutcome: "host" | "opponent" | "tie" | "void" | null;
-  phase: "lobby" | "ask" | "answer" | "done";
+  phase: "lobby" | "pick" | "ask" | "answer" | "review" | "done";
+  /** While picking: whether you have picked their character, and whether they have picked yours. */
+  picked?: { you: boolean; them: boolean };
   seq: number;
   joined: { you: boolean; them: boolean };
   names: { you: string; them: string };
@@ -310,8 +327,8 @@ export function cleanQuestion(text: string) {
 }
 
 export const WHO_AM_I_RULES = [
-  "You and your opponent each get a secret character from the same board of Gemfolk. You can see theirs, but not your own. The two are always different.",
+  "You and your opponent each get a secret character from the same board of Gemfolk. You can see theirs, but not your own. Against the computer the two are always different; in a Wager you pick each other’s, so they can match.",
   "On your turn, ask one yes/no question about yourself, or make a guess. Your opponent answers questions about you; you answer theirs.",
-  "Use the board to cross out characters who don’t fit what you’ve learned.",
+  "Use the board to cross out characters who don’t fit what you’ve learned. In a Wager you press Continue when you’re done; a turn lasts up to a minute.",
   "Guess right and you win the round. Guess wrong and the turn simply passes.",
 ];

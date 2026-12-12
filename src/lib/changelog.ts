@@ -51,6 +51,76 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-12-who-am-i-wagers",
+    date: "2026-12-12",
+    title: "Who Am I? in Wagers",
+    intro: "Duel a friend at Who Am I? for coins, on a bigger board with one-minute turns. Minigames pay far more, and Flutter has new tricks.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Who Am I? Wagers", text: "Pick Who Am I? for a Wager and choose the character your opponent has to work out. Each turn lasts up to a minute." },
+      { kind: "improved", feature: "Bigger board", text: "36 characters instead of 24, so rounds last longer." },
+      { kind: "improved", feature: "Coins", text: "Minigames pay about 50 times more coins, and cosmetics in every shop cost 16 times more. Cases keep their prices." },
+      { kind: "new", feature: "Flutter", text: "Wind is gone. Storm and Space now have gates that open and close, and a new Tiny power-up shrinks you." },
+      { kind: "improved", feature: "Sounds", text: "Quieter Space Blaster shots and Flutter pillar chime, and a real wooden stick swish for the Fruit Slice blade." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Who Am I? in Wagers",
+          body: "Who Am I? can now be one of a Wager’s games. Both players join the round and play live, turn by turn.",
+          points: [
+            "First you each pick the character the other has to work out, within 45 seconds or it’s random. You can both pick the same one.",
+            "On your turn, ask one question or make one guess.",
+            "After the answer the turn stays yours, so you can cross people off. Press Continue when you’re done.",
+            "Each turn lasts up to a minute and then passes by itself. Your opponent has 30 seconds to answer.",
+            "Before the round you both choose: question cards only, or cards plus chat questions you type yourself. Chat is only on if you both agree, and then there’s no Apply answers button: you cross people off yourself.",
+            "Running out of time three turns in a row loses the round.",
+          ],
+          where: "Arcade → Wagers → New Wager → Who Am I?",
+          link: { href: "/arcade/wagers", label: "Open Wagers" },
+        },
+        {
+          title: "Flutter: gates and Tiny",
+          body: "The Storm and Space stages swap wind for crystal gates, and a third power-up joins the shield and the hourglass.",
+          points: [
+            "Some pillars are gates: their gap slowly opens and closes. The tips glow brighter as they close, so you can time your way through.",
+            "Tiny: a green bubble with a small gem. It shrinks you and your hitbox for a few seconds.",
+            "Its ring blinks just before you grow back.",
+          ],
+          where: "Arcade → Flutter",
+          link: { href: "/arcade/flutter", label: "Play Flutter" },
+        },
+      ],
+      improved: [
+        {
+          title: "Longer Who Am I? rounds",
+          body: "The board has 12 new characters, 36 in all, against the computer as well as in Wagers.",
+          points: ["Chat questions are now called chat on the table and in the round’s settings."],
+          where: "Arcade → Who Am I?",
+          link: { href: "/arcade/who-am-i", label: "Play Who Am I?" },
+        },
+        {
+          title: "Coins and prices",
+          body: "Playing minigames earns about 50 times more coins, and the most you can earn from them in 24 hours went up from 600 to 30,000.",
+          points: [
+            "Cosmetics in the shop and in every game’s shop cost 16 times more.",
+            "Cases and boosters keep their prices, and everything you already own stays yours.",
+          ],
+          where: "Arcade",
+        },
+        {
+          title: "Sounds",
+          body: "Three sounds that got tiring are easier on the ears.",
+          points: [
+            "Space Blaster’s shots are much quieter.",
+            "Flutter’s pillar chime is the same, just quieter.",
+            "Moving the blade in Fruit Slice now plays a real wooden stick swung through the air, and less often.",
+          ],
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-12-inbox",
     date: "2026-12-12",
     title: "Your Inbox",

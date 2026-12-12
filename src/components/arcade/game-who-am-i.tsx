@@ -451,7 +451,7 @@ function DuelGame({ wager, initial, stake }: { wager: string; initial: WhoAmISta
   const round = initial.round;
   const over = state.phase === "done" || state.roundOutcome !== null || state.wagerStatus !== "active";
 
-  useGameAchievementTracking("who-am-i", state.phase === "ask" || state.phase === "answer" ? "playing" : "ready");
+  useGameAchievementTracking("who-am-i", (state.phase === "ask" || state.phase === "answer" || state.phase === "review") ? "playing" : "ready");
 
   /** Newer state only: a slow poll never rolls back a move that already landed. */
   const accept = useCallback((next: WhoAmIState) => {
@@ -523,6 +523,11 @@ function DuelGame({ wager, initial, stake }: { wager: string; initial: WhoAmISta
     },
     answer: (answer) => void send({ action: "answer", answer }, true),
     guess: (guess) => void send({ action: "guess", guess }, true),
+    // Continue after reading the answer hands the turn over (a wrong guess already passed it).
+    acknowledge: () => {
+      const current = stateRef.current;
+      if (current.phase === "review" && current.turn === "you") void send({ action: "pass" }, true);
+    },
   }), [busy, play, send]);
 
   const consent = (custom: boolean) => send({ action: "consent", custom }, false);
@@ -532,7 +537,7 @@ function DuelGame({ wager, initial, stake }: { wager: string; initial: WhoAmISta
     <>
       <Stat label="Round" value={round} />
       <Stat label="Pot" value={<span className="inline-flex items-center gap-1"><Coins aria-hidden className="size-4" />{(stake * 2).toLocaleString("en")}</span>} />
-      {state.phase === "ask" || state.phase === "answer" ? <Stat label="Turn" value={state.turn === "you" ? "Yours" : "Theirs"} highlight={state.turn === "you"} /> : null}
+      {(state.phase === "ask" || state.phase === "answer" || state.phase === "review") ? <Stat label="Turn" value={state.turn === "you" ? "Yours" : "Theirs"} highlight={state.turn === "you"} /> : null}
     </>
   );
   const shellActions = (
@@ -545,10 +550,12 @@ function DuelGame({ wager, initial, stake }: { wager: string; initial: WhoAmISta
   const started = state.phase !== "lobby";
   return (
     <ShellNavProvider value={nav}>
-    <GameShell game="who-am-i" title="Who Am I? · Wager" active={state.phase === "ask" || state.phase === "answer"} stats={stats} actions={shellActions} leaderboard={null}>
+    <GameShell game="who-am-i" title="Who Am I? · Wager" active={(state.phase === "ask" || state.phase === "answer" || state.phase === "review")} stats={stats} actions={shellActions} leaderboard={null}>
       {stale ? <p role="status" className="mb-2 text-center text-xs text-amber-400">Connection lost. Reconnecting…</p> : null}
       {!started ? (
         <Lobby state={state} busy={busy} over={over} wager={wager} onJoin={() => void send({ action: "join" }, false)} onConsent={consent} />
+      ) : state.phase === "pick" ? (
+        <PickPanel state={state} busy={busy} offset={offset} onPick={(character) => void send({ action: "pick", character }, false)} />
       ) : (
         <WhoAmITable
           storageKey={`who-am-i:wager:${wager}:${round}`}
@@ -562,6 +569,8 @@ function DuelGame({ wager, initial, stake }: { wager: string; initial: WhoAmISta
             winner: state.winner,
             reason: state.reason,
             customEnabled: state.custom.enabled,
+            manualOnly: state.custom.enabled,
+            samePossible: true,
             deadline: state.deadline ? Date.parse(state.deadline) - offset : null,
           }}
           actions={actions}
@@ -599,6 +608,88 @@ function DuelGame({ wager, initial, stake }: { wager: string; initial: WhoAmISta
   );
 }
 
+/** Seconds left until a server deadline, ticking on this device's clock (offset = server minus local). */
+function useSecondsLeft(deadline: string | null, offset: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, []);
+  return deadline === null ? null : Math.max(0, Math.ceil((Date.parse(deadline) - offset - now) / 1000));
+}
+
+/** Before the first turn, each player picks the character the other has to work out. */
+function PickPanel({ state, busy, offset, onPick }: { state: WhoAmIState; busy: boolean; offset: number; onPick: (character: string) => void }) {
+  const [choice, setChoice] = useState<string | null>(null);
+  const seconds = useSecondsLeft(state.deadline, offset);
+  const name = state.names.them;
+  const done = state.picked?.you ?? false;
+  const given = characterById(done ? state.identity.them : choice);
+  return (
+    <section aria-labelledby="wai-pick" className="mx-auto grid max-w-3xl gap-3 rounded-xl border border-amethyst/50 bg-amethyst/5 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="wai-pick" className="flex items-center gap-2 text-lg font-bold">
+          <Users aria-hidden className="size-5 text-amethyst" />
+          {done ? `Waiting for ${name}` : `Pick a character for ${name}`}
+        </h2>
+        {seconds !== null ? (
+          <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums", seconds <= 10 ? "bg-amber-400/20 text-amber-300" : "bg-foreground/10")}>
+            {seconds}s
+          </span>
+        ) : null}
+      </div>
+      {done && given ? (
+        <div role="status" className="flex items-center gap-3">
+          <span className="size-20 shrink-0 overflow-hidden rounded-lg ring-2 ring-amethyst">
+            <Portrait character={given} label={`You gave ${name} ${given.name}`} />
+          </span>
+          <p className="text-sm text-muted-foreground">
+            {name} has to work out that they’re <span className="font-semibold text-foreground">{given.name}</span>.{" "}
+            {state.picked?.them ? "Starting…" : <>Now {name} is picking yours <Loader2 aria-hidden className="inline size-3.5 animate-spin motion-reduce:animate-none" /></>}
+          </p>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground text-pretty">
+            {name} will have to work out who you picked, so choose someone hard to pin down. {name} is picking yours at the same time; it could even be the same character. If time runs out, it’s random.
+          </p>
+          <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2">
+            {PLAYABLE.map((character) => {
+              const selected = choice === character.id;
+              return (
+                <li key={character.id}>
+                  <button
+                    type="button"
+                    onClick={() => setChoice(selected ? null : character.id)}
+                    aria-pressed={selected}
+                    aria-label={character.name}
+                    className={cn(
+                      "group block w-full rounded-lg border p-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      selected ? "border-amethyst ring-2 ring-amethyst/60" : "border-transparent hover:border-amethyst/60",
+                    )}
+                  >
+                    <span className="block aspect-square overflow-hidden rounded-md">
+                      <Portrait character={character} />
+                    </span>
+                    <span className="block truncate px-0.5 pt-0.5 text-center text-[0.7rem] font-semibold">{character.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" disabled={!given || busy} onClick={() => given && onPick(given.id)}>
+              {busy ? <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" /> : <Play aria-hidden />}
+              {given ? `Give ${name} ${given.name}` : "Pick a character"}
+            </Button>
+            {state.picked?.them ? <span className="text-sm text-muted-foreground">{name} has already picked yours.</span> : null}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Lobby({ state, busy, over, wager, onJoin, onConsent }: {
   state: WhoAmIState;
   busy: boolean;
@@ -617,7 +708,7 @@ function Lobby({ state, busy, over, wager, onJoin, onConsent }: {
         </h2>
         <RulesList rules={WHO_AM_I_RULES} />
         <p className="text-xs text-muted-foreground">
-          The round starts once you’re both here; the server picks who goes first. Each move has 2 minutes. A card you don’t answer in time is answered for you; missing two moves in a row loses the round.
+          Once you’re both here, you each pick the character the other has to work out (45 seconds, or it’s random), and the server picks who goes first. A turn lasts up to a minute; press Continue when you’re done. Running out of time three turns in a row loses the round.
         </p>
         {over ? (
           <div role="status" className="space-y-2">
@@ -653,13 +744,13 @@ function ConsentPanel({ state, busy, onConsent, compact = false }: { state: WhoA
   const body = (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground text-pretty">
-        Question cards are the default: their answers are checked against the character, so nobody can answer them wrongly. Custom questions let you type your own yes/no question, but <strong className="text-foreground">answers to them are reported by your opponent and can’t be verified</strong>. A dishonest answer could change who wins the round and the pot. It is not cheat-proof; only opt in with someone you trust.
+        Question cards are the default: their answers are checked against the character, so nobody can answer them wrongly. Chat questions let you type your own yes/no question, but <strong className="text-foreground">answers to them are reported by your opponent and can’t be verified</strong>. A dishonest answer could change who wins the round and the pot. It is not cheat-proof; only opt in with someone you trust.
       </p>
       <dl className="flex flex-wrap gap-2 text-xs">
         <div className="rounded-full border border-border px-2.5 py-1"><dt className="inline font-semibold">You: </dt><dd className="inline">{label(state.custom.you)}</dd></div>
         <div className="rounded-full border border-border px-2.5 py-1"><dt className="inline font-semibold">{state.names.them}: </dt><dd className="inline">{label(state.custom.them)}</dd></div>
         <div className={cn("rounded-full px-2.5 py-1 font-semibold", state.custom.enabled ? "bg-amber-400/20 text-amber-300" : "bg-foreground/10")}>
-          {state.custom.enabled ? "Custom questions on" : "Cards only"}
+          {state.custom.enabled ? "Chat questions on" : "Cards only"}
         </div>
       </dl>
       {state.custom.you ? (
@@ -670,11 +761,11 @@ function ConsentPanel({ state, busy, onConsent, compact = false }: { state: WhoA
         <div className="grid gap-2">
           <label className="flex items-start gap-2 text-sm">
             <Checkbox checked={understood} onCheckedChange={(value) => setUnderstood(value === true)} className="mt-0.5" />
-            <span>I understand custom answers are self-reported and can’t be checked.</span>
+            <span>I understand chat answers are self-reported and can’t be checked.</span>
           </label>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => onConsent(true)} disabled={!understood || busy}>
-              Allow custom questions
+              Allow chat questions
             </Button>
             {state.custom.you === null ? (
               <Button size="sm" variant="ghost" onClick={() => onConsent(false)} disabled={busy}>
@@ -692,7 +783,7 @@ function ConsentPanel({ state, busy, onConsent, compact = false }: { state: WhoA
       <details className="rounded-xl border border-border bg-surface/40 p-3">
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
           <MessageSquareWarning aria-hidden className="size-4 text-amber-400" />
-          Custom questions: {state.custom.enabled ? "on" : "off"}
+          Chat questions: {state.custom.enabled ? "on" : "off"}
         </summary>
         <div className="mt-3">{body}</div>
       </details>
@@ -702,7 +793,7 @@ function ConsentPanel({ state, busy, onConsent, compact = false }: { state: WhoA
     <section aria-labelledby="wai-custom-consent" className="rounded-xl border border-border bg-surface/40 p-4">
       <h2 id="wai-custom-consent" className="mb-2 flex items-center gap-2 text-sm font-bold">
         <MessageSquareWarning aria-hidden className="size-4 text-amber-400" />
-        Optional: custom questions
+        Optional: chat questions
       </h2>
       {body}
     </section>

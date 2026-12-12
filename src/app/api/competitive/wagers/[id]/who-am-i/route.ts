@@ -16,6 +16,8 @@ const actionSchema = z.union([
   z.object({ action: z.literal("ask"), ...move, text: z.string().min(1).max(CUSTOM_QUESTION_MAX * 2) }).strict(),
   z.object({ action: z.literal("answer"), ...move, answer: z.enum(["yes", "no", "unsure"]) }).strict(),
   z.object({ action: z.literal("guess"), ...move, guess: z.string().regex(/^[a-z]{1,24}$/) }).strict(),
+  z.object({ action: z.literal("pass"), ...move }).strict(),
+  z.object({ action: z.literal("pick"), round: move.round, character: z.string().regex(/^[a-z]{1,24}$/) }).strict(),
 ]);
 
 /** The round as this player may see it: their own identity stays hidden until it ends. */
@@ -47,7 +49,9 @@ export async function POST(request: Request, { params }: Params) {
   const args =
     body.action === "join"
       ? {}
-      : body.action === "consent"
+      : body.action === "pick"
+        ? { p_guess: body.character }
+        : body.action === "consent"
         ? { p_answer: body.custom ? "yes" : "no" }
         : {
             p_request: body.request,

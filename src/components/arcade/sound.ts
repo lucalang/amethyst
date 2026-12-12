@@ -79,7 +79,7 @@ export const SOUNDS = {
     { freq: 233, duration: 0.3, type: "triangle", volume: 0.08, delay: 0.24 },
   ],
   chomp: [{ freq: 520, to: 340, duration: 0.05, type: "square", volume: 0.03 }],
-  laser: [{ freq: 1500, to: 520, duration: 0.07, type: "square", volume: 0.025 }],
+  laser: [{ freq: 1500, to: 520, duration: 0.07, type: "square", volume: 0.012 }],
   power: [
     { freq: 440, to: 880, duration: 0.12, type: "triangle", volume: 0.08 },
     { freq: 660, to: 1320, duration: 0.14, type: "triangle", volume: 0.06, delay: 0.08 },

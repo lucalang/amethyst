@@ -239,7 +239,7 @@ export const recordWinSchema = z.object({ game: z.literal("front-wars") }).stric
 export const SUDOKU_CELLS = 81;
 
 /** Most coins rewards pay in any 24 hours; the database (`daily_limit` in _credit_coins) enforces it. */
-export const DAILY_COIN_LIMIT = 600;
+export const DAILY_COIN_LIMIT = 30000;
 
 /** `board` tags the run for a leaderboard (a record variant, "" = the main board). */
 export const startRunSchema = z

@@ -577,9 +577,9 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
       stroke.lastMove = now;
       const speed = Math.hypot(to.x - lastSample.x, to.y - lastSample.y) / Math.max(1, now - lastSample.t);
       lastSample = { t: now, ...to };
-      if (speed > 1.4 && now - lastSwoosh > 280 && hooks.live().effects !== "off") {
+      if (speed > 1.8 && now - lastSwoosh > 420 && hooks.live().effects !== "off") {
         lastSwoosh = now;
-        hooks.live().play("swoosh", random(0.9, 1.1));
+        hooks.live().play("swoosh", random(0.92, 1.06));
       }
       const angle = Math.atan2(dy, dx);
       const hits: { flyer: Flyer; t: number }[] = [];

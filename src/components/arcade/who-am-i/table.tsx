@@ -31,7 +31,8 @@ import "./cosmetics.css";
 
 /** What the table shows, whether the opponent is the bot or a Wager rival. */
 export type TableView = {
-  phase: "ask" | "answer" | "done";
+  /** "review": the asker reads the answer and crosses people off until they continue (Wagers). */
+  phase: "ask" | "answer" | "review" | "done";
   /** In "ask" the player to move; in "answer" the player who asked. */
   turn: Side | null;
   names: { you: string; them: string };
@@ -41,6 +42,10 @@ export type TableView = {
   winner: Side | null;
   reason: WhoAmIState["reason"];
   customEnabled: boolean;
+  /** Wagers with chat questions: no automatic crossing out, players work it out themselves. */
+  manualOnly?: boolean;
+  /** Characters were picked by the players, so yours may be the same as theirs. */
+  samePossible?: boolean;
   /** Local-clock deadline (ms) of the move the game waits for; null without a clock. */
   deadline: number | null;
 };
@@ -183,7 +188,9 @@ export function WhoAmITable({ view, actions, storageKey, banner, footer }: {
   const items = useMemo(() => logItems(view.events), [view.events]);
   // Moments already on the table when it opens (a refresh mid-round) aren't replayed.
   const [acked, setAcked] = useState(() => latestReveal(logItems(view.events))?.seq ?? 0);
-  const knowledge = useMemo(() => knowledgeOf(view.events, view.identity.them), [view.events, view.identity.them]);
+  // When the players picked the characters, theirs may be yours too, so it isn't ruled out.
+  const excluded = view.samePossible ? null : view.identity.them;
+  const knowledge = useMemo(() => knowledgeOf(view.events, excluded), [view.events, excluded]);
   const consistent = useMemo(() => new Set(candidatesFor(knowledge).map((c) => c.id)), [knowledge]);
   // The opponent's progress from what they have legitimately learned. Their knowledge that your card isn't theirs
   // is left out on purpose: marking it would show you your own identity.
@@ -192,13 +199,15 @@ export function WhoAmITable({ view, actions, storageKey, banner, footer }: {
   const you = characterById(view.identity.you);
   const done = view.phase === "done";
   const reveal = latestReveal(items);
-  const showReveal = !done && reveal !== null && reveal.seq > acked;
+  // In a Wager the answer stays up for the asker until they press Continue (the server keeps the turn theirs).
+  const reviewing = view.phase === "review" && view.turn === "you";
+  const showReveal = !done && reveal !== null && (reveal.seq > acked || reviewing);
   const yourMove = view.phase === "ask" && view.turn === "you" && !showReveal;
   // Guess mode only lasts for your own move.
   const guessing = guessMode && yourMove;
   const board = guessing ? "you" : boardChoice;
   const toAnswer = view.phase === "answer" && view.turn === "them" && view.pending;
-  const left = PLAYABLE.filter((c) => !crossed.has(c.id) && c.id !== view.identity.them && !knowledge.wrong.includes(c.id)).length;
+  const left = PLAYABLE.filter((c) => !crossed.has(c.id) && c.id !== excluded && !knowledge.wrong.includes(c.id)).length;
   const theirLeft = PLAYABLE.filter((c) => !ruledOut(c, theirKnowledge)).length;
   const lastSeq = view.events.at(-1)?.seq ?? 0;
   const seen = useRef(lastSeq);
@@ -281,7 +290,7 @@ export function WhoAmITable({ view, actions, storageKey, banner, footer }: {
             toAnswer={Boolean(toAnswer)}
             reveal={showReveal ? reveal : null}
             look={look}
-            stillFit={consistent.size}
+            stillFit={view.manualOnly ? null : consistent.size}
             onContinue={acknowledge}
             guessing={guessing}
             pick={pick}
@@ -339,10 +348,12 @@ export function WhoAmITable({ view, actions, storageKey, banner, footer }: {
             </div>
             {board === "you" && !done && !guessing ? (
               <div className="ml-auto flex gap-1.5">
-                <Button variant="outline" size="sm" onClick={applyAnswers} title="Cross out everyone your card answers rule out">
-                  <Sparkles aria-hidden />
-                  Apply answers
-                </Button>
+                {view.manualOnly ? null : (
+                  <Button variant="outline" size="sm" onClick={applyAnswers} title="Cross out everyone your card answers rule out">
+                    <Sparkles aria-hidden />
+                    Apply answers
+                  </Button>
+                )}
                 <Button variant="ghost" size="sm" onClick={() => setCrossed(new Set())} disabled={crossed.size === 0}>
                   <Eraser aria-hidden />
                   Clear
@@ -368,7 +379,7 @@ export function WhoAmITable({ view, actions, storageKey, banner, footer }: {
                 </p>
                 <ul className={cn("grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2", guessing && "wai-guessing")}>
                   {PLAYABLE.map((character) => {
-                    const opponent = character.id === view.identity.them;
+                    const opponent = character.id === excluded;
                     const wrong = knowledge.wrong.includes(character.id);
                     const out = crossed.has(character.id);
                     const revealed = done && character.id === view.identity.you;
@@ -582,7 +593,7 @@ function Stage({ view, actions, items, yourMove, toAnswer, reveal, look, stillFi
   yourMove: boolean;
   toAnswer: boolean;
   reveal: ReturnType<typeof latestReveal>;
-  stillFit: number;
+  stillFit: number | null;
   onContinue: () => void;
   guessing: boolean;
   pick: string | null;
@@ -651,18 +662,18 @@ function Stage({ view, actions, items, yourMove, toAnswer, reveal, look, stillFi
           tone={answer === "yes" ? "yes" : answer === "no" ? "no" : "plain"}
           label={`${name} answers`}
           icon={<MessageSquareText aria-hidden className="size-4 text-muted-foreground" />}
-          aside={theyAsked ? countdown : null}
+          aside={theyAsked || view.phase === "review" ? countdown : null}
         >
           <div ref={focusRef} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-semibold text-muted-foreground">You asked</p>
               <p className="text-lg leading-snug font-bold text-pretty break-words sm:text-xl">{questionText(reveal.item.card, reveal.item.text)}</p>
-              {reveal.item.card && (answer === "yes" || answer === "no") ? (
+              {reveal.item.card && stillFit !== null && (answer === "yes" || answer === "no") ? (
                 <p className="text-sm text-muted-foreground">
                   <span className="font-semibold text-foreground tabular-nums">{stillFit}</span> {stillFit === 1 ? "character still fits" : "characters still fit"} everything you’ve learned.
                 </p>
               ) : reveal.item.text ? (
-                <p className="text-sm text-muted-foreground">A custom question: {name}’s answer can’t be checked.</p>
+                <p className="text-sm text-muted-foreground">A chat question: {name}’s answer can’t be checked.</p>
               ) : null}
             </div>
             <div className="justify-self-start sm:justify-self-end">
@@ -674,7 +685,7 @@ function Stage({ view, actions, items, yourMove, toAnswer, reveal, look, stillFi
                 <ArrowRight aria-hidden />
               </Button>
               <span className="text-xs text-muted-foreground">
-                {theyAsked ? <span className="font-semibold text-amber-300">{name} has asked you a question.</span> : `Then it’s ${name}’s turn.`} <kbd className="rounded border border-border px-1 font-sans">Enter</kbd>
+                {theyAsked ? <span className="font-semibold text-amber-300">{name} has asked you a question.</span> : view.phase === "review" ? "Cross people off, then hand the turn over. It passes by itself when your minute is up." : `Then it’s ${name}’s turn.`} <kbd className="rounded border border-border px-1 font-sans">Enter</kbd>
               </span>
             </div>
           </div>
@@ -728,7 +739,7 @@ function Stage({ view, actions, items, yourMove, toAnswer, reveal, look, stillFi
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Answer about {theirs ? <span className="font-semibold text-foreground">{theirs.name}</span> : "their character"}, the card you can see.{" "}
-              {pending.kind === "custom" ? "This is a custom question: answer honestly. Nobody can check it." : "Card answers are checked."}
+              {pending.kind === "custom" ? "A chat question: answer honestly. Nobody can check it." : "Card answers are checked."}
             </p>
           </div>
         </div>
@@ -776,7 +787,7 @@ function Stage({ view, actions, items, yourMove, toAnswer, reveal, look, stillFi
     return (
       <StageCard stageKey="their-turn" label={`${name}’s turn`} icon={<Hourglass aria-hidden className="wai-hourglass size-4 text-muted-foreground" />} aside={countdown}>
         <p className="text-sm text-muted-foreground">
-          {name} is choosing a question or a guess <Dots />
+          {view.phase === "review" ? `${name} is reading your answer and crossing people off` : `${name} is choosing a question or a guess`} <Dots />
         </p>
       </StageCard>
     );
@@ -821,7 +832,7 @@ function Stage({ view, actions, items, yourMove, toAnswer, reveal, look, stillFi
               onClick={() => setTab(id)}
               className={cn("rounded-md px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring", tab === id ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
-              {id === "cards" ? "Question cards" : "Custom question"}
+              {id === "cards" ? "Question cards" : "Chat"}
             </button>
           ))}
         </div>

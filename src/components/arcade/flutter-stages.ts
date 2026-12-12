@@ -21,15 +21,16 @@ type Stage = {
   driftReach: number;
   /** Runs of tight gaps close together in height. */
   narrows: boolean;
-  gusts: boolean;
+  /** Crystal gates whose gap slowly opens and closes. */
+  gates: boolean;
 };
 
 export const STAGES: Stage[] = [
-  { name: "Day", twist: "", gap: GAP, drift: 0, driftReach: 0, narrows: false, gusts: false },
-  { name: "Sunset", twist: "Some pillars start to move", gap: 162, drift: 0.45, driftReach: 34, narrows: false, gusts: false },
-  { name: "Night", twist: "Narrow stretches ahead", gap: 160, drift: 0.2, driftReach: 26, narrows: true, gusts: false },
-  { name: "Storm", twist: "Watch the wind", gap: 158, drift: 0.25, driftReach: 28, narrows: false, gusts: true },
-  { name: "Space", twist: "Everything at once", gap: 154, drift: 0.5, driftReach: 38, narrows: true, gusts: true },
+  { name: "Day", twist: "", gap: GAP, drift: 0, driftReach: 0, narrows: false, gates: false },
+  { name: "Sunset", twist: "Some pillars start to move", gap: 162, drift: 0.45, driftReach: 34, narrows: false, gates: false },
+  { name: "Night", twist: "Narrow stretches ahead", gap: 160, drift: 0.2, driftReach: 26, narrows: true, gates: false },
+  { name: "Storm", twist: "Some gates open and close", gap: 158, drift: 0.25, driftReach: 28, narrows: false, gates: true },
+  { name: "Space", twist: "Everything at once", gap: 154, drift: 0.5, driftReach: 38, narrows: true, gates: true },
 ];
 
 export const stageAt = (pillar: number) => Math.min(STAGES.length - 1, Math.floor(pillar / STAGE_LENGTH));
@@ -177,33 +178,36 @@ export function drawStageFront(ctx: Ctx, stage: number, weight: number, now: num
   ctx.restore();
 }
 
-/** Streaks of wind across the sky: faint while a gust builds (the warning), strong while it blows. */
-export function drawWind(ctx: Ctx, direction: 1 | -1, strength: number, now: number, animate: boolean) {
-  if (strength <= 0) return;
+/**
+ * A breathing gate: the pillars' pointed tips glow brighter the more the gate has closed, so its rhythm reads at a
+ * glance. `closed` runs from 0 (fully open) to 1 (as narrow as it gets); `tip` is how far the point reaches.
+ */
+export function drawGate(ctx: Ctx, x: number, gapY: number, gap: number, width: number, tip: number, closed: number, glow: boolean) {
   ctx.save();
-  ctx.strokeStyle = "#ffffff";
   ctx.lineCap = "round";
-  for (let i = 0; i < 18; i += 1) {
-    const x = hash(i + 3) * WIDTH;
-    const travel = animate ? (now * (0.45 + hash(i) * 0.3)) % GROUND : 0;
-    const along = (hash(i + 60) * GROUND + travel) % GROUND;
-    const y = direction > 0 ? along : GROUND - along;
-    const length = 26 + hash(i + 12) * 46;
-    ctx.globalAlpha = strength * (0.2 + hash(i + 21) * 0.4);
-    ctx.lineWidth = 1.5 + hash(i + 9) * 1.5;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = withAlpha("#ffe7a3", 0.45 + closed * 0.55);
+  ctx.lineWidth = 2.5 + closed * 1.5;
+  if (glow) {
+    ctx.shadowColor = "#ffd36b";
+    ctx.shadowBlur = 4 + closed * 12;
+  }
+  for (const side of [-1, 1]) {
+    const edge = gapY + (side * gap) / 2;
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x - 7, y - direction * length * 0.5, x - 4, y - direction * length);
+    ctx.moveTo(x - width / 2 + 2, edge + side * tip);
+    ctx.lineTo(x, edge);
+    ctx.lineTo(x + width / 2 - 2, edge + side * tip);
     ctx.stroke();
   }
   ctx.restore();
 }
 
-export type PickupKind = "shield" | "slow";
+export type PickupKind = "shield" | "slow" | "tiny";
 export const PICKUP_RADIUS = 17;
-const PICKUP_COLORS: Record<PickupKind, string> = { shield: "#5fd0ff", slow: "#c9a2ff" };
+const PICKUP_COLORS: Record<PickupKind, string> = { shield: "#5fd0ff", slow: "#c9a2ff", tiny: "#7ff0b0" };
 
-/** A bubble with its power inside: a shield, or an hourglass that slows time. */
+/** A bubble with its power inside: a shield, an hourglass that slows time, or a small gem that shrinks the flyer. */
 export function drawPickup(ctx: Ctx, kind: PickupKind, x: number, y: number, now: number, animate: boolean) {
   const color = PICKUP_COLORS[kind];
   const bob = animate ? Math.sin(now / 320) * 3 : 0;
@@ -221,6 +225,19 @@ export function drawPickup(ctx: Ctx, kind: PickupKind, x: number, y: number, now
     ctx.quadraticCurveTo(7.4, 4, 0, 8.8);
     ctx.quadraticCurveTo(-7.4, 4, -7, -5.8);
     ctx.quadraticCurveTo(-4, -5.8, 0, -8.5);
+  } else if (kind === "tiny") {
+    // A small cut gem with arrows pointing in: it makes you smaller.
+    ctx.moveTo(0, -5.5);
+    ctx.lineTo(4.5, -1.5);
+    ctx.lineTo(0, 5.5);
+    ctx.lineTo(-4.5, -1.5);
+    ctx.closePath();
+    for (const side of [-1, 1]) {
+      ctx.moveTo(side * 11, 0);
+      ctx.lineTo(side * 7.5, -2.6);
+      ctx.lineTo(side * 7.5, 2.6);
+      ctx.closePath();
+    }
   } else {
     ctx.moveTo(-6, -8);
     ctx.lineTo(6, -8);
@@ -255,17 +272,27 @@ function bubble(ctx: Ctx, r: number, color: string, fill: number) {
   ctx.stroke();
 }
 
-/** What the flyer currently carries: the bubble around it, and the ring that runs down while time is slow. */
-export function drawPowers(ctx: Ctx, x: number, y: number, shield: boolean, slow: number) {
+/**
+ * What the flyer currently carries: the bubble around it, and a ring for each timed power that runs down as it
+ * wears off (slow time outside, tiny inside). The tiny ring blinks in its last stretch, before the flyer grows back.
+ */
+export function drawPowers(ctx: Ctx, x: number, y: number, shield: boolean, slow: number, tiny: number, now: number) {
   ctx.save();
   ctx.translate(x, y);
   if (shield) bubble(ctx, 25, PICKUP_COLORS.shield, 0.3);
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = "round";
   if (slow > 0) {
     ctx.strokeStyle = PICKUP_COLORS.slow;
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = "round";
     ctx.beginPath();
     ctx.arc(0, 0, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * slow);
+    ctx.stroke();
+  }
+  if (tiny > 0) {
+    ctx.strokeStyle = PICKUP_COLORS.tiny;
+    if (tiny < 0.2) ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(now / 90));
+    ctx.beginPath();
+    ctx.arc(0, 0, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * tiny);
     ctx.stroke();
   }
   ctx.restore();

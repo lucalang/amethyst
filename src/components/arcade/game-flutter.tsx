@@ -10,7 +10,7 @@ import { GAP, GROUND, HEIGHT, PIPE_W, TIP, WIDTH, applyFlutterStyle, drawCharact
 import { GAME_PALETTES } from "./palettes";
 import { useArcadeRun } from "./coin-reward";
 import { EndScreen } from "./end-screen";
-import { PICKUP_RADIUS, STAGES, drawParticles, drawPickup, drawPowers, drawStageFront, drawStageSky, drawWind, feathers, gapFor, isNarrow, moveParticles, puffs, shards, stageAt, type Particle, type PickupKind } from "./flutter-stages";
+import { PICKUP_RADIUS, STAGES, drawParticles, drawPickup, drawPowers, drawStageFront, drawStageSky, drawGate, feathers, gapFor, isNarrow, moveParticles, puffs, shards, stageAt, type Particle, type PickupKind } from "./flutter-stages";
 import { useCompetitionBoard } from "./competition";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameOverlay, GameShell, Stat, sendAchievementEvent, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
@@ -46,10 +46,13 @@ const SLOW_STEPS = 260;
 const SLOW_RATE = 0.7;
 /** After the bubble breaks, the flyer passes through pillars for this many steps. */
 const GRACE_STEPS = 55;
-/** A gust builds (streaks in the sky) while the flyer is between two pillars, then blows only in the open air after them. */
-const GUST_WARN = 34;
-const GUST_BLOW = 34;
-const GUST_FORCE = 0.13;
+/** Breathing gates: the gap opens and closes by up to this much, never below GATE_MIN, at this pace per step. */
+const GATE_REACH = 34;
+const GATE_MIN = 118;
+const GATE_PACE = 0.045;
+/** Tiny: the flyer (and its hitbox) shrinks to this size for this many steps. */
+const TINY_SCALE = 0.62;
+const TINY_STEPS = 320;
 const MIX_STEPS = 110;
 const BANNER_STEPS = 150;
 /** The crash plays out before the end screen covers it. */
@@ -70,8 +73,12 @@ type Pipe = {
   gap: number;
   reach: number;
   swing: number;
-  /** Wind that follows this pillar: up, down or none. */
-  gust: -1 | 0 | 1;
+  /** A breathing gate: how far its gap closes (0 for a plain pillar) and where it is in its rhythm. */
+  breath: number;
+  breathAt: number;
+  /** The gap fully open; `gap` is the current one. */
+  fullGap: number;
+  prevGap: number;
   scored: boolean;
   grazed: boolean;
 };
@@ -205,7 +212,9 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
   let shield = false;
   let slow = 0;
   let grace = 0;
-  let gust: { direction: 1 | -1; age: number } | null = null;
+  let tiny = 0;
+  /** The flyer's drawn and hit size: eases to TINY_SCALE and back. */
+  let scale = 1;
   // The Daily ghost: this run's heights by distance flown, and the best run's.
   let origin = 0;
   let path: number[] = [];
@@ -228,9 +237,12 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     // A pickup floats halfway to the next pillar, first after ten pillars and then every fourteenth.
     if (index >= 10 && (index - 10) % 14 === 0) {
       const at = x + spacingAt(index) / 2;
-      pickups.push({ kind: kind < 0.5 ? "shield" : "slow", x: at, prevX: at, y: Math.min(GROUND - 70, Math.max(70, baseY + (height * 2 - 1) * 85)) });
+      pickups.push({ kind: kind < 1 / 3 ? "shield" : kind < 2 / 3 ? "slow" : "tiny", x: at, prevX: at, y: Math.min(GROUND - 70, Math.max(70, baseY + (height * 2 - 1) * 85)) });
     }
-    return { x, prevX: x, gapY: baseY, prevGapY: baseY, baseY, gap: gapFor(index), reach, swing: swing * Math.PI * 2, gust: rules.gusts && index % 4 === 2 ? (wind < 0.5 ? -1 : 1) : 0, scored: false, grazed: false };
+    const gap = gapFor(index);
+    // Every third pillar of a gate stage breathes; `wind` (kept so the course draws the same values) sets its rhythm.
+    const breath = rules.gates && index % 3 === 1 ? Math.max(0, Math.min(GATE_REACH, gap - GATE_MIN)) : 0;
+    return { x, prevX: x, gapY: baseY, prevGapY: baseY, baseY, gap, fullGap: gap, prevGap: gap, breath, breathAt: wind * Math.PI * 2, reach, swing: swing * Math.PI * 2, scored: false, grazed: false };
   }
 
   const tally = (): FlutterTally => ({ closeCalls, stage: STAGES[stage].name });
@@ -252,7 +264,8 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     shield = false;
     slow = 0;
     grace = 0;
-    gust = null;
+    tiny = 0;
+    scale = 1;
     path = [];
     ghost = null;
     score = 0;
@@ -285,7 +298,8 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     diedAt = performance.now();
     flapQueued = false;
     slow = 0;
-    gust = null;
+    tiny = 0;
+    scale = 1;
     if (effects !== "off") {
       freeze = 7;
       velocity = -5.5;
@@ -319,6 +333,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     for (const pipe of pipes) {
       pipe.prevX = pipe.x;
       pipe.prevGapY = pipe.gapY;
+      pipe.prevGap = pipe.gap;
     }
     for (const pickup of pickups) pickup.prevX = pickup.x;
     if (phase === "ready" || phase === "playing") {
@@ -373,13 +388,9 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       hooks.live().play("flap");
       if (hooks.live().effects !== "off") particles.push(...puffs(BIRD_X, birdY, hooks.live().effects === "full" ? 4 : 2));
     }
-    let lift = 0;
-    if (gust) {
-      gust.age += rate;
-      if (gust.age >= GUST_WARN) lift = gust.direction * GUST_FORCE;
-      if (gust.age >= GUST_WARN + GUST_BLOW) gust = null;
-    }
-    fall(rate, lift);
+    tiny = Math.max(0, tiny - 1);
+    scale += ((tiny > 0 ? TINY_SCALE : 1) - scale) * 0.15;
+    fall(rate);
     if (birdY - RADIUS < 0) {
       birdY = RADIUS;
       velocity = 0;
@@ -396,16 +407,16 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
         pipe.swing += 0.04 * rate;
         pipe.gapY = pipe.baseY + Math.sin(pipe.swing) * pipe.reach;
       }
-      if (pipe.gust && pipe.x <= BIRD_X + PIPE_W / 2) {
-        gust = { direction: pipe.gust, age: 0 };
-        pipe.gust = 0;
+      if (pipe.breath) {
+        pipe.breathAt += GATE_PACE * rate;
+        pipe.gap = pipe.fullGap - pipe.breath * (0.5 - 0.5 * Math.cos(pipe.breathAt));
       }
       if (!pipe.scored && pipe.x + PIPE_W / 2 < BIRD_X - RADIUS) {
         pipe.scored = true;
         score += 1;
         scoredAt = performance.now();
         hooks.onScore(score);
-        hooks.live().play("point", 1 + Math.min(score, 30) / 60);
+        hooks.live().play("point");
         if (pipe.grazed) {
           closeCalls += 1;
           closeAt = { y: birdY, at: performance.now() };
@@ -427,6 +438,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       const dy = pickup.y - birdY;
       if (dx * dx + dy * dy > (PICKUP_RADIUS + RADIUS) ** 2) return pickup.x > -40;
       if (pickup.kind === "shield") shield = true;
+      else if (pickup.kind === "tiny") tiny = TINY_STEPS;
       else slow = SLOW_STEPS;
       hooks.live().play("pickup");
       return false;
@@ -438,7 +450,8 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (last.x <= WIDTH + PIPE_W - spacing) pipes.push(makePipe(last.x + spacing, last.baseY));
     }
 
-    if (birdY + HIT_RADIUS >= GROUND) {
+    const hit = HIT_RADIUS * scale;
+    if (birdY + hit >= GROUND) {
       birdY = Math.min(birdY, GROUND - RADIUS);
       if (!shield) return die();
       breakShield();
@@ -446,14 +459,14 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
     if (grace > 0) return;
     for (const pipe of pipes) {
-      if (Math.abs(pipe.x - BIRD_X) > PIPE_W / 2 + HIT_RADIUS + GRAZE) continue;
+      if (Math.abs(pipe.x - BIRD_X) > PIPE_W / 2 + hit + GRAZE) continue;
       const shapes = pillarShapes(pipe);
-      if (shapes.some((shape) => circleHitsPolygon(BIRD_X, birdY, HIT_RADIUS, shape))) {
+      if (shapes.some((shape) => circleHitsPolygon(BIRD_X, birdY, hit, shape))) {
         if (!shield) return die();
         pipe.grazed = false;
         return breakShield();
       }
-      if (!pipe.grazed && shapes.some((shape) => circleHitsPolygon(BIRD_X, birdY, HIT_RADIUS + GRAZE, shape))) pipe.grazed = true;
+      if (!pipe.grazed && shapes.some((shape) => circleHitsPolygon(BIRD_X, birdY, hit + GRAZE, shape))) pipe.grazed = true;
     }
   }
 
@@ -490,17 +503,15 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       const x = pipe.prevX + (pipe.x - pipe.prevX) * alpha - PIPE_W / 2;
       ctx.save();
       ctx.translate(x, 0);
-      drawObstacle(ctx, theme, pipe.prevGapY + (pipe.gapY - pipe.prevGapY) * alpha, Math.round(pipe.baseY), now, animate, pipe.gap);
+      const gapY = pipe.prevGapY + (pipe.gapY - pipe.prevGapY) * alpha;
+      const gap = pipe.prevGap + (pipe.gap - pipe.prevGap) * alpha;
+      drawObstacle(ctx, theme, gapY, Math.round(pipe.baseY), now, animate, gap);
+      if (pipe.breath) drawGate(ctx, PIPE_W / 2, gapY, gap, PIPE_W, TIP, (pipe.fullGap - gap) / pipe.breath, effects !== "off");
       ctx.restore();
     }
     for (const pickup of pickups) drawPickup(ctx, pickup.kind, pickup.prevX + (pickup.x - pickup.prevX) * alpha, pickup.y, now, animate);
 
     drawGround(ctx, theme, offset);
-    if (gust) {
-      const building = Math.min(1, gust.age / GUST_WARN);
-      const ending = Math.min(1, (GUST_WARN + GUST_BLOW - gust.age) / 14);
-      drawWind(ctx, gust.direction, gust.age < GUST_WARN ? building * 0.5 : Math.max(0, ending), now, animate);
-    }
 
     // Today's best run, flying the same course: its ghost, and the spot where it ended.
     if (best) {
@@ -543,10 +554,10 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (grace > 0 && animate) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(now / 45);
     ctx.translate(BIRD_X, y);
     ctx.rotate(angle);
-    ctx.scale(1 - stretch, 1 + stretch);
+    ctx.scale((1 - stretch) * scale, (1 + stretch) * scale);
     drawCharacter(ctx, theme, wing, phase === "over", now, animate);
     ctx.restore();
-    drawPowers(ctx, BIRD_X, y, shield, slow / SLOW_STEPS);
+    drawPowers(ctx, BIRD_X, y, shield, slow / SLOW_STEPS, tiny / TINY_STEPS, now);
     if (stageMix < 1) drawStageFront(ctx, stageFrom, 1 - stageMix, now, animate, full);
     drawStageFront(ctx, stage, stageMix, now, animate, full);
     // The art style re-renders the world; the score and countdown are drawn after it, so they stay crisp.
