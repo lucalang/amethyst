@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GamblingLeaderboard } from "@/components/arcade/coin-leaderboards";
 import type { CSSProperties } from "react";
 import { Cherry } from "lucide-react";
 import { CoinSlots, type SlotHistoryRow, type SlotStatus } from "@/components/arcade/slots/coin-slots";
@@ -32,5 +33,10 @@ export default async function SlotsPage() {
   }
 
   const history: SlotHistoryRow[] = (spinsRes.data ?? []).map((row) => ({ id: row.id, bet: row.bet, symbols: row.symbols, payout: row.payout, createdAt: row.created_at }));
-  return <CoinSlots machine={machine} odds={slotOdds(machine)} status={status} history={history} />;
+  return (
+    <>
+      <CoinSlots machine={machine} odds={slotOdds(machine)} status={status} history={history} />
+      <GamblingLeaderboard ctx={ctx} game="slots" title="Coin Slots" />
+    </>
+  );
 }

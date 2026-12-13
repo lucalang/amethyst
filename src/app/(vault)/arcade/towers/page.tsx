@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GamblingLeaderboard } from "@/components/arcade/coin-leaderboards";
 import { CasinoClosed } from "@/components/arcade/casino/casino-closed";
 import { Towers, type TowersHistoryRow } from "@/components/arcade/casino/towers";
 import { isTowersDifficulty, type TowersState } from "@/lib/casino";
@@ -21,5 +22,10 @@ export default async function TowersPage() {
     return [{ id: row.id, bet: row.bet, difficulty: row.difficulty, floors: row.picks.length - (lost ? 1 : 0), multiplier: Number(row.multiplier), payout: row.payout, lost }];
   });
   const round = state.round ? { ...state.round, multiplier: Number(state.round.multiplier), nextMultiplier: state.round.nextMultiplier === null ? null : Number(state.round.nextMultiplier) } : null;
-  return <Towers state={{ ...state, round }} history={history} />;
+  return (
+    <>
+      <Towers state={{ ...state, round }} history={history} />
+      <GamblingLeaderboard ctx={ctx} game="towers" title="Towers" />
+    </>
+  );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GamblingLeaderboard } from "@/components/arcade/coin-leaderboards";
 import { Plinko, type PlinkoHistoryRow } from "@/components/arcade/casino/plinko";
 import { CasinoClosed } from "@/components/arcade/casino/casino-closed";
 import { parsePlinkoBoards } from "@/lib/casino";
@@ -18,5 +19,10 @@ export default async function PlinkoPage() {
   if (boards.length === 0 || !status) return <CasinoClosed game="Plinko" />;
 
   const history: PlinkoHistoryRow[] = (dropsRes.data ?? []).map((row) => ({ ...row, multiplier: Number(row.multiplier) }));
-  return <Plinko boards={boards} balance={status.balance} history={history} />;
+  return (
+    <>
+      <Plinko boards={boards} balance={status.balance} history={history} />
+      <GamblingLeaderboard ctx={ctx} game="plinko" title="Plinko" />
+    </>
+  );
 }

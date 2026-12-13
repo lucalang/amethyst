@@ -119,6 +119,9 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SearchSection[] = [
     area: "Stats", section: "Minigames", path: "/stats/minigames", keywords: "statistics lifetime 2048 merges score earned games played flutter pillars passed power-ups collected snake fruit runs arcade rounds most played game slots return tournament entries wagers", settings: [],
   },
   {
+    area: "Stats", section: "Gambling", path: "/stats/gambling", keywords: "statistics casino coin slots spins towers floors cleared mines amethysts crash flights multipliers plinko balls risk rows coins dumped made net leaderboard most coins won", settings: [],
+  },
+  {
     area: "Stats", section: "Other", path: "/stats/other", keywords: "amethyst statistics totals platform storage coins economy circulation redemptions cosmetics cases quests lines of code languages largest file migrations components tests commits codebase", settings: [],
   },
   {

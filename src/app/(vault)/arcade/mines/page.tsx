@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GamblingLeaderboard } from "@/components/arcade/coin-leaderboards";
 import { Mines, type MinesHistoryRow } from "@/components/arcade/casino/mines";
 import { CasinoClosed } from "@/components/arcade/casino/casino-closed";
 import type { MinesState } from "@/lib/casino";
@@ -28,5 +29,10 @@ export default async function MinesPage() {
     };
   });
   const round = state.round ? { ...state.round, multiplier: Number(state.round.multiplier), nextMultiplier: state.round.nextMultiplier === null ? null : Number(state.round.nextMultiplier) } : null;
-  return <Mines state={{ ...state, round }} history={history} />;
+  return (
+    <>
+      <Mines state={{ ...state, round }} history={history} />
+      <GamblingLeaderboard ctx={ctx} game="mines" title="Mines" />
+    </>
+  );
 }

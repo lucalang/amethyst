@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowDownUp, BarChart3, Bookmark, Command, Compass, Frame, Gamepad2, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, BarChart3, Bookmark, Command, Compass, Dices, Frame, Gamepad2, History, Keyboard, LayoutTemplate, LibraryBig, Palette, PenLine, PieChart, SlidersHorizontal, Sparkles, Tags, UserRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Item = { href: string; label: string; icon: LucideIcon; active: (pathname: string) => boolean };
@@ -103,6 +103,12 @@ const ITEMS: Item[] = [
     label: "Minigames",
     icon: Gamepad2,
     active: (pathname) => pathname.startsWith("/stats/minigames"),
+  },
+  {
+    href: "/stats/gambling",
+    label: "Gambling",
+    icon: Dices,
+    active: (pathname) => pathname.startsWith("/stats/gambling"),
   },
   {
     href: "/stats/other",

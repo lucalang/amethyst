@@ -10,6 +10,7 @@ import { dailyDate } from "@/lib/arcade-daily";
 import { loadArcadeRecords, loadArcadeStreaks } from "@/lib/data/arcade";
 import { loadCoinBalance } from "@/lib/data/shop";
 import { requireUser } from "@/lib/supabase/auth";
+import "@/components/arcade/throne-room/throne-entry.css";
 
 export const metadata: Metadata = { title: "Arcade" };
 
@@ -106,6 +107,17 @@ export default async function ArcadePage({ searchParams }: { searchParams: Promi
             </span>
           </Link>
         </div>
+        <Link href="/arcade/throne-room" prefetch={false} className="tr-entry enter group mb-8" style={{ "--enter-index": 5 } as CSSProperties}>
+          <span aria-hidden className="tr-entry-icon"><Crown className="size-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold text-[#fff1cf]">The Throne Room</span>
+            <span className="block text-sm text-pretty text-[#e9d9b8]/75">A hall of treasure for the richest players. See who sits on the throne, and how close you are.</span>
+          </span>
+          <span className="arcade-counter-cta shrink-0 text-[#ffe08a]">
+            Enter
+            <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-1" />
+          </span>
+        </Link>
         <ArcadeGames records={records} streaks={streaks ? { date: dailyDate(), streaks } : null} initialShelf={typeof shelf === "string" ? shelf : undefined} />
       </PageContainer>
     </EntranceScope>

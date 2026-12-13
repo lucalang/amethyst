@@ -634,6 +634,9 @@ isOneToOne: false
             "stats_recorded_history": { Args: { p_scope: "amethyst" | "personal" }; Returns: Json }
             "amethyst_stats": { Args: Record<PropertyKey, never>; Returns: Json }
             "admin_override_stats": { Args: Record<PropertyKey, never>; Returns: Json }
+            "gambling_stats": { Args: { p_mine: boolean }; Returns: Json }
+            "gambling_leaderboard": { Args: { p_game: string; p_limit?: number }; Returns: Json }
+            "coin_leaderboard": { Args: { p_limit?: number }; Returns: Json }
             "my_stats": { Args: Record<PropertyKey, never>; Returns: Json }
             "record_command_palette_use": { Args: Record<PropertyKey, never>; Returns: undefined }
             "member_profile": {

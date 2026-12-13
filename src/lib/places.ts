@@ -78,6 +78,7 @@ const ACCOUNT_SECTIONS: [string, string, string?][] = [
   ["/settings/labels", "Labels", "categories tags"],
   ["/stats/user", "My stats", "statistics"],
   ["/stats/minigames", "Minigame stats", "statistics 2048 flutter snake lifetime"],
+  ["/stats/gambling", "Gambling stats", "statistics casino slots towers mines crash plinko coins leaderboard"],
   ["/stats/other", "Amethyst Stats", "statistics"],
   ["/settings/other", "Other settings", "cutscenes"],
 ];

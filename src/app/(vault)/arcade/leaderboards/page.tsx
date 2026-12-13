@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Medal } from "lucide-react";
+import { ArrowLeft, ArrowRight, Crown, Medal } from "lucide-react";
 import { LeaderboardView } from "@/components/arcade/leaderboard-view";
 import { PageContainer, PageHeader } from "@/components/layout/app-shell";
 import { EntranceScope } from "@/components/layout/entrance-scope";
 import { Button } from "@/components/ui/button";
 import { LEADERBOARD_GAMES, LEADERBOARD_GAME_IDS, isLeaderboardBoard } from "@/lib/leaderboards";
 import { requireUser } from "@/lib/supabase/auth";
+import "@/components/arcade/throne-room/throne-entry.css";
 
 export const metadata: Metadata = { title: "Leaderboards" };
 
@@ -25,7 +26,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
       <PageContainer>
         <PageHeader
           title="Leaderboards"
-          description="The best verified runs in every Arcade game, plus top scores in The Descent and The Ascent and most wins in Front Wars."
+          description="The best verified runs in every Arcade game, plus top scores in The Descent and The Ascent, most wins in Front Wars."
           icon={Medal}
           tone="#38bdf8"
           actions={
@@ -34,7 +35,17 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
             </Button>
           }
         />
-        <LeaderboardView key={`${game}|${board}`} game={game} board={board} />
+        <div className="space-y-8">
+          <LeaderboardView key={`${game}|${board}`} game={game} board={board} />
+          <Link href="/arcade/throne-room" className="tr-entry group">
+            <span aria-hidden className="tr-entry-icon"><Crown className="size-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-[#fff1cf]">Who has the most coins?</span>
+              <span className="block text-sm text-[#e9d9b8]/75">The richest players, crowned in the Throne Room.</span>
+            </span>
+            <ArrowRight aria-hidden className="size-4 text-[#ffe08a] transition-transform group-hover:translate-x-1" />
+          </Link>
+        </div>
       </PageContainer>
     </EntranceScope>
   );

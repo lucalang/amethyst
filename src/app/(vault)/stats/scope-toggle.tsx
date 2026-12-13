@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { UserRound, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-/** Switches the Minigames page between your own totals and everyone's; both are rendered by the server. */
-export function MinigameScopeToggle({ mine, everyone }: { mine: ReactNode; everyone: ReactNode }) {
+/** Switches a Stats page between your own totals and everyone's; both are rendered by the server. */
+export function ScopeToggle({ mine, everyone }: { mine: ReactNode; everyone: ReactNode }) {
   return (
     <Tabs defaultValue="mine" className="gap-6">
       <TabsList aria-label="Whose totals to show" className="h-10 w-full sm:w-fit">

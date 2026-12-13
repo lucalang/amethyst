@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GamblingLeaderboard } from "@/components/arcade/coin-leaderboards";
 import { Crash, type CrashHistoryRow } from "@/components/arcade/casino/crash";
 import { CasinoClosed } from "@/components/arcade/casino/casino-closed";
 import type { CrashState } from "@/lib/casino";
@@ -26,5 +27,10 @@ export default async function CrashPage() {
     cashedAt: row.cashed_at === null ? null : Number(row.cashed_at),
     payout: row.payout,
   }));
-  return <Crash state={state} history={history} />;
+  return (
+    <>
+      <Crash state={state} history={history} />
+      <GamblingLeaderboard ctx={ctx} game="crash" title="Crash" />
+    </>
+  );
 }

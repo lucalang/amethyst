@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/supabase/auth";
 import { SettingsHeader } from "../../settings/settings-ui";
 import { StatsHistoryProvider, type StatsSnapshot } from "../stats-history";
 import { StatsLoading } from "../stats-ui";
-import { MinigameScopeToggle } from "./minigame-scope-toggle";
+import { ScopeToggle } from "../scope-toggle";
 import { EveryoneMinigameStats, YourMinigameStats } from "./minigames-stats";
 
 export const metadata: Metadata = { title: "Minigames · Stats" };
@@ -49,7 +49,7 @@ async function MinigameStatsData() {
 
   return (
     <StatsHistoryProvider history={result.history} reconstructed={recorded.data as StatsSnapshot[]}>
-      <MinigameScopeToggle
+      <ScopeToggle
         mine={<YourMinigameStats totals={parseMinigameStats(Object.fromEntries(mine.data.map((row) => [row.stat, row.value])))} tracking={since} />}
         everyone={
           <EveryoneMinigameStats

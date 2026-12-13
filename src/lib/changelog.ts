@@ -51,6 +51,53 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-12-stats-gambling",
+    date: "2026-12-12",
+    title: "Gambling stats, coin leaderboards and the Throne Room",
+    intro: "Stats has a new Gambling section with coins in and out of all five gambling games. Each of those games has its own leaderboard of who won the most, and the new Throne Room crowns who has the most coins.",
+    icon: "trophy",
+    highlights: [
+      { kind: "new", feature: "Gambling stats", text: "Coins dumped in and coins made for Coin Slots, Towers, Mines, Crash and Plinko, for you or for everyone, counted from every round on record." },
+      { kind: "new", feature: "Per-game numbers", text: "Slot spins; Towers runs, towers cleared and floors cleared per difficulty; Mines runs and amethysts uncovered; Crash flights and stacked multipliers; Plinko balls per risk and per rows. Each breakdown has a total." },
+      { kind: "new", feature: "Most coins won", text: "Coin Slots, Towers, Mines, Crash and Plinko each show a leaderboard of the net coins players won in that game." },
+      { kind: "new", feature: "The Throne Room", text: "A treasure hall for the richest players: the wealthiest sits on a jewelled throne, two more on silver and bronze pedestals, and everyone else in the Royal Ledger." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Gambling stats",
+          body: "Switch between Yours and Everyone. Totals come from every round on record; a Mines, Towers or Crash round still in play counts once it ends.",
+          points: [
+            "Every game: coins dumped in (bets) and coins made (payouts, winning bets included), plus the net.",
+            "Coin Slots: spins. Mines: runs and amethysts uncovered (safe tiles).",
+            "Towers: runs, towers cleared (all eight floors, cashed out) and floors cleared, each in total and per difficulty.",
+            "Crash: flights, and every flight's multiplier stacked up (how high each rocket got, cashed out or not). Plinko: balls dropped in total, per risk and per number of rows.",
+          ],
+          where: "Stats → Gambling",
+          link: { href: "/stats/gambling", label: "Open Gambling stats" },
+        },
+        {
+          title: "Most coins won, per game",
+          body: "Below each gambling game, a leaderboard ranks players by net coins won in that game (paid out minus bet). You always see your own place, even outside the top 10.",
+          where: "Arcade → Coin Slots, Towers, Mines, Crash or Plinko",
+          link: { href: "/arcade/slots", label: "Open Coin Slots" },
+        },
+        {
+          title: "The Throne Room",
+          body: "Who has the most coins in their wallet right now, in a vaulted hall of gold, torchlight and falling coins.",
+          points: [
+            "The richest player sits on the throne under a floating crown; second and third stand on silver and bronze pedestals, each with a hoard sized to their fortune.",
+            "Places 4 to 25 are written in the Royal Ledger, with a gold bar against the throne's fortune.",
+            "Your hoard shows your coins, your rank and how many more coins it takes to overtake the player above you.",
+            "With reduced motion, or Motion set to Subtle or Off, the room stands still.",
+          ],
+          where: "Arcade → The Throne Room (also linked from Leaderboards)",
+          link: { href: "/arcade/throne-room", label: "Enter the Throne Room" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-12-who-am-i-exact-bets-puzzle-wagers",
     date: "2026-12-12",
     title: "Who Am I? asks about people, exact bets, and three-puzzle Wagers",

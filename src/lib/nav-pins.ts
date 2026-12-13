@@ -54,6 +54,7 @@ export const NAV_PAGES: readonly NavPage[] = [
   { id: "season", label: "Season Pass", href: "/arcade/season", icon: Crown, group: "Arcade" },
   { id: "quests", label: "Quests", href: "/arcade/season?tab=quests", icon: ScrollText, group: "Arcade" },
   { id: "leaderboards", label: "Leaderboards", href: "/arcade/leaderboards", icon: Trophy, group: "Arcade" },
+  { id: "throne-room", label: "Throne Room", href: "/arcade/throne-room", icon: Crown, group: "Arcade" },
   { id: "achievements", label: "Achievements", href: "/achievements", icon: Award, group: "Arcade" },
   { id: "cosmetics", label: "Cosmetics", href: "/shop/cosmetics", icon: Palette, group: "Shop" },
   { id: "cases", label: "Cases", href: "/shop/cases", icon: PackageOpen, group: "Shop" },
