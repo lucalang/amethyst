@@ -1073,7 +1073,7 @@ button.sp-card:focus-visible {
     radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, var(--rarity) 38%, transparent), transparent 70%),
     linear-gradient(to bottom, color-mix(in oklab, var(--rarity) 12%, #0d0815), #08050e);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 0 50px -10px var(--rarity), inset 0 1px 0 rgb(255 255 255 / 0.15);
-  animation: sp-reveal-pop 0.75s var(--at) cubic-bezier(0.3, 1.5, 0.45, 1) both;
+  animation: sp-reveal-pop 0.9s var(--at) cubic-bezier(0.3, 1.5, 0.45, 1) both;
 }
 .sp-reveal-grid[data-single] .sp-reveal-card {
   width: min(20rem, 100%);

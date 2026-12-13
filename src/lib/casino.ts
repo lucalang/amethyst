@@ -5,9 +5,9 @@
  */
 import type { Gift } from "@/lib/overrides";
 
-/** The bets every casino game accepts (the database checks the same list). */
+/** The preset bets every casino game offers. Any whole number from the first to the last is accepted too (the database checks the same range). */
 export const CASINO_BETS = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000] as const;
-/** Crash and Mines also take high-roller bets (the database checks the same list). */
+/** Crash, Mines and Towers also take high-roller bets, up to the last one here (the database checks the same range). */
 export const CRASH_BETS = [...CASINO_BETS, 25000, 50000, 100000] as const;
 export const MINES_BETS = CRASH_BETS;
 /** The most one Mines round can pay, so huge multipliers stay inside the database's integers. */

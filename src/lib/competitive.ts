@@ -141,7 +141,7 @@ export const WAGER_RULES_TEXT = (rules: WagerRules) => [
   `Best of five: first to ${rules.winsNeeded} round wins takes the whole pot (both stakes, no fee).`,
   "Each round, both players get one run of the round's game with the host's settings. Higher score wins (in Sudoku, the faster time); equal results tie the round and it doesn't count.",
   "Who Am I? rounds are a live duel instead of a run: both players join, take turns asking about their own hidden character, and the first correct guess wins. A turn lasts up to a minute: ask one question or make a guess, read the answer, then press Continue. Your opponent has 30 seconds to answer. Letting the clock run out three times in a row loses the round. If only one player joins before the deadline, they win by forfeit.",
-  "Logic puzzles and Sudoku give both players the same puzzle. Sudoku hints aren't allowed in a wager, and its clock keeps running while paused.",
+  "Logic puzzle rounds are three puzzles in a row, the same ones for both players: solve all three, and the faster total time wins. Sudoku gives both players the same puzzle; its hints aren't allowed in a wager, and its clock keeps running while paused.",
   `Each round has ${rules.roundHours} hours. If only one player posts a valid result in time, they win the round by forfeit. If neither does, the round is void.`,
   "Leaving a run ends it with the score so far. A run the server rejects, or one that never finishes, counts as no result.",
   `Two void rounds in a row abandon the match and refund both stakes. After ${rules.maxRounds} rounds the leader wins; level is a draw and both stakes are refunded.`,

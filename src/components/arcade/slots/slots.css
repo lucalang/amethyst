@@ -486,6 +486,42 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
 }
+/* An exact amount between the smallest and largest listed bet. */
+.slots-exact {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.slots-exact label {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.slots-exact input {
+  min-width: 0;
+  flex: 1;
+  height: 2rem;
+  border-radius: 999px;
+  padding-inline: 0.85rem;
+  text-align: right;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  background: rgb(0 0 0 / 0.2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  outline: none;
+}
+.slots-exact input:focus-visible {
+  box-shadow: inset 0 0 0 1px rgb(251 191 36 / 0.6), 0 0 0 2px var(--ring);
+}
+.slots-exact input:disabled {
+  opacity: 0.5;
+}
 .slots-chip {
   height: 2rem;
   border-radius: 999px;

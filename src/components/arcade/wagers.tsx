@@ -3,7 +3,7 @@
 import "./competitive.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Check, Clock, Coins, Hourglass, Info, Loader2, Play, Plus, Swords, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -255,6 +255,31 @@ export function WagerHub({ initial: initialState }: { initial: WagerList | null 
   const [request, setRequest] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(initialState ? null : "Wagers couldn’t be loaded.");
+  // The builder stays closed until asked for, so joining someone else's challenge doesn't mean scrolling past it.
+  const [building, setBuilding] = useState(false);
+  const builder = useRef<HTMLElement>(null);
+  const reveal = useRef(false);
+
+  useEffect(() => {
+    if (!building || !reveal.current) return;
+    reveal.current = false;
+    builder.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    builder.current?.querySelector<HTMLElement>(".cx-tile:not(:disabled)")?.focus({ preventScroll: true });
+  }, [building]);
+
+  function startBuilding() {
+    if (building) {
+      builder.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+    reveal.current = true;
+    setBuilding(true);
+  }
+
+  function closeBuilder() {
+    setBuilding(false);
+    setRequest(null);
+  }
 
   async function refresh() {
     try {
@@ -357,9 +382,14 @@ export function WagerHub({ initial: initialState }: { initial: WagerList | null 
               Pick any Arcade games, tune their settings and set a stake up to {compactCoins(rules.maxStake)} Coins. First to {rules.winsNeeded} round wins takes the pot.
             </p>
           </div>
-          <Button asChild size="lg">
-            <a href="#w-build"><Plus aria-hidden />New challenge</a>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="lg" variant={state.open.length ? "default" : "outline"}>
+              <a href="#w-open"><Coins aria-hidden />Join a challenge{state.open.length ? ` (${state.open.length})` : ""}</a>
+            </Button>
+            <Button size="lg" variant={state.open.length ? "outline" : "default"} onClick={startBuilding} aria-expanded={building} aria-controls={building ? "w-build" : undefined}>
+              <Plus aria-hidden />New challenge
+            </Button>
+          </div>
         </div>
         <dl className="cx-stats">
           <div className="cx-stat"><dt>Your balance</dt><dd className="cx-coins">{compactCoins(balance)}</dd></div>
@@ -378,7 +408,34 @@ export function WagerHub({ initial: initialState }: { initial: WagerList | null 
         </section>
       ) : null}
 
-      <section aria-labelledby="w-build" id="w-build" className="grid scroll-mt-20 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <section aria-labelledby="w-open" className="space-y-3">
+        <h2 id="w-open" className="cx-title scroll-mt-20"><Coins aria-hidden className="size-4 text-[var(--cx-gold)]" />Open challenges</h2>
+        {state.open.length ? (
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {state.open.map((wager) => (
+              <MatchCard key={wager.id} wager={wager} balance={balance} busy={busy === wager.id} accept={(w) => void accept(w)} />
+            ))}
+          </ul>
+        ) : (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+            <p>No open challenges from other players right now.</p>
+            {building ? null : (
+              <Button size="sm" variant="outline" onClick={startBuilding}>
+                <Plus aria-hidden />Open your own
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {building ? (
+      <section ref={builder} aria-labelledby="w-build-title" id="w-build" className="grid scroll-mt-20 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex items-center gap-3 lg:col-span-2">
+          <h2 id="w-build-title" className="cx-title"><Plus aria-hidden className="size-4 text-[var(--cx-accent)]" />New challenge</h2>
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={closeBuilder} disabled={busy === "create"}>
+            <X aria-hidden />Close
+          </Button>
+        </div>
         <div className="cx-panel space-y-5">
           <div className="space-y-3">
             <h2 id="w-build-games" className="cx-title">
@@ -526,21 +583,7 @@ export function WagerHub({ initial: initialState }: { initial: WagerList | null 
           )}
         </aside>
       </section>
-
-      <section aria-labelledby="w-open" className="space-y-3">
-        <h2 id="w-open" className="cx-title"><Coins aria-hidden className="size-4 text-[var(--cx-gold)]" />Open challenges</h2>
-        {state.open.length ? (
-          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {state.open.map((wager) => (
-              <MatchCard key={wager.id} wager={wager} balance={balance} busy={busy === wager.id} accept={(w) => void accept(w)} />
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            No open challenges from other players right now. Open one of your own above.
-          </p>
-        )}
-      </section>
+      ) : null}
 
       {finished.length ? (
         <section aria-labelledby="w-finished" className="space-y-3">

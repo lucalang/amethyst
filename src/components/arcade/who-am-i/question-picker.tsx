@@ -4,7 +4,7 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Search, SearchX, X } from "lucide-react";
 import { CARD_GROUPS, CARDS, type Card, type CardGroup, type Gem, type Traits } from "@/lib/who-am-i";
 import { cn } from "@/lib/utils";
-import { GEM_COLORS, HAIR } from "./portrait";
+import { GEM_COLORS, HAIR, SKIN } from "./portrait";
 
 const fold = (text: string) => text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 /** Filler words a player may type ("do I have a beard") that no card needs to match. */
@@ -25,6 +25,9 @@ function Swatch({ card }: { card: Card }) {
         <path d="M5 0.6 L9.4 5 L5 11.4 L0.6 5 Z" fill={GEM_COLORS[card.value as Gem]} stroke="#fff" strokeOpacity="0.8" strokeWidth="0.8" />
       </svg>
     );
+  }
+  if (card.trait === "skin") {
+    return <span aria-hidden className="size-3 shrink-0 rounded-full border border-white/50" style={{ background: SKIN[card.value as Traits["skin"]][0].base }} />;
   }
   if (card.trait === "hairColor") {
     return <span aria-hidden className="size-3 shrink-0 rounded-full border border-white/50" style={{ background: HAIR[card.value as Traits["hairColor"]].base }} />;

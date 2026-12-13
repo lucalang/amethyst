@@ -6,7 +6,7 @@ const dropSchema = z
   .object({
     /** Made by the client for each drop; a retry reuses it and gets the same result back. */
     dropId: z.uuid(),
-    // The database only accepts the listed bets; this just rejects absurd input early.
+    // The database only accepts bets from the smallest to the largest listed bet; this just rejects absurd input early.
     bet: z.number().int().positive().max(1_000_000),
     rows: z.union(PLINKO_ROWS.map((n) => z.literal(n)) as [z.ZodLiteral<8>, z.ZodLiteral<12>, z.ZodLiteral<16>]),
     risk: z.enum(PLINKO_RISKS),

@@ -51,6 +51,83 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-12-who-am-i-exact-bets-puzzle-wagers",
+    date: "2026-12-12",
+    title: "Who Am I? asks about people, exact bets, and three-puzzle Wagers",
+    intro: "Who Am I? can ask about skin tone and gender, every gambling game takes an exact bet next to its presets, and logic puzzle Wager rounds are three puzzles long.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Who Am I?", text: "Five new questions in a new Person category: Am I a woman?, Am I a man?, and light, medium or dark skin." },
+      { kind: "new", feature: "Exact bets", text: "Coin Slots, Plinko, Crash, Mines and Towers take any whole-number bet in their range. The presets, − / +, Min and Max still work." },
+      { kind: "improved", feature: "Puzzle Wagers", text: "A Zip, Patches, Tango, Queens or Sumbreak round in a Wager is three puzzles in a row. Solve all three; the faster total time wins." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Skin tone and gender in Who Am I?",
+          body: "Every Gemfolk character now has a skin tone (light, medium or dark) and a gender (woman or man) you can ask about.",
+          points: [
+            "The questions sit in a new Person category, with color swatches for skin tones.",
+            "Portraits show both: each skin tone keeps the shade it had, and women have eyelashes.",
+            "The character sheet lists both, and the computer opponent uses the new questions too.",
+          ],
+          where: "Arcade → Who Am I?",
+          link: { href: "/arcade/who-am-i", label: "Play Who Am I?" },
+        },
+        {
+          title: "Exact bets",
+          body: "Type any whole-number bet into Exact bet, from the smallest to the largest preset. It applies when you press Enter or leave the field.",
+          points: [
+            "Coin Slots and Plinko: 10 to 10,000. Crash, Mines and Towers: 10 to 100,000.",
+            "− and + still step through the presets, starting from whatever you typed.",
+            "Max now bets everything you have, up to the game's limit, instead of the largest preset you can afford.",
+          ],
+          where: "Arcade → Gambling",
+          link: { href: "/arcade?shelf=gambling", label: "Open Gambling" },
+        },
+      ],
+      improved: [
+        {
+          title: "Three puzzles per Wager round",
+          body: "One puzzle was over too quickly to settle a bet. A logic puzzle round in a Wager is now three seeded puzzles, the same ones for both players.",
+          points: [
+            "The next puzzle opens as soon as you solve one, and the clock runs across all three. Pausing still stops it.",
+            "The round scores 1,000 points minus 4 per second of your average time per puzzle (at least 100), so the faster total wins.",
+            "Leaving before you've solved all three counts as no result, as leaving a run always has.",
+            "Sumbreak still proves every solve to the server: all three are checked.",
+          ],
+          where: "Arcade → Wagers",
+          link: { href: "/arcade/wagers", label: "Open Wagers" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-12-wagers-join-first",
+    date: "2026-12-12",
+    title: "Joining a wager is easier",
+    intro: "Wagers now opens with the challenges you can join, and the challenge builder only appears when you start a new one.",
+    icon: "trophy",
+    highlights: [
+      { kind: "improved", feature: "Wagers", text: "Open challenges come first, with a Join a challenge button at the top. New challenge opens the builder, and Close puts it away again." },
+    ],
+    details: {
+      improved: [
+        {
+          title: "Join first, build when you want to",
+          body: "The full challenge builder used to sit above everyone else's challenges, so joining one meant scrolling past it.",
+          points: [
+            "Open challenges are listed right after your live matches.",
+            "Join a challenge at the top shows how many are open and jumps to them.",
+            "New challenge opens the builder and takes you to it. Close hides it again without losing your picks.",
+          ],
+          where: "Arcade → Wagers",
+          link: { href: "/arcade/wagers", label: "Open Wagers" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-12-season-pass-claim-all",
     date: "2026-12-12",
     title: "See every Season Pass reward you claim",
@@ -65,7 +142,7 @@ const RELEASES: readonly Release[] = [
           title: "Every claimed reward, on one screen",
           body: "Claim All used to show eight rewards and \"+40 more\". Now every reward gets its own card.",
           points: [
-            "Cards still pop in one after another; with many rewards they come faster, so the whole reveal stays short.",
+            "Cards pop in one after another at a pace you can follow, and cards that land below the screen scroll into view as they arrive. Scroll yourself at any time to take over.",
             "Open Inventory and Nice stay pinned to the bottom of the screen while you scroll.",
           ],
           where: "Arcade → Season Pass → Claim",

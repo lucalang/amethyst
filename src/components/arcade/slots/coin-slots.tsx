@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { playSlotSound, type SlotSound } from "./slot-audio";
 import { preloadCasinoSounds } from "../sound-samples";
 import { SlotSymbol, symbolName } from "./symbols";
+import { ExactBet, maxBet, stepBet } from "./bet-input";
 import "./slots.css";
 
 export type SlotStatus = { balance: number };
@@ -506,12 +507,12 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
     return value > status.balance ? `You need ${coins(value)} for this bet.` : null;
   }
 
-  const betIndex = machine.bets.indexOf(bet);
-  const maxBet = machine.bets.filter((value) => value <= status.balance).at(-1) ?? machine.bets[0];
-  const step = (delta: number) => {
+  const topBet = maxBet(machine.bets, status.balance);
+  const chooseBet = (value: number) => {
     play("click");
-    setBet(machine.bets[Math.min(machine.bets.length - 1, Math.max(0, betIndex + delta))]);
+    setBet(value);
   };
+  const step = (delta: 1 | -1) => chooseBet(stepBet(machine.bets, bet, delta));
 
   const reason = reasonFor(bet);
   const tier = shown ? tierOf(shown.multiplier, odds.topPays) : null;
@@ -622,31 +623,26 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
           <fieldset disabled={busy}>
             <legend className="slots-label">Bet</legend>
             <div className="slots-bet">
-              <button type="button" className="slots-step" onClick={() => step(-1)} disabled={betIndex <= 0} aria-label="Lower bet">
+              <button type="button" className="slots-step" onClick={() => step(-1)} disabled={bet <= machine.bets[0]} aria-label="Lower bet">
                 <Minus aria-hidden />
               </button>
               <output className="slots-bet-value" aria-live="polite">
                 <Coins aria-hidden />
                 {fmt(bet)}
               </output>
-              <button type="button" className="slots-step" onClick={() => step(1)} disabled={betIndex >= machine.bets.length - 1} aria-label="Raise bet">
+              <button type="button" className="slots-step" onClick={() => step(1)} disabled={bet >= machine.bets[machine.bets.length - 1]} aria-label="Raise bet">
                 <Plus aria-hidden />
               </button>
             </div>
             <div className="slots-quick">
-              <button type="button" className="slots-chip" data-on={bet === machine.bets[0] || undefined} onClick={() => {
-                  play("click");
-                  setBet(machine.bets[0]);
-                }}>
+              <button type="button" className="slots-chip" data-on={bet === machine.bets[0] || undefined} onClick={() => chooseBet(machine.bets[0])}>
                 Min
               </button>
-              <button type="button" className="slots-chip" data-on={bet === maxBet || undefined} onClick={() => {
-                  play("click");
-                  setBet(maxBet);
-                }}>
+              <button type="button" className="slots-chip" data-on={bet === topBet || undefined} onClick={() => chooseBet(topBet)}>
                 Max
               </button>
             </div>
+            <ExactBet bet={bet} bets={machine.bets} onChange={chooseBet} />
           </fieldset>
           <SessionStats session={session} onReset={resetSession} noun="Spins" />
           <button type="button" onClick={spin} disabled={busy || Boolean(pending) || Boolean(reason)} aria-describedby={reason ? "slots-reason" : undefined} className="slots-spin">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Coins, Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { useArcade } from "@/components/arcade/game-shell";
+import { ExactBet, maxBet, stepBet } from "@/components/arcade/slots/bet-input";
 import { playSlotSound, type SlotSound } from "@/components/arcade/slots/slot-audio";
 import { preloadCasinoSounds } from "@/components/arcade/sound-samples";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,10 @@ export function CasinoHeader({ title, balance }: { title: string; balance: numbe
   );
 }
 
-/** Bet stepper with Min / Max chips over the shared list of bets. Max is the largest bet the balance covers. */
+/**
+ * Bet stepper with Min / Max chips over the game's listed bets, plus an exact amount anywhere in their range.
+ * Max is the largest bet the balance covers.
+ */
 export function BetPicker({
   bet,
   onChange,
@@ -80,9 +84,7 @@ export function BetPicker({
   bets?: readonly number[];
 }) {
   const play = useCasinoSound();
-  const index = bets.indexOf(bet);
-  const affordable = bets.filter((value) => value <= balance);
-  const max = affordable.at(-1) ?? bets[0];
+  const max = maxBet(bets, balance);
   const set = (value: number) => {
     play("click");
     onChange(value);
@@ -91,14 +93,14 @@ export function BetPicker({
     <fieldset disabled={disabled}>
       <legend className="slots-label">Bet</legend>
       <div className="slots-bet">
-        <button type="button" className="slots-step" onClick={() => set(bets[index - 1])} disabled={index <= 0} aria-label="Lower bet">
+        <button type="button" className="slots-step" onClick={() => set(stepBet(bets, bet, -1))} disabled={bet <= bets[0]} aria-label="Lower bet">
           <Minus aria-hidden />
         </button>
         <output className="slots-bet-value" aria-live="polite">
           <Coins aria-hidden />
           {fmtCoins(bet)}
         </output>
-        <button type="button" className="slots-step" onClick={() => set(bets[index + 1])} disabled={index >= bets.length - 1} aria-label="Raise bet">
+        <button type="button" className="slots-step" onClick={() => set(stepBet(bets, bet, 1))} disabled={bet >= bets[bets.length - 1]} aria-label="Raise bet">
           <Plus aria-hidden />
         </button>
       </div>
@@ -110,6 +112,7 @@ export function BetPicker({
           Max
         </button>
       </div>
+      <ExactBet bet={bet} bets={bets} onChange={set} />
     </fieldset>
   );
 }

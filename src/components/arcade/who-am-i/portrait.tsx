@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
  * - hair style and color, headwear (gold crown, blue pointed hat, orange cap, flower wreath)
  * - glasses (dark frames), beard (in the hair color), gem-drop earrings, an open smile, the pink striped scarf,
  *   and the little cyan wisp companion
- * Skin tone, outfit, brows, eyes and the non-smiling mouth vary per character for personality; no card asks
- * about them, and a not-smiling mouth is never curved upward.
+ * - skin tone (light, medium or dark, with a shade per character) and gender (women have eyelashes)
+ * Outfit, brows, eyes and the non-smiling mouth vary per character for personality; no card asks about them,
+ * and a not-smiling mouth is never curved upward.
  */
 export const GEM_COLORS: Record<Gem, string> = {
   amethyst: "#b384ff",
@@ -34,16 +35,23 @@ export const HAIR: Record<Traits["hairColor"], { base: string; shade: string; sh
   silver: { base: "#d9dee8", shade: "#9aa3b5", shine: "#ffffff" },
   violet: { base: "#9b6cf7", shade: "#6a3fd0", shine: "#c9adff" },
 };
+/** Shades within each skin tone the cards ask about; each character keeps one by its place on the board. */
+export const SKIN: Record<Traits["skin"], { base: string; shade: string }[]> = {
+  light: [
+    { base: "#f6d3b3", shade: "#e2b28c" },
+    { base: "#efc39c", shade: "#d9a57b" },
+  ],
+  medium: [
+    { base: "#e3ad86", shade: "#c98f66" },
+    { base: "#c48a60", shade: "#a66f48" },
+    { base: "#d99c74", shade: "#bb7f58" },
+  ],
+  dark: [
+    { base: "#9c6844", shade: "#7f5133" },
+    { base: "#74492f", shade: "#5b3622" },
+  ],
+};
 // Per-character looks that no card asks about.
-const SKIN = [
-  { base: "#f6d3b3", shade: "#e2b28c" },
-  { base: "#e3ad86", shade: "#c98f66" },
-  { base: "#c48a60", shade: "#a66f48" },
-  { base: "#9c6844", shade: "#7f5133" },
-  { base: "#74492f", shade: "#5b3622" },
-  { base: "#efc39c", shade: "#d9a57b" },
-  { base: "#d99c74", shade: "#bb7f58" },
-];
 const OUTFIT = ["#3b3466", "#2c4a5a", "#523a63", "#3f4f3c", "#5a4034", "#2f3a66", "#4a3048", "#334155"];
 const INK = "#1d1530";
 const MOUTH = "#6e2232";
@@ -60,7 +68,7 @@ const FRINGE_CURLS: [number, number][] = [[38, 31], [45, 28.5], [52, 28], [59, 2
 /** Flower wreath: blossoms over the forehead. */
 const BLOSSOMS: [number, number, string, number][] = [[31, 33, "#ff8fc7", 4], [38, 26.5, "#fff3f9", 3.6], [46, 23, "#ffd166", 4.2], [54, 23, "#ff8fc7", 4.2], [62, 26.5, "#fff3f9", 3.6], [69, 33, "#ffd166", 4]];
 
-function Eyes({ variant, glasses }: { variant: number; glasses: boolean }) {
+function Eyes({ variant, glasses, lashes }: { variant: number; glasses: boolean; lashes: boolean }) {
   const ry = variant === 2 ? 2 : 2.9;
   return (
     <g>
@@ -70,6 +78,16 @@ function Eyes({ variant, glasses }: { variant: number; glasses: boolean }) {
           <circle cx={x + (variant === 1 ? 0.6 : 0)} cy={46.8} r={variant === 2 ? 1.7 : 2} fill={INK} />
           <circle cx={x + 0.8} cy={45.8} r={0.7} fill="#fff" />
           {variant === 2 && !glasses ? <path d={`M${x - 3} 45.2 Q${x} 44 ${x + 3} 45.2`} stroke={INK} strokeWidth="0.9" fill="none" strokeLinecap="round" /> : null}
+          {lashes ? (
+            // Two flicks at each eye's outer corner.
+            <path
+              d={x < 50 ? `M${x - 2.2} 44.6 L${x - 4.2} 43.2 M${x - 2.8} 46 L${x - 4.9} 45.3` : `M${x + 2.2} 44.6 L${x + 4.2} 43.2 M${x + 2.8} 46 L${x + 4.9} 45.3`}
+              stroke={INK}
+              strokeWidth="0.9"
+              strokeLinecap="round"
+              fill="none"
+            />
+          ) : null}
         </g>
       ))}
     </g>
@@ -112,7 +130,8 @@ function Mouth({ smiling, variant }: { smiling: boolean; variant: number }) {
 export const Portrait = memo(function Portrait({ character, className, label }: { character: Character; className?: string; label?: string }) {
   const t = character.traits;
   const i = indexOf(character);
-  const skin = SKIN[i % SKIN.length];
+  const tones = SKIN[t.skin];
+  const skin = tones[i % tones.length];
   const outfit = OUTFIT[(i * 3) % OUTFIT.length];
   const gem = GEM_COLORS[t.gem];
   const gemDark = GEM_DARK[t.gem];
@@ -219,7 +238,7 @@ export const Portrait = memo(function Portrait({ character, className, label }: 
         <ellipse cx="38.5" cy="53" rx="3.4" ry="2.2" fill="#ff7b8f" opacity={smiling ? 0.45 : 0.2} />
         <ellipse cx="61.5" cy="53" rx="3.4" ry="2.2" fill="#ff7b8f" opacity={smiling ? 0.45 : 0.2} />
         <Brows variant={i % 4} color={browColor} smiling={smiling} />
-        <Eyes variant={smiling ? i % 2 : i % 3} glasses={glasses} />
+        <Eyes variant={smiling ? i % 2 : i % 3} glasses={glasses} lashes={t.gender === "woman"} />
         <path d="M50 48.5 Q48.4 52.2 50.4 52.8" stroke={skin.shade} strokeWidth="1.3" fill="none" strokeLinecap="round" />
         <Mouth smiling={smiling} variant={i % 3} />
 

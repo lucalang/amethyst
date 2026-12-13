@@ -6,7 +6,7 @@ const spinSchema = z
   .object({
     /** Made by the client for each press of Spin; a retry reuses it and gets the same result back. */
     spinId: z.uuid(),
-    // The database only accepts the machine's listed bets; this just rejects absurd input early.
+    // The database only accepts bets in the range of the machine's listed bets; this just rejects absurd input early.
     bet: z.number().int().positive().max(1_000_000),
   })
   .strict();

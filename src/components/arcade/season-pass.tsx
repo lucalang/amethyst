@@ -833,9 +833,13 @@ function SkipDialog({
   );
 }
 
-/** Cards pop one after another; with many rewards the gap shrinks so the whole reveal takes about this long. */
-const REVEAL_SPAN = 2.4;
-const REVEAL_STEP = 0.16;
+/**
+ * Cards pop one after another, REVEAL_STEP seconds apart. With many rewards the gap shrinks toward REVEAL_MIN_STEP
+ * so the whole reveal stays near REVEAL_SPAN seconds, but never so fast that you can't watch each card land.
+ */
+const REVEAL_SPAN = 9;
+const REVEAL_STEP = 0.3;
+const REVEAL_MIN_STEP = 0.16;
 /** Only the first cards get their own pop sound; dozens at once would just be noise. */
 const REVEAL_SOUNDS = 12;
 const CARD_SPARKS = Array.from({ length: 10 }, (_, index) => ({ a: `${index * 36 + 18}deg`, d: `${5.5 + (index % 3) * 1.5}rem` }));
@@ -843,6 +847,8 @@ const CARD_SPARKS = Array.from({ length: 10 }, (_, index) => ({ a: `${index * 36
 /** Full-screen reveal after claiming track rewards: each reward pops in, rarest glow sets the tint. */
 function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonReward[]; profile: ArtProfile; samples: ArtSamples; onClose: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLUListElement>(null);
   const sound = useUiSound();
   // A long list starts at its first cards; the buttons stay pinned to the bottom.
   useEffect(() => button.current?.focus({ preventScroll: true }), []);
@@ -854,7 +860,7 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
 
   const sorted = [...rewards].sort((a, b) => (b.rarity ? rarityRank(b.rarity) : -1) - (a.rarity ? rarityRank(a.rarity) : -1) || a.tier - b.tier);
   const shown = sorted;
-  const step = Math.min(REVEAL_STEP, REVEAL_SPAN / shown.length);
+  const step = Math.min(REVEAL_STEP, Math.max(REVEAL_MIN_STEP, REVEAL_SPAN / shown.length));
   // One pop per card as it lands (timing matches --at in the CSS); rarer cards pop higher.
   const pops = shown.slice(0, REVEAL_SOUNDS).map((reward) => (reward.rarity ? 1 + rarityRank(reward.rarity) * 0.08 : 0.9));
   const startPops = useEffectEvent(() => pops.map((pitch, index) => window.setTimeout(() => sound("reveal", pitch), 400 + index * step * 1000)));
@@ -862,6 +868,29 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
     const timers = startPops();
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, []);
+  // Cards that land below the screen scroll into view as they arrive, until you scroll yourself.
+  const startFollow = useEffectEvent(() => {
+    const scroller = overlay.current;
+    const cards = grid.current?.children;
+    if (!scroller || !cards || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+    let following = true;
+    const stop = () => (following = false);
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    for (const name of events) scroller.addEventListener(name, stop, { passive: true });
+    const timers = Array.from(cards, (card, index) =>
+      window.setTimeout(() => {
+        if (!following) return;
+        const box = card.getBoundingClientRect();
+        // Leaves room for the pinned buttons at the bottom.
+        if (box.bottom > window.innerHeight - 96) card.scrollIntoView({ block: "center", behavior: "smooth" });
+      }, 400 + index * step * 1000),
+    );
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      for (const name of events) scroller.removeEventListener(name, stop);
+    };
+  });
+  useEffect(() => startFollow(), []);
   const top = sorted.find((reward) => reward.rarity)?.rarity;
   const tone = top ? RARITIES[top].color : "#f59e0b";
   const single = shown.length === 1;
@@ -869,7 +898,7 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
   const doneAt = 0.45 + shown.length * step;
 
   return createPortal(
-    <div className="sp-reveal" role="dialog" aria-modal="true" aria-labelledby="sp-reveal-title" style={{ "--tone": tone, "--step": `${step}s` } as CSSProperties}>
+    <div ref={overlay} className="sp-reveal" role="dialog" aria-modal="true" aria-labelledby="sp-reveal-title" style={{ "--tone": tone, "--step": `${step}s` } as CSSProperties}>
       <span aria-hidden className="sp-reveal-rays" />
       <div className="sp-reveal-content">
         <p className="sp-eyebrow sp-unlock-rise" style={{ "--delay": "0.1s" } as CSSProperties}>
@@ -878,7 +907,7 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
         <h2 id="sp-reveal-title" className="sp-reveal-title">
           {rewards.length === 1 ? "Reward unlocked" : `${rewards.length} rewards unlocked`}
         </h2>
-        <ul className="sp-reveal-grid" data-single={single || undefined}>
+        <ul ref={grid} className="sp-reveal-grid" data-single={single || undefined}>
           {shown.map((reward, index) => {
             const item = reward.item ? describeItem(reward.item) : null;
             const color = reward.rarity ? RARITIES[reward.rarity].color : "#f59e0b";

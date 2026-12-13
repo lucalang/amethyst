@@ -14,11 +14,15 @@ export type Gem = (typeof GEMS)[number];
 export const HAIR_STYLES = ["none", "short", "long", "curly"] as const;
 export const HAIR_COLORS = ["none", "dark", "gold", "red", "silver", "violet"] as const;
 export const HEADWEAR = ["none", "crown", "wizard", "cap", "flowers"] as const;
+export const SKIN_TONES = ["light", "medium", "dark"] as const;
+export const GENDERS = ["woman", "man"] as const;
 type YesNo = "yes" | "no";
 
 /** Every trait is a plain string so the database can compare it the same way (`traits ->> trait`). */
 export type Traits = {
   gem: Gem;
+  skin: (typeof SKIN_TONES)[number];
+  gender: (typeof GENDERS)[number];
   hair: (typeof HAIR_STYLES)[number];
   hairColor: (typeof HAIR_COLORS)[number];
   headwear: (typeof HEADWEAR)[number];
@@ -46,6 +50,8 @@ const c = (
   name,
   traits: {
     gem,
+    skin: PERSON[id][0],
+    gender: PERSON[id][1],
     hair,
     hairColor,
     headwear,
@@ -57,6 +63,22 @@ const c = (
     companion: flags.companion ? "yes" : "no",
   },
 });
+
+/**
+ * Skin tone and gender per character (20261223001200_who_am_i_skin_exact_bets). Each tone keeps the shade the
+ * portrait drew before these became questions; only men have beards.
+ */
+const PERSON: Record<string, [Traits["skin"], Traits["gender"]]> = {
+  aster: ["light", "woman"], bram: ["medium", "man"], cora: ["medium", "woman"], dax: ["dark", "man"],
+  elio: ["dark", "man"], fenna: ["light", "woman"], gil: ["medium", "man"], hana: ["light", "woman"],
+  iris: ["medium", "woman"], jory: ["medium", "man"], kit: ["dark", "man"], luma: ["dark", "woman"],
+  milo: ["light", "man"], nell: ["medium", "woman"], orin: ["light", "man"], pip: ["medium", "man"],
+  quill: ["medium", "man"], rhea: ["dark", "woman"], sol: ["dark", "man"], tamsin: ["light", "woman"],
+  uma: ["medium", "woman"], vale: ["light", "man"], wren: ["medium", "woman"], zed: ["medium", "man"],
+  anya: ["dark", "woman"], basil: ["dark", "man"], cleo: ["light", "woman"], dario: ["medium", "man"],
+  esme: ["light", "woman"], finn: ["medium", "man"], greta: ["medium", "woman"], hugo: ["dark", "man"],
+  ines: ["dark", "woman"], juno: ["light", "woman"], lark: ["medium", "woman"], moss: ["light", "man"],
+};
 
 /** The Gemfolk: original Amethyst characters, drawn from their traits (see portrait.tsx). */
 export const ROSTER: readonly Character[] = [
@@ -100,7 +122,7 @@ export const ROSTER: readonly Character[] = [
 ];
 
 /** Question categories: a UI grouping only (the database mirrors each card's trait, op and value, not its group). */
-export type CardGroup = "Gem" | "Hair" | "Hair color" | "Headwear" | "Face" | "Extras";
+export type CardGroup = "Person" | "Gem" | "Hair" | "Hair color" | "Headwear" | "Face" | "Extras";
 export type Card = {
   id: string;
   group: CardGroup;
@@ -122,6 +144,18 @@ const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** The predefined questions. Each one is answerable for every character from its traits alone. */
 export const CARDS: readonly Card[] = [
+  { id: "gender-woman", group: "Person", prompt: "Am I a woman?", short: "Woman", trait: "gender", op: "eq", value: "woman", keywords: "gender female girl lady she her sex" },
+  { id: "gender-man", group: "Person", prompt: "Am I a man?", short: "Man", trait: "gender", op: "eq", value: "man", keywords: "gender male boy guy he him sex" },
+  ...SKIN_TONES.map((tone): Card => ({
+    id: `skin-${tone}`,
+    group: "Person",
+    prompt: `Is my skin ${tone}?`,
+    short: `${cap(tone)} skin`,
+    trait: "skin",
+    op: "eq",
+    value: tone,
+    keywords: `skin tone colour color complexion ${{ light: "fair pale", medium: "tan olive brown", dark: "deep brown black" }[tone]}`,
+  })),
   ...GEMS.map((gem): Card => ({ id: `gem-${gem}`, group: "Gem", prompt: `Is my gem ${GEM_WORDS[gem]}?`, short: cap(gem), trait: "gem", op: "eq", value: gem, keywords: `gem stone jewel badge color colour ${GEM_KEYWORDS[gem]}` })),
   { id: "hair-none", group: "Hair", prompt: "Am I bald?", short: "Bald", trait: "hair", op: "eq", value: "none", keywords: "hair hairless no hair shaved head" },
   { id: "hair-short", group: "Hair", prompt: "Is my hair short?", short: "Short", trait: "hair", op: "eq", value: "short", keywords: "hair style haircut" },
@@ -149,7 +183,7 @@ export const CARDS: readonly Card[] = [
   { id: "scarf", group: "Extras", prompt: "Do I wear a scarf?", short: "Scarf", trait: "scarf", op: "eq", value: "yes", keywords: "neck pink clothing" },
   { id: "companion", group: "Extras", prompt: "Do I have a little companion?", short: "Companion", trait: "companion", op: "eq", value: "yes", keywords: "pet wisp friend sidekick spirit ghost creature" },
 ];
-export const CARD_GROUPS: readonly CardGroup[] = ["Gem", "Hair", "Hair color", "Headwear", "Face", "Extras"];
+export const CARD_GROUPS: readonly CardGroup[] = ["Person", "Gem", "Hair", "Hair color", "Headwear", "Face", "Extras"];
 
 const CARD_BY_ID = new Map(CARDS.map((card) => [card.id, card]));
 export const cardById = (id: string | null | undefined) => (id ? CARD_BY_ID.get(id) : undefined);
@@ -188,6 +222,8 @@ export function describeTraits(t: Traits): string[] {
   const hair = t.hair === "none" ? "Bald" : `${cap(t.hair)} ${t.hairColor} hair`;
   const head = { none: "Nothing on their head", crown: "Crown", wizard: "Pointed hat", cap: "Cap", flowers: "Flower wreath" }[t.headwear];
   return [
+    cap(t.gender),
+    `${cap(t.skin)} skin`,
     `${cap(t.gem)} gem`,
     hair,
     head,

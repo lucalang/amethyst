@@ -182,6 +182,11 @@ export function puzzleBests(game: PuzzleGame, records: ArcadeRecords) {
 /** Daily puzzle score: 1,000 for an instant solve, 4 fewer per second, never below 100. */
 export const puzzleScore = (seconds: number) => Math.max(100, 1000 - 4 * Math.floor(seconds));
 
+/** A logic puzzle round in a Wager is this many seeded puzzles in a row; the clock runs across all of them. */
+export const MATCH_PUZZLES = 3;
+/** A Wager puzzle round's score: the solve-speed score of the average time per puzzle, so the faster total wins. */
+export const matchPuzzleScore = (totalSeconds: number) => puzzleScore(totalSeconds / MATCH_PUZZLES);
+
 /**
  * Records keyed by game id (the main record), by `sudoku:<difficulty>` for Sudoku times (seconds) and
  * by `<game>:<variant>` for other variants (Snake setups, 2048 board sizes, daily challenges).

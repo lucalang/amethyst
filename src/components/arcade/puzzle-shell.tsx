@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Lightbulb, Pause, Play, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { puzzleScore, type PuzzleGame } from "@/lib/arcade";
+import { MATCH_PUZZLES, matchPuzzleScore, puzzleScore, type PuzzleGame } from "@/lib/arcade";
 import { dailyDate, dailyVariant, seedFrom, seededRandom } from "@/lib/arcade-daily";
 import { HINTS_PER_LEVEL, MAX_PUZZLE_LEVEL, PUZZLE_DIFFICULTIES, levelInfo, levelsBoard, type PuzzleDifficulty } from "@/lib/minigames/levels";
 import { cn } from "@/lib/utils";
@@ -17,8 +17,11 @@ import "./minigames.css";
 
 /** Levels: an endless ladder of generated puzzles. Daily: today's shared puzzle, scored by solve speed. */
 export type PuzzleMode = "levels" | "daily";
-/** What a game should generate: a level's puzzle, the daily puzzle, or one seeded Wager/Tournament puzzle on a board. */
-export type PuzzleSpec = { kind: "level"; level: number; difficulty: PuzzleDifficulty } | { kind: "daily" } | { kind: "match"; board: string };
+/**
+ * What a game should generate: a level's puzzle, the daily puzzle, or one of a Wager round's seeded puzzles on a
+ * board (`stage` 0 to MATCH_PUZZLES − 1, the same puzzles for both players).
+ */
+export type PuzzleSpec = { kind: "level"; level: number; difficulty: PuzzleDifficulty } | { kind: "daily" } | { kind: "match"; board: string; stage: number };
 type PuzzlePhase = "ready" | "playing" | "paused" | "solved";
 type Generated<P> = { puzzle: P; date: string | null; id: number; spec: PuzzleSpec; level: number; board: string };
 type Generate<P> = (random: () => number, spec: PuzzleSpec) => P;
@@ -67,8 +70,10 @@ function loadRun(userId: string, game: string, difficulty: PuzzleDifficulty): Le
 function make<P>(game: PuzzleGame, generate: Generate<P>, spec: PuzzleSpec, id: number, run: LevelRun, matchSeed?: string): Generated<P> {
   const date = spec.kind === "daily" ? dailyDate() : null;
   // Each level's puzzle is a fixed function of the run's seed and the level, so reloading never rerolls it.
+  // A match's first puzzle keeps the seed it always had; the next ones add their place in the round.
+  const matchKey = spec.kind === "match" && spec.stage > 0 ? `${game}:${matchSeed}:${spec.stage + 1}` : `${game}:${matchSeed}`;
   const random =
-    spec.kind === "level" ? seededRandom(seedFrom(`${game}:level:${spec.difficulty}:${run.seed}:${spec.level}`)) : matchSeed ? seededRandom(seedFrom(`${game}:${matchSeed}`)) : date ? seededRandom(seedFrom(`${game}:${date}`)) : Math.random;
+    spec.kind === "level" ? seededRandom(seedFrom(`${game}:level:${spec.difficulty}:${run.seed}:${spec.level}`)) : matchSeed ? seededRandom(seedFrom(matchKey)) : date ? seededRandom(seedFrom(`${game}:${date}`)) : Math.random;
   const board = spec.kind === "level" ? levelsBoard(spec.difficulty) : date ? dailyVariant(date) : spec.kind === "match" ? spec.board : "";
   return { puzzle: generate(random, spec), date, id, spec, level: spec.kind === "level" ? spec.level : 0, board };
 }
@@ -86,8 +91,9 @@ export const HINT_PENALTY = 15;
  * puzzle for every level, and solving one opens the next. The run (its seed and level) is saved per account on
  * this device, so a reload brings back the same puzzle, and the personal best is the highest level completed.
  * The Daily puzzle is the same for everyone (new at 00:00 UTC) and still scores solve speed. The clock starts
- * with the first move and pauses when the player leaves. In Wagers and Tournaments one seeded puzzle is played
- * on the locked board, scored as before.
+ * with the first move and pauses when the player leaves. In a Wager, a round is MATCH_PUZZLES seeded puzzles
+ * in a row on the locked board: the next one opens as soon as one is solved, the clock runs across all of them,
+ * and the round scores the solve-speed score of the average time per puzzle.
  */
 export function usePuzzleSession<P>(game: PuzzleGame, generate: Generate<P>, initialRecords: Record<string, number>, userId: string) {
   const { play } = useArcade();
@@ -98,13 +104,15 @@ export function usePuzzleSession<P>(game: PuzzleGame, generate: Generate<P>, ini
   const [difficulty, setDifficulty] = useState<PuzzleDifficulty>(() => (lock ? "medium" : loadDifficulty(userId, game)));
   const [run, setRunState] = useState<LevelRun>(() => (lock ? newRun() : loadRun(userId, game, difficulty)));
   const runRef = useRef(run);
-  const [current, setCurrent] = useState(() => make(game, generate, lock ? { kind: "match", board: lock.board } : { kind: "level", level: run.level, difficulty }, 0, run, lock?.seed));
+  const [current, setCurrent] = useState(() => make(game, generate, lock ? { kind: "match", board: lock.board, stage: 0 } : { kind: "level", level: run.level, difficulty }, 0, run, lock?.seed));
   const [phase, setPhaseState] = useState<PuzzlePhase>("ready");
   const [seconds, setSeconds] = useState(0);
   const [score, setScore] = useState(0);
   const [hints, setHints] = useState(0);
   const [newBest, setNewBest] = useState(false);
   const hintCount = useRef(0);
+  // Sumbreak's solve proofs for the puzzles of a match round solved so far.
+  const matchProofs = useRef<unknown[]>([]);
   const phaseRef = useRef<PuzzlePhase>("ready");
   const clock = useRef({ spent: 0, since: 0 });
 
@@ -180,14 +188,30 @@ export function usePuzzleSession<P>(game: PuzzleGame, generate: Generate<P>, ini
     const ms = elapsed();
     clock.current = { spent: ms, since: 0 };
     setSeconds(Math.floor(ms / 1000));
+    const spec = current.spec;
+    if (spec.kind === "match" && spec.stage < MATCH_PUZZLES - 1) {
+      // Not the last puzzle of the round: the next one opens at once and the clock keeps running.
+      matchProofs.current.push(proof);
+      clock.current = { spent: ms, since: performance.now() };
+      setCurrent((previous) => make(game, generate, { ...spec, stage: spec.stage + 1 }, previous.id + 1, runRef.current, lock?.seed));
+      play("power");
+      return;
+    }
     setPhase("solved");
     const report = { seconds: Math.round(ms / 1000), hints: hintCount.current, ...metrics };
-    if (current.spec.kind === "level") {
+    if (spec.kind === "level") {
       // The record is the highest level completed; the next level is saved now, so a reload after solving moves on.
-      const done = current.spec.level;
+      const done = spec.level;
       setNewBest(submit(done, { variant, proof }));
       finish(done, report, { proof });
       commitRun({ seed: runRef.current.seed, level: Math.min(done + 1, MAX_PUZZLE_LEVEL) });
+    } else if (spec.kind === "match") {
+      // The run's proof covers every puzzle of the round; a record needs only one verified solve of the board.
+      const final = matchPuzzleScore(ms / 1000);
+      const proofs = [...matchProofs.current, proof];
+      setScore(final);
+      submit(final, { variant, proof });
+      finish(final, report, { proof: proof === undefined ? undefined : { puzzles: proofs } });
     } else {
       const final = puzzleScore(ms / 1000);
       setScore(final);
@@ -205,7 +229,8 @@ export function usePuzzleSession<P>(game: PuzzleGame, generate: Generate<P>, ini
     setHints(0);
     setNewBest(false);
     hintCount.current = 0;
-    const spec: PuzzleSpec = lock ? { kind: "match", board: lock.board } : nextMode === "daily" ? { kind: "daily" } : { kind: "level", level: runRef.current.level, difficulty: nextDifficulty };
+    matchProofs.current = [];
+    const spec: PuzzleSpec = lock ? { kind: "match", board: lock.board, stage: 0 } : nextMode === "daily" ? { kind: "daily" } : { kind: "level", level: runRef.current.level, difficulty: nextDifficulty };
     setCurrent((previous) => make(game, generate, spec, previous.id + 1, runRef.current, lock?.seed));
     setPhase("ready");
   }
@@ -264,6 +289,8 @@ export function usePuzzleSession<P>(game: PuzzleGame, generate: Generate<P>, ini
     difficulty,
     /** The level on the board (Levels mode); 0 otherwise. */
     level: current.level,
+    /** A Wager round: which of its MATCH_PUZZLES puzzles is on the board (1-based); 0 otherwise. */
+    matchPuzzle: current.spec.kind === "match" ? current.spec.stage + 1 : 0,
     variant,
     puzzle: current.puzzle,
     puzzleId: current.id,
@@ -394,7 +421,10 @@ export function PuzzleFrame<P>({
               {date === today ? <DailyCountdown label="Next puzzle in" /> : <span>This puzzle still counts for {formatDailyDate(date)}.</span>}
             </>
           ) : (
-            <span className="font-semibold text-foreground">Match puzzle</span>
+            <>
+              <span className="font-semibold text-foreground">Match · puzzle {Math.min(session.matchPuzzle, MATCH_PUZZLES)} of {MATCH_PUZZLES}</span>
+              <span>Solve all {MATCH_PUZZLES}; the clock runs across them.</span>
+            </>
           )}
           <span>{phase === "ready" ? "The clock starts with your first move." : "Press P to pause."}</span>
         </p>
@@ -421,7 +451,7 @@ export function PuzzleFrame<P>({
             score={score}
             before={session.before}
             facts={[
-              { label: "Time", value: formatClock(seconds) },
+              { label: view === "match" ? `Time for ${MATCH_PUZZLES} puzzles` : "Time", value: formatClock(seconds) },
               { label: "Hints", value: session.hints },
             ]}
             coins={session.coins}
@@ -503,7 +533,9 @@ export function PuzzleFrame<P>({
           <p className="mt-2 text-xs text-muted-foreground">
             {levels
               ? `Solve a puzzle to reach the next level; every level is a new puzzle and a little harder. Each difficulty has its own level and highest level. Your progress is saved, and your highest level is kept when you start a new run. You get ${HINTS_PER_LEVEL} hints per level.`
-              : `Faster solves score more: 1,000 points minus 4 per second, at least 100. Each hint adds ${HINT_PENALTY} seconds.`}
+              : view === "match"
+                ? `A match round is ${MATCH_PUZZLES} puzzles in a row, the same ones for both players; the next opens as soon as you solve one. The round scores 1,000 points minus 4 per second of your average time per puzzle, at least 100, so the faster total wins. Each hint adds ${HINT_PENALTY} seconds.`
+                : `Faster solves score more: 1,000 points minus 4 per second, at least 100. Each hint adds ${HINT_PENALTY} seconds.`}
           </p>
         </section>
       </div>
