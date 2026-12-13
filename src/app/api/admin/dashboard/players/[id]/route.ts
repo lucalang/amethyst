@@ -35,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     body.action === "premium" && body.premium
       ? { kind: "premium", payload: {} }
       : body.action === "coins" && body.amount > 0
-        ? { kind: "coins", payload: { amount: body.amount }, note: body.reason }
+        ? { kind: "coins", payload: { amount: body.amount }, note: body.reason || null }
         : body.action === "cosmetic" && body.owned
           ? { kind: "cosmetic", payload: { item: body.item } }
           : body.action === "booster" && body.op === "give"

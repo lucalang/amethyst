@@ -833,14 +833,19 @@ function SkipDialog({
   );
 }
 
-const REVEAL_MAX = 8;
+/** Cards pop one after another; with many rewards the gap shrinks so the whole reveal takes about this long. */
+const REVEAL_SPAN = 2.4;
+const REVEAL_STEP = 0.16;
+/** Only the first cards get their own pop sound; dozens at once would just be noise. */
+const REVEAL_SOUNDS = 12;
 const CARD_SPARKS = Array.from({ length: 10 }, (_, index) => ({ a: `${index * 36 + 18}deg`, d: `${5.5 + (index % 3) * 1.5}rem` }));
 
 /** Full-screen reveal after claiming track rewards: each reward pops in, rarest glow sets the tint. */
 function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonReward[]; profile: ArtProfile; samples: ArtSamples; onClose: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   const sound = useUiSound();
-  useEffect(() => button.current?.focus(), []);
+  // A long list starts at its first cards; the buttons stay pinned to the bottom.
+  useEffect(() => button.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -848,10 +853,11 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
   }, [onClose]);
 
   const sorted = [...rewards].sort((a, b) => (b.rarity ? rarityRank(b.rarity) : -1) - (a.rarity ? rarityRank(a.rarity) : -1) || a.tier - b.tier);
-  const shown = sorted.slice(0, REVEAL_MAX);
+  const shown = sorted;
+  const step = Math.min(REVEAL_STEP, REVEAL_SPAN / shown.length);
   // One pop per card as it lands (timing matches --at in the CSS); rarer cards pop higher.
-  const pops = shown.map((reward) => (reward.rarity ? 1 + rarityRank(reward.rarity) * 0.08 : 0.9));
-  const startPops = useEffectEvent(() => pops.map((pitch, index) => window.setTimeout(() => sound("reveal", pitch), 400 + index * 160)));
+  const pops = shown.slice(0, REVEAL_SOUNDS).map((reward) => (reward.rarity ? 1 + rarityRank(reward.rarity) * 0.08 : 0.9));
+  const startPops = useEffectEvent(() => pops.map((pitch, index) => window.setTimeout(() => sound("reveal", pitch), 400 + index * step * 1000)));
   useEffect(() => {
     const timers = startPops();
     return () => timers.forEach((id) => window.clearTimeout(id));
@@ -860,10 +866,10 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
   const tone = top ? RARITIES[top].color : "#f59e0b";
   const single = shown.length === 1;
   const coins = rewards.reduce((sum, reward) => sum + (reward.item ? (reward.duplicate ? reward.paid : 0) : reward.coins), 0);
-  const doneAt = 0.45 + shown.length * 0.16;
+  const doneAt = 0.45 + shown.length * step;
 
   return createPortal(
-    <div className="sp-reveal" role="dialog" aria-modal="true" aria-labelledby="sp-reveal-title" style={{ "--tone": tone } as CSSProperties}>
+    <div className="sp-reveal" role="dialog" aria-modal="true" aria-labelledby="sp-reveal-title" style={{ "--tone": tone, "--step": `${step}s` } as CSSProperties}>
       <span aria-hidden className="sp-reveal-rays" />
       <div className="sp-reveal-content">
         <p className="sp-eyebrow sp-unlock-rise" style={{ "--delay": "0.1s" } as CSSProperties}>
@@ -900,11 +906,10 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
           })}
         </ul>
         <p className="sp-unlock-rise text-sm text-white/70" style={{ "--delay": `${doneAt}s` } as CSSProperties}>
-          {rewards.length > shown.length ? `+${rewards.length - shown.length} more. ` : ""}
           {rewards.some((reward) => reward.item && !reward.duplicate) ? "New items are in your Inventory" : "Added to your balance"}
           {coins ? ` · +${coinsText(coins)}` : ""}
         </p>
-        <div className="sp-unlock-rise flex flex-wrap justify-center gap-2" style={{ "--delay": `${doneAt + 0.1}s` } as CSSProperties}>
+        <div className="sp-unlock-rise sp-reveal-actions flex flex-wrap justify-center gap-2" data-pinned={shown.length > 8 || undefined} style={{ "--delay": `${doneAt + 0.1}s` } as CSSProperties}>
           {rewards.some((reward) => reward.item) ? (
             <Link href="/inventory" className="sp-btn sp-btn-ghost h-11 px-5">
               Open Inventory

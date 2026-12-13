@@ -377,7 +377,7 @@ function CoinTool({ player, name, change }: Tool) {
   const text = reason.trim();
   const validAmount = Number.isInteger(value) && value >= 1 && value <= 1_000_000;
   const tooMuch = mode === "take" && validAmount && value > player.wallet.balance;
-  const ready = validAmount && text.length >= 3 && text.length <= 200 && !tooMuch;
+  const ready = validAmount && text.length <= 200 && (mode === "give" || text.length >= 3) && !tooMuch;
 
   function review() {
     if (!ready) return;
@@ -403,7 +403,7 @@ function CoinTool({ player, name, change }: Tool) {
         </div>
         <div>
           <dt>{mode === "give" ? "Message" : "Reason"}</dt>
-          <dd>{text}</dd>
+          <dd>{text || "No message"}</dd>
         </div>
       </dl>,
       { action: "coins", amount: signed, reason: text },
@@ -428,7 +428,7 @@ function CoinTool({ player, name, change }: Tool) {
           ))}
         </div>
         <Input className="w-32" type="number" inputMode="numeric" min={1} max={1000000} value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Amount" aria-label="Amount of coins" />
-        <Input className="min-w-48 flex-1" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={mode === "give" ? "Message (they’ll see it)" : "Reason (required)"} aria-label={mode === "give" ? "Message" : "Reason"} />
+        <Input className="min-w-48 flex-1" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={mode === "give" ? "Message (optional, they’ll see it)" : "Reason (required)"} aria-label={mode === "give" ? "Message" : "Reason"} />
         <Button size="sm" onClick={review} disabled={!ready}>
           Review
         </Button>

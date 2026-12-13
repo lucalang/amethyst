@@ -418,6 +418,40 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* A light running along the path, only with effects on. */
+.zip-path-flow {
+  display: none;
+  fill: none;
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 0.1;
+  stroke-linecap: round;
+  stroke-dasharray: 0.35 1.65;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zip-fx .zip-path-flow {
+    display: block;
+    animation: zip-flow 1.4s linear infinite;
+  }
+  .zip-fx.zip-solved .zip-path {
+    animation: zip-shine 0.9s ease-out;
+  }
+}
+@keyframes zip-flow {
+  to {
+    stroke-dashoffset: -4;
+  }
+}
+@keyframes zip-shine {
+  0% {
+    filter: brightness(1);
+  }
+  35% {
+    filter: brightness(1.7) drop-shadow(0 0 0.2px rgb(255 255 255 / 0.9));
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
 .zip-head {
   stroke: var(--surface-raised);
   stroke-width: 0.06;
@@ -519,6 +553,17 @@
 .patch-preview-ok {
   background: rgb(52 199 120 / 0.22);
   box-shadow: inset 0 0 0 2.5px #22a861, 0 0 14px rgb(52 199 120 / 0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A valid patch breathes while it is being dragged, so it reads as ready to drop. */
+  .patches-fx .patch-preview-ok {
+    animation: patch-ready 1.2s ease-in-out infinite;
+  }
+}
+@keyframes patch-ready {
+  50% {
+    box-shadow: inset 0 0 0 2.5px #22a861, 0 0 22px rgb(52 199 120 / 0.7);
+  }
 }
 .patch-preview-bad {
   background: rgb(var(--rose-rgb) / 0.14);

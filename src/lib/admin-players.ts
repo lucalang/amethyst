@@ -46,8 +46,9 @@ export const playerActionSchema = z.discriminatedUnion("action", [
     action: z.literal("coins"),
     id: z.uuid(),
     amount: z.number().int().min(-1_000_000).max(1_000_000).refine((value) => value !== 0),
-    reason: z.string().trim().min(3).max(200),
-  }),
+    // Optional message when giving (an empty one sends no message); taking coins away still needs a reason.
+    reason: z.string().trim().max(200).default(""),
+  }).refine((body) => body.amount > 0 || body.reason.length >= 3, { path: ["reason"], message: "Taking coins needs a reason of at least 3 characters." }),
   z.strictObject({ action: z.literal("cosmetic"), id: z.uuid(), item: slug, owned: z.boolean() }),
   z.strictObject({ action: z.literal("booster"), id: z.uuid(), booster: slug, op: z.enum(["give", "take", "end"]), charges: z.number().int().min(1).max(10_000).nullable() }),
 ]);

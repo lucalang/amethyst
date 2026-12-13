@@ -51,6 +51,30 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-12-season-pass-claim-all",
+    date: "2026-12-12",
+    title: "See every Season Pass reward you claim",
+    intro: "Claiming lots of Season Pass tiers at once now shows every reward, instead of the first eight and a count of the rest.",
+    icon: "trophy",
+    highlights: [
+      { kind: "improved", feature: "Season Pass rewards", text: "The reward reveal shows every reward you claimed, rarest first. A long list scrolls, with the buttons kept at the bottom." },
+    ],
+    details: {
+      improved: [
+        {
+          title: "Every claimed reward, on one screen",
+          body: "Claim All used to show eight rewards and \"+40 more\". Now every reward gets its own card.",
+          points: [
+            "Cards still pop in one after another; with many rewards they come faster, so the whole reveal stays short.",
+            "Open Inventory and Nice stay pinned to the bottom of the screen while you scroll.",
+          ],
+          where: "Arcade → Season Pass → Claim",
+          link: { href: "/arcade/season", label: "Open the Season Pass" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-12-stats-minigames",
     date: "2026-12-12",
     title: "A Stats area, with lifetime minigame totals",

@@ -1058,7 +1058,7 @@ button.sp-card:focus-visible {
 }
 .sp-reveal-card {
   --rarity: #f59e0b;
-  --at: calc(0.4s + var(--i) * 0.16s);
+  --at: calc(0.4s + var(--i) * var(--step, 0.16s));
   position: relative;
   display: grid;
   justify-items: center;
@@ -1079,6 +1079,16 @@ button.sp-card:focus-visible {
   width: min(20rem, 100%);
   min-height: 19rem;
   padding-top: 1.5rem;
+}
+/* Many rewards scroll; the buttons stay in reach at the bottom of the screen. */
+.sp-reveal-actions[data-pinned] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-radius: 1rem;
+  background: rgb(7 4 13 / 0.82);
+  backdrop-filter: blur(10px);
 }
 @keyframes sp-reveal-pop {
   from {

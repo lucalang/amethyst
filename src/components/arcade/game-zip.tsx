@@ -227,6 +227,7 @@ function ZipPlay({ session }: { session: PuzzleSession<ZipPuzzle> }) {
           {path.length > 1 ? (
             <>
               <polyline points={path.map((cell) => `${point(cell).x},${point(cell).y}`).join(" ")} className="zip-path-glow" />
+              <polyline points={path.map((cell) => `${point(cell).x},${point(cell).y}`).join(" ")} className="zip-path-flow" />
               {path.slice(1).map((cell, index) => {
                 const a = point(path[index]);
                 const b = point(cell);

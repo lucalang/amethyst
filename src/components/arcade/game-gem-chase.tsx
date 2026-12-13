@@ -66,8 +66,31 @@ const MAZE_HALVES = [
     "#.........",
     "##########",
   ],
+  [
+    "##########",
+    "#.##.#...#",
+    "#o#..#.#.#",
+    "#.........",
+    "##.#.##.#.",
+    "#...#.....",
+    "####.###_#",
+    "   #.#____",
+    "   #.#_##-",
+    "____.__#HH",
+    "   #.#_###",
+    "   #.#____",
+    "####.#_###",
+    "#........#",
+    "#.##.#.#.#",
+    "#o#...#..P",
+    "#.#.#.#.##",
+    "#...#.....",
+    "#.###.##..",
+    "#.........",
+    "##########",
+  ],
 ];
-const MAZES = MAZE_HALVES.map((rows) => rows.map((half) => half + [...half.slice(0, 9)].reverse().join("")));
+const MAZES =MAZE_HALVES.map((rows) => rows.map((half) => half + [...half.slice(0, 9)].reverse().join("")));
 const COLS = 19;
 const ROWS = 21;
 const TILE = 24;
@@ -520,6 +543,11 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
     const flashing = shade.frightened && frightLeft < 2 && animate && Math.floor(now / 180) % 2 === 0;
     if (shade.mode !== "eyes") {
       const base = shade.frightened ? (flashing ? "#f6f0ff" : "#3d5cff") : hooks.live().theme.shades[shade.id];
+      // A soft shadow on the floor under the shade, so it sits on the maze instead of floating.
+      ctx.fillStyle = withAlpha("#000000", 0.28);
+      ctx.beginPath();
+      ctx.ellipse(x, y + r * 0.95, r * 0.78, r * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
       drawShadeBody(ctx, x, y, r, base, animate ? Math.sin(now / 90 + shade.id) * r * 0.12 : 0, animate, hooks.live().theme.style, hooks.live().theme.shadeKind);
       if (shade.frightened) {
         ctx.strokeStyle = flashing ? "#ff5f8f" : "#f6f0ff";
@@ -613,9 +641,9 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (frightLeft > 0) {
       const w = WIDTH - 20;
       ctx.fillStyle = withAlpha("#3d5cff", 0.25);
-      ctx.fillRect(10, HUD - 5, w, 3);
+      ctx.fillRect(10, HUD - 8, w, 6);
       ctx.fillStyle = frightLeft < 2 && Math.floor(now / 180) % 2 === 0 ? "#f6f0ff" : "#7f9bff";
-      ctx.fillRect(10, HUD - 5, w * Math.max(0, frightLeft / frightTotal), 3);
+      ctx.fillRect(10, HUD - 8, w * Math.max(0, frightLeft / frightTotal), 6);
     }
 
     ctx.translate(0, HUD);
@@ -636,7 +664,22 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
           ctx.fillRect(px + 2, py + TILE / 2 - 2, TILE - 4, 4);
         } else if (c === ".") {
           const s = 2.6 + (animate ? Math.sin(now / 320 + x * 1.7 + y * 2.3) * 0.7 : 0);
-          drawGlimmer(ctx, px + TILE / 2, py + TILE / 2, s, maze.glimmer, theme.style);
+          const gx = px + TILE / 2;
+          const gy = py + TILE / 2;
+          drawGlimmer(ctx, gx, gy, s, maze.glimmer, theme.style);
+          // A quick four-point glint on some glimmers, at their own moments, so the maze feels alive.
+          const glint = animate ? (Math.sin(now / 260 + x * 3.1 + y * 1.3) + 1) / 2 : 0;
+          if (glint > 0.82) {
+            const len = s * 2.6 * ((glint - 0.82) / 0.18);
+            ctx.strokeStyle = withAlpha(maze.foreground, 0.9);
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(gx - len, gy);
+            ctx.lineTo(gx + len, gy);
+            ctx.moveTo(gx, gy - len);
+            ctx.lineTo(gx, gy + len);
+            ctx.stroke();
+          }
         } else if (c === "o") {
           const pulse = animate ? 1 + Math.sin(now / 160) * 0.15 : 1;
           const cx = px + TILE / 2;
