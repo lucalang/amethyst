@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
-import { AlertTriangle, Crown, Loader2, Play, RotateCcw, Trophy } from "lucide-react";
+import { AlertTriangle, Coins, Crown, Loader2, Play, RotateCcw, Trophy } from "lucide-react";
 import { ARCADE_CABINETS } from "@/components/arcade/previews";
 import { useSettings } from "@/components/layout/settings-context";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { ARCADE_GAMES, formatDuration, type ArcadeGameId } from "@/lib/arcade";
-import { LEADERBOARD_GAMES, LEADERBOARD_GAME_IDS, boardLabel, boardMetric, dailyBoards, isLevelsBoard, leaderboardHref, parseSnakeBoard, snakeBoardLabel, snakeBoardOf, type Leaderboard, type LeaderboardGameId, type LeaderboardRow, type SnakeBoardParts } from "@/lib/leaderboards";
+import { GAMBLING_LEADERBOARDS, GAMBLING_LEADERBOARD_IDS, LEADERBOARD_GAMES, LEADERBOARD_GAME_IDS, isGamblingLeaderboard, type AnyLeaderboardGame, boardLabel, boardMetric, dailyBoards, isLevelsBoard, leaderboardHref, parseSnakeBoard, snakeBoardLabel, snakeBoardOf, type Leaderboard, type LeaderboardGameId, type LeaderboardRow, type SnakeBoardParts } from "@/lib/leaderboards";
+import type { GamblingGame, GamblingLeaderboard, GamblingLeader } from "@/lib/gambling-stats";
 import { FRUIT_COUNT, SNAKE_MODES, SNAKE_MODE_IDS, SNAKE_SIZES, SNAKE_SIZE_IDS, SNAKE_SPEEDS, SNAKE_SPEED_IDS, snakeVariant, isSnakeLeaderboardVariant, type SnakeSize, type SnakeSpeed } from "@/lib/snake";
 
 type Load = { key: string } & ({ status: "ready"; data: Leaderboard } | { status: "error"; unavailable: boolean });
@@ -43,12 +44,42 @@ function Row({ row, fast, levels, unit, index = 0 }: { row: LeaderboardRow; fast
   );
 }
 
-/** Snake boards offer the player's current setup first. */
-export function LeaderboardView({ game: initialGame, board: initialBoard }: { game: LeaderboardGameId; board: string }) {
+const hueOf = (game: AnyLeaderboardGame) => (isGamblingLeaderboard(game) ? GAMBLING_LEADERBOARDS[game].hue : ARCADE_CABINETS[game].hue);
+
+/** Every game's leaderboard behind one picker: the Arcade games first, then the gambling games. */
+export function LeaderboardView({ game: initialGame, board: initialBoard }: { game: AnyLeaderboardGame; board: string }) {
+  const [game, setGame] = useState(initialGame);
+  const hue = hueOf(game);
+  return (
+    <div className="flex flex-col gap-4" style={{ "--cab": hue, "--tone": hue } as CSSProperties}>
+      <nav aria-label="Games" className="lb-games enter" style={{ "--enter-index": 1 } as CSSProperties}>
+        {LEADERBOARD_GAME_IDS.map((id) => (
+          <button key={id} type="button" className="lb-game" aria-current={id === game ? "page" : undefined} style={{ "--tone": ARCADE_CABINETS[id].hue } as CSSProperties} onClick={() => setGame(id)}>
+            <span aria-hidden className="ui-dot" />
+            {titleOf(id)}
+          </button>
+        ))}
+        <span className="lb-games-label" aria-hidden>
+          <Coins className="size-3.5" />
+          Gambling
+        </span>
+        {GAMBLING_LEADERBOARD_IDS.map((id) => (
+          <button key={id} type="button" className="lb-game" aria-current={id === game ? "page" : undefined} aria-label={`${GAMBLING_LEADERBOARDS[id].title} (gambling)`} style={{ "--tone": GAMBLING_LEADERBOARDS[id].hue } as CSSProperties} onClick={() => setGame(id)}>
+            <span aria-hidden className="ui-dot" />
+            {GAMBLING_LEADERBOARDS[id].title}
+          </button>
+        ))}
+      </nav>
+      {isGamblingLeaderboard(game) ? <GamblingBoardView key={game} game={game} /> : <ArcadeBoardView key={game} game={game} board={game === initialGame ? initialBoard : undefined} />}
+    </div>
+  );
+}
+
+/** One Arcade game's boards. Snake boards offer the player's current setup first. */
+function ArcadeBoardView({ game, board: initialBoard }: { game: LeaderboardGameId; board?: string }) {
   const snakeSetup = useSettings().arcadeSnake;
   const snakeBoard = snakeSetup.mode === "blender" ? "" : snakeVariant(snakeSetup);
-  const [game, setGame] = useState(initialGame);
-  const [board, setBoard] = useState(initialBoard);
+  const [board, setBoard] = useState(initialBoard ?? (game === "snake" ? snakeBoard : LEADERBOARD_GAMES[game].boards[0].id));
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<Load | null>(null);
   const [snakeBoards, setSnakeBoards] = useState<{ board: string; players: number }[]>([]);
@@ -77,34 +108,13 @@ export function LeaderboardView({ game: initialGame, board: initialBoard }: { ga
     };
   }, [game, board, key]);
 
-  function pickGame(next: LeaderboardGameId) {
-    setGame(next);
-    setBoard(next === "snake" ? snakeBoard : LEADERBOARD_GAMES[next].boards[0].id);
-  }
-
   const current = load?.key === key ? load : null;
   const data = current?.status === "ready" ? current.data : null;
   const youOutside = data?.you && !data.top.some((row) => row.you) ? data.you : null;
   const href = ARCADE_GAMES.find((entry) => entry.id === game)?.href ?? "/arcade";
 
   return (
-    <div className="flex flex-col gap-4" style={{ "--cab": ARCADE_CABINETS[game].hue, "--tone": ARCADE_CABINETS[game].hue } as CSSProperties}>
-      <nav aria-label="Games" className="lb-games enter" style={{ "--enter-index": 1 } as CSSProperties}>
-        {LEADERBOARD_GAME_IDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            className="lb-game"
-            aria-current={id === game ? "page" : undefined}
-            style={{ "--tone": ARCADE_CABINETS[id].hue } as CSSProperties}
-            onClick={() => pickGame(id)}
-          >
-            <span aria-hidden className="ui-dot" />
-            {titleOf(id)}
-          </button>
-        ))}
-      </nav>
-
+    <>
       {snakeParts ? (
         <div className="ui-panel enter flex flex-wrap items-end gap-x-3 gap-y-2 p-3 text-sm text-muted-foreground" style={{ "--enter-index": 2 } as CSSProperties}>
           <label className="flex flex-col gap-1">
@@ -277,6 +287,168 @@ export function LeaderboardView({ game: initialGame, board: initialBoard }: { ga
             : "Highest score first; on a tie, whoever reached it first ranks higher."}{" "}
         Only runs the server timed and checked are ranked, one best per player. Players appear under their display name, or an anonymous arcade name if they haven’t set one.
       </p>
-    </div>
+    </>
+  );
+}
+
+// --- Gambling boards ---------------------------------------------------------------------------------------
+
+const signedCoins = (value: number) => (value > 0 ? `+${value.toLocaleString("en")}` : value < 0 ? `−${(-value).toLocaleString("en")}` : "0");
+
+function GamblingRow({ row, index = 0 }: { row: GamblingLeader; index?: number }) {
+  return (
+    <li className="lb-row enter enter-soft" style={{ "--enter-index": index } as CSSProperties} data-you={row.you ? "" : undefined} data-podium={row.rank <= 3 ? row.rank : undefined}>
+      <span className="lb-rank" aria-label={`Rank ${row.rank}`}>
+        {row.rank === 1 ? <Crown aria-hidden className="size-3.5" /> : null}
+        {row.rank}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium">{row.name}</span>
+          {row.you ? <span className="ui-pill lb-you" data-tone>You</span> : null}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          {row.plays.toLocaleString("en")} {row.plays === 1 ? "play" : "plays"} · {row.made.toLocaleString("en")} paid out
+        </span>
+      </span>
+      <span className={row.net < 0 ? "lb-score text-rose" : "lb-score"} aria-label={`Net ${signedCoins(row.net)} coins`}>
+        {signedCoins(row.net)}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * A gambling game's board in the same panel as every other leaderboard: net coins won in that game. Used on the
+ * Leaderboards page and, with `compact`, under the game itself.
+ */
+export function GamblingPanel({ game, data, compact = false }: { game: GamblingGame; data: GamblingLeaderboard; compact?: boolean }) {
+  const info = GAMBLING_LEADERBOARDS[game];
+  const youOutside = data.you && !data.top.some((row) => row.you) ? data.you : null;
+  return (
+    <section className="lb-panel enter" style={{ "--enter-index": 3, "--cab": info.hue, "--tone": info.hue } as CSSProperties} aria-labelledby={`lb-title-${game}`}>
+      <header className="lb-marquee">
+        <span className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="ui-icon">
+            <Trophy className="size-4" />
+          </span>
+          <h2 id={`lb-title-${game}`} className="lb-title">
+            {info.title}
+            <span className="sr-only"> leaderboard,</span> <span className="lb-variant">Most coins won</span>
+          </h2>
+        </span>
+        <span className="ui-pill lb-meta tabular-nums">
+          {data.players.toLocaleString("en")} player{data.players === 1 ? "" : "s"}
+        </span>
+      </header>
+      {data.top.length === 0 ? (
+        <div className="lb-state ui-empty">
+          <span aria-hidden className="ui-icon">
+            <Coins className="size-4" />
+          </span>
+          Nobody has played {info.title} yet.
+          {compact ? null : (
+            <Button asChild size="sm">
+              <Link href={info.href}>
+                <Play aria-hidden />
+                Play {info.title}
+              </Link>
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <ol className="lb-list" aria-label={`Top ${data.top.length}`}>
+            {data.top.map((row, index) => <GamblingRow key={`${row.rank}-${index}`} row={row} index={index} />)}
+          </ol>
+          <footer className="lb-footer">
+            {youOutside ? (
+              <ol className="lb-list" aria-label="Your placement">
+                <GamblingRow row={youOutside} />
+              </ol>
+            ) : data.you ? null : (
+              <p className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
+                You haven’t played {info.title} yet.
+                {compact ? null : (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={info.href}>
+                      <Play aria-hidden />
+                      Play {info.title}
+                    </Link>
+                  </Button>
+                )}
+              </p>
+            )}
+            {compact ? (
+              <p className="px-1 pt-1 text-xs">
+                <Link href={leaderboardHref(game)} className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                  All leaderboards
+                </Link>
+              </p>
+            ) : null}
+          </footer>
+        </>
+      )}
+    </section>
+  );
+}
+
+const GAMBLING_NOTE =
+  "Net coins won in this game: everything it paid out minus everything bet. Every finished round counts, one line per player; on a tie, more coins paid out ranks higher. Players appear under their display name, or an anonymous arcade name if they haven’t set one.";
+
+type GamblingLoad = { key: string } & ({ status: "ready"; data: GamblingLeaderboard } | { status: "error" });
+
+function GamblingBoardView({ game }: { game: GamblingGame }) {
+  const [attempt, setAttempt] = useState(0);
+  const [load, setLoad] = useState<GamblingLoad | null>(null);
+  const key = `${game}|${attempt}`;
+
+  useEffect(() => {
+    let live = true;
+    window.history.replaceState(window.history.state, "", leaderboardHref(game));
+    apiFetch<GamblingLeaderboard>(`/api/arcade/leaderboards/gambling?${new URLSearchParams({ game })}`)
+      .then((data) => live && setLoad({ key, status: "ready", data }))
+      .catch(() => live && setLoad({ key, status: "error" }));
+    return () => {
+      live = false;
+    };
+  }, [game, key]);
+
+  const current = load?.key === key ? load : null;
+  return (
+    <>
+      {current?.status === "ready" ? (
+        <GamblingPanel game={game} data={current.data} />
+      ) : (
+        <section className="lb-panel enter" style={{ "--enter-index": 3 } as CSSProperties} aria-busy={current === null}>
+          <header className="lb-marquee">
+            <span className="flex min-w-0 items-center gap-3">
+              <span aria-hidden className="ui-icon">
+                <Trophy className="size-4" />
+              </span>
+              <h2 className="lb-title">
+                {GAMBLING_LEADERBOARDS[game].title} <span className="lb-variant">Most coins won</span>
+              </h2>
+            </span>
+          </header>
+          {current === null ? (
+            <p className="lb-state" role="status">
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+              Loading rankings…
+            </p>
+          ) : (
+            <div className="lb-state" role="alert">
+              <AlertTriangle aria-hidden className="size-4 text-rose" />
+              The rankings couldn’t be loaded.
+              <Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+                <RotateCcw aria-hidden />
+                Try again
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+      <p className="px-1 text-xs text-pretty text-muted-foreground">{GAMBLING_NOTE}</p>
+    </>
   );
 }

@@ -15,7 +15,7 @@ export type PlatformStats = {
   play: { cases: number; quests: number };
 };
 type Languages = { typescript: number; javascript: number; css: number; sql: number };
-type CodeCounts = { commits: number; files: number; lines: number; characters: number; migrations?: number; components?: number; tests?: number; languages?: Languages };
+type CodeCounts = { commits: number; files: number; lines: number; characters: number; migrations?: number; components?: number; tests?: number; languages?: Languages; largestLines?: number };
 export type CodeStats = CodeCounts & { generatedAt: string; commit: string; largest?: { path: string; lines: number }; history?: (CodeCounts & { date: string; commit: string })[] };
 
 const LANGUAGE_LABELS: [keyof Languages, string, string][] = [
@@ -27,8 +27,12 @@ const LANGUAGE_LABELS: [keyof Languages, string, string][] = [
 
 /** Platform-wide totals (aggregates only) and a reproducible snapshot of the codebase. */
 export function AmethystStatsView({ platform, code, computedAt }: { platform: PlatformStats; code: CodeStats; computedAt: string }) {
-  const codeHistory = (key: "lines" | "characters" | "commits" | "migrations" | "components" | "tests") => (code.history ?? [{ date: code.generatedAt.slice(0, 10), ...code }])
+  const codeHistory = (key: "lines" | "characters" | "commits" | "migrations" | "components" | "tests" | "largestLines") => (code.history ?? [{ date: code.generatedAt.slice(0, 10), ...code, largestLines: code.largest?.lines }])
     .flatMap((snapshot) => (typeof snapshot[key] === "number" ? [{ date: snapshot.date, value: snapshot[key] }] : []));
+  // The TypeScript share of all lines on each recorded date, the history behind "Lines by language".
+  const typescriptShare = (code.history ?? []).flatMap((snapshot) =>
+    snapshot.languages && snapshot.lines > 0 ? [{ date: snapshot.date, value: Math.round((snapshot.languages.typescript / snapshot.lines) * 1000) / 10 }] : [],
+  );
   return (
     <>
       <Group id="library" title="Across Amethyst" wide meta={<>Live totals across every account · <time dateTime={computedAt}>as of {day.format(new Date(computedAt))}</time></>}>
@@ -84,6 +88,9 @@ export function AmethystStatsView({ platform, code, computedAt }: { platform: Pl
         <Stat historyKey="commits" history={codeHistory("commits")} icon={GitCommitHorizontal} label="Commits" value={code.commits} definition="Commits in the history leading up to the snapshot commit." />
         {code.languages ? (
           <Stat
+            historyKey="typescript_share"
+            history={typescriptShare}
+            percent
             icon={Languages}
             label="Lines by language"
             value={`${share(code.languages.typescript, code.lines)} TypeScript`}
@@ -94,10 +101,12 @@ export function AmethystStatsView({ platform, code, computedAt }: { platform: Pl
         ) : null}
         {code.largest ? (
           <Stat
+            historyKey="largest_lines"
+            history={codeHistory("largestLines")}
             icon={FileCode2}
             label="Largest file"
             value={code.largest.path.split("/").pop() ?? code.largest.path}
-            definition={<><code className="font-mono break-all">{code.largest.path}</code> · {fmt(code.largest.lines)} lines, the most of any counted source file.</>}
+            definition={<><code className="font-mono break-all">{code.largest.path}</code> · {fmt(code.largest.lines)} lines, the most of any counted source file. The graph follows whichever file was largest on each date.</>}
           />
         ) : null}
         {code.migrations !== undefined ? <Stat historyKey="migrations" history={codeHistory("migrations")} icon={Database} label="Database migrations" value={code.migrations} definition="SQL migrations in supabase/migrations, each one a step in how the database grew." /> : null}

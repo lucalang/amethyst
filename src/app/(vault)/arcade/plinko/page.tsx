@@ -22,7 +22,7 @@ export default async function PlinkoPage() {
   return (
     <>
       <Plinko boards={boards} balance={status.balance} history={history} />
-      <GamblingLeaderboard ctx={ctx} game="plinko" title="Plinko" />
+      <GamblingLeaderboard ctx={ctx} game="plinko" />
     </>
   );
 }

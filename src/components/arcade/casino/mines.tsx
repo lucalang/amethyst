@@ -6,7 +6,7 @@ import { ArcadeProvider } from "@/components/arcade/game-shell";
 import { Button } from "@/components/ui/button";
 import { showGift } from "@/components/arcade/gift-note";
 import { ApiError, apiFetch } from "@/lib/api-client";
-import { CASINO_BETS, fmtCoins, fmtMultiplier, MINES_BETS, MINES_MAX_PAYOUT, MINES_TILES, minesChance, minesMultiplier, minesPayout, oneIn, type MinesResult, type MinesRound, type MinesState } from "@/lib/casino";
+import { CASINO_BETS, fmtCoins, fmtMultiplier, MINES_BETS, MINES_TILES, WALLET_MAX, minesChance, minesMultiplier, minesPayout, oneIn, type MinesResult, type MinesRound, type MinesState } from "@/lib/casino";
 import { announceBalance, BetPicker, CasinoHeader, CasinoLayout, coins, RecentList, SessionStats, signed, useCasinoSession, useCasinoSound, type RecentRow } from "./casino-ui";
 
 export type MinesHistoryRow = { id: string; bet: number; mineCount: number; safe: number; multiplier: number; payout: number; lost: boolean };
@@ -313,7 +313,7 @@ function MinesGame({ state, history: initialHistory }: Props) {
                 The server hides the mines securely when the round starts and keeps them secret until it ends. Each gem raises the multiplier to 97% of the fair odds of
                 surviving that many picks, rounded down, so every way of playing returns about 97% of coins wagered over time.
               </p>
-              <p className="mt-1">Cash out any time after your first gem. Finding every gem cashes out for you. One round pays at most {fmtCoins(MINES_MAX_PAYOUT)} coins. One round at a time, up to 60 rounds a minute.</p>
+              <p className="mt-1">Cash out any time after your first gem. Finding every gem cashes out for you. Wins are uncapped; a wallet holds at most {fmtCoins(WALLET_MAX)} coins. One round at a time, up to 60 rounds a minute.</p>
             </details>
           </section>
           <RecentList title="Recent rounds" rows={recent} empty="No rounds yet." />

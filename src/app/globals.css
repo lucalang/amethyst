@@ -6773,6 +6773,21 @@ a.arcade-counter:hover {
 .lb-games {
   flex-wrap: wrap;
 }
+/* Divider before the gambling games in the game picker. */
+.lb-games-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline: 0.35rem 0.1rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--border);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
 .lb-boards {
   display: inline-flex;
   flex-wrap: wrap;

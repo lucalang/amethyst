@@ -11,7 +11,7 @@ import {
   fmtCoins,
   fmtMultiplier,
   isTowersTrap,
-  MINES_MAX_PAYOUT,
+  WALLET_MAX,
   oneIn,
   TOWERS_BETS,
   TOWERS_DIFFICULTIES,
@@ -351,7 +351,7 @@ function TowersGame({ state, history: initialHistory }: Props) {
                 floor raises the multiplier to 97% of the fair odds of getting that high, rounded down, so every difficulty returns about 97% of coins wagered over time.
               </p>
               <p className="mt-1">
-                Cash out any time after your first floor. Reaching the top cashes out for you. One climb pays at most {fmtCoins(MINES_MAX_PAYOUT)} coins. One climb at a time, up to 60
+                Cash out any time after your first floor. Reaching the top cashes out for you. Wins are uncapped; a wallet holds at most {fmtCoins(WALLET_MAX)} coins. One climb at a time, up to 60
                 a minute.
               </p>
             </details>

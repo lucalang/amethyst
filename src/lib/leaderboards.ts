@@ -5,6 +5,7 @@ import { dailyDate, dailyVariant } from "@/lib/arcade-daily";
 import { PUZZLE_DIFFICULTIES, isLevelsVariant, levelsBoard, type PuzzleLevelGame } from "@/lib/minigames/levels";
 import { SUMBREAK_LEVELS } from "@/lib/minigames/sumbreak";
 import { ZIP_LEVELS } from "@/lib/minigames/zip";
+import type { GamblingGame } from "@/lib/gambling-stats";
 import { BLEND_MODE_IDS, SNAKE_MODES, SNAKE_SIZES, SNAKE_SPEEDS, isSnakeLeaderboardVariant, type SnakeMode, type SnakeSize, type SnakeSpeed } from "@/lib/snake";
 
 /**
@@ -201,7 +202,7 @@ export type Leaderboard = {
   boards?: { board: string; players: number }[];
 };
 
-export function leaderboardHref(game: LeaderboardGameId, board = "") {
+export function leaderboardHref(game: AnyLeaderboardGame, board = "") {
   const params = new URLSearchParams({ game });
   if (board) params.set("board", board);
   return `/arcade/leaderboards?${params}`;
@@ -209,3 +210,21 @@ export function leaderboardHref(game: LeaderboardGameId, board = "") {
 
 /** The boards a Wager can offer for a game: its single-puzzle boards for the logic puzzles, else its listed boards. */
 export const wagerBoards = (game: RankedGameId): readonly BoardOption[] => LEADERBOARD_GAMES[game].matchBoards ?? LEADERBOARD_GAMES[game].boards;
+
+// --- Gambling boards -----------------------------------------------------------------------------------
+
+/**
+ * The gambling games' boards: net coins won in that game (paid out minus bet), ranked by `gambling_leaderboard`.
+ * They sit in the same Leaderboards list under "Gambling" and have one board each.
+ */
+export const GAMBLING_LEADERBOARDS: Record<GamblingGame, { title: string; href: string; hue: string }> = {
+  slots: { title: "Coin Slots", href: "/arcade/slots", hue: "#f472b6" },
+  towers: { title: "Towers", href: "/arcade/towers", hue: "#a78bfa" },
+  mines: { title: "Mines", href: "/arcade/mines", hue: "#34d399" },
+  crash: { title: "Crash", href: "/arcade/crash", hue: "#fb923c" },
+  plinko: { title: "Plinko", href: "/arcade/plinko", hue: "#38bdf8" },
+};
+export const GAMBLING_LEADERBOARD_IDS = Object.keys(GAMBLING_LEADERBOARDS) as GamblingGame[];
+export const isGamblingLeaderboard = (value: unknown): value is GamblingGame => typeof value === "string" && (GAMBLING_LEADERBOARD_IDS as string[]).includes(value);
+/** Any game the Leaderboards page can show. */
+export type AnyLeaderboardGame = LeaderboardGameId | GamblingGame;

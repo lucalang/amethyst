@@ -7,7 +7,7 @@ import { EntranceScope } from "@/components/layout/entrance-scope";
 import { Button } from "@/components/ui/button";
 import { artworkSrc } from "@/lib/attachments";
 import { loadPreferences } from "@/lib/data/preferences";
-import { loadShop, toAvatarDecoration } from "@/lib/data/shop";
+import { loadShop, toAvatarDecoration, loadOwnedCosmetics } from "@/lib/data/shop";
 import { measureServer } from "@/lib/data/timing";
 import { gameCosmetic, type ShopGame } from "@/lib/game-cosmetics";
 import { toProfileBanner, toProfileFrame } from "@/lib/profile-cosmetics";
@@ -33,8 +33,8 @@ export default async function CosmeticsShopPage() {
     // The account's own covers to try frames on (row-level security keeps this to the account).
     ctx.supabase.from("entries").select("title, cover_url, cover_shape").not("cover_url", "is", null).order("updated_at", { ascending: false }).limit(40),
     measureServer("shop.data", () => loadShop(ctx, equipped)),
-    // What the account owns of each game's cosmetics, for the Game Cosmetics directory.
-    ctx.supabase.from("user_cosmetics").select("item_id").eq("user_id", ctx.userId),
+    // What the account owns of each game's cosmetics, for the Game Cosmetics directory (paged past 1,000 rows).
+    loadOwnedCosmetics(ctx).then((ids) => ({ data: ids.map((item_id) => ({ item_id })) })),
   ]);
   const ownedPerGame: Partial<Record<ShopGame, number>> = {};
   for (const row of ownedRows ?? []) {

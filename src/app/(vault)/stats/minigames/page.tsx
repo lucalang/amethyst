@@ -27,17 +27,22 @@ export default function MinigameStatsPage() {
 
 async function MinigameStatsData() {
   const ctx = await requireUser();
-  const [{ data, error }, recorded, mine, tracking, admin] = await Promise.all([
+  const [{ data, error }, recorded, personal, personalRecorded, mine, tracking, admin] = await Promise.all([
     ctx.supabase.rpc("stats_history", { p_scope: "amethyst" }),
     ctx.supabase.rpc("stats_recorded_history", { p_scope: "amethyst" }),
+    ctx.supabase.rpc("stats_history", { p_scope: "personal" }),
+    ctx.supabase.rpc("stats_recorded_history", { p_scope: "personal" }),
     ctx.supabase.from("minigame_stats").select("stat, value").eq("user_id", ctx.userId),
     ctx.supabase.from("minigame_stat_tracking").select("stat, tracked_since"),
     isAdmin(ctx),
   ]);
-  if (error || recorded.error || mine.error || tracking.error) throw new Error("Minigame stats could not be loaded.");
+  if (error || recorded.error || personal.error || personalRecorded.error || mine.error || tracking.error) throw new Error("Minigame stats could not be loaded.");
   const overrideStats = admin ? await ctx.supabase.rpc("admin_override_stats") : null;
-  const rawOverrides = overrideStats && !overrideStats.error ? (overrideStats.data as { activated?: unknown; plays?: unknown }) : null;
-  const overrides = rawOverrides ? { activated: Number(rawOverrides.activated ?? 0), plays: Number(rawOverrides.plays ?? 0) } : null;
+  const rawOverrides = overrideStats && !overrideStats.error ? (overrideStats.data as { activated?: unknown; plays?: unknown; history?: unknown }) : null;
+  const overrideHistory = (Array.isArray(rawOverrides?.history) ? (rawOverrides.history as { date: string; activated: unknown }[]) : []).map(
+    (row): StatsSnapshot => ({ date: row.date, values: { overrides_activated: Number(row.activated ?? 0) } }),
+  );
+  const overrides = rawOverrides ? { activated: Number(rawOverrides.activated ?? 0), plays: Number(rawOverrides.plays ?? 0), history: overrideHistory } : null;
   const result = data as { current: Raw; history: StatsSnapshot[] };
   const raw = result.current;
   const n = (key: string) => Number(raw[key] ?? 0);
@@ -50,7 +55,12 @@ async function MinigameStatsData() {
   return (
     <StatsHistoryProvider history={result.history} reconstructed={recorded.data as StatsSnapshot[]}>
       <ScopeToggle
-        mine={<YourMinigameStats totals={parseMinigameStats(Object.fromEntries(mine.data.map((row) => [row.stat, row.value])))} tracking={since} />}
+        mine={
+          // The Yours tab graphs your own snapshots (and older totals rebuilt from your finished runs).
+          <StatsHistoryProvider history={(personal.data as { history: StatsSnapshot[] }).history} reconstructed={personalRecorded.data as StatsSnapshot[]}>
+            <YourMinigameStats totals={parseMinigameStats(Object.fromEntries(mine.data.map((row) => [row.stat, row.value])))} tracking={since} />
+          </StatsHistoryProvider>
+        }
         everyone={
           <EveryoneMinigameStats
             computedAt={new Date().toISOString()}

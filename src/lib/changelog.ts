@@ -51,6 +51,42 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-14-collections-bets-limits",
+    date: "2026-12-14",
+    title: "Big collections fixed, typed bets and uncapped wins",
+    intro: "Season Pass items show up and work again for players who own a lot of items, you can type your bet straight into the bet, and Mines and Towers wins are uncapped.",
+    icon: "trophy",
+    highlights: [
+      { kind: "fixed", feature: "Season Pass items", text: "Items you claimed from the Season Pass can be equipped again and appear in the Index, even if you own more than 1,000 items." },
+      { kind: "improved", feature: "Typed bets", text: "In Coin Slots, Plinko, Crash, Mines and Towers, click the bet and type any amount. − and +, Min and Max still work; the separate Exact bet field is gone." },
+      { kind: "improved", feature: "Uncapped wins", text: "A Mines or Towers round is no longer capped at 100,000,000 coins." },
+    ],
+    details: {
+      fixed: [
+        {
+          title: "Season Pass items work again",
+          body: "Once an account owned more than 1,000 items, only the first 1,000 were loaded, so the newest ones, often Season Pass rewards, were missing. They couldn't be picked in Customization and were left out of the Index and the shops.",
+          points: ["Every owned item now loads, however many you have.", "Nothing was lost: the items were always yours."],
+          where: "Customization, Inventory and the Index",
+          link: { href: "/collection-index", label: "Open the Index" },
+        },
+      ],
+      improved: [
+        {
+          title: "Type your bet",
+          body: "The bet between − and + is now a field: click it, type an amount and press Enter (or click away). It stays between the game's smallest and largest bet.",
+          where: "Arcade → Gambling",
+          link: { href: "/arcade/slots", label: "Open Coin Slots" },
+        },
+        {
+          title: "Uncapped Mines and Towers wins",
+          body: "A single round used to pay at most 100,000,000 coins. Now it pays the full multiplier. The only limit is that a wallet holds at most 2,147,483,647 coins.",
+          where: "Arcade → Mines and Towers",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-12-stats-gambling",
     date: "2026-12-12",
     title: "Gambling stats, coin leaderboards and the Throne Room",
@@ -59,8 +95,9 @@ const RELEASES: readonly Release[] = [
     highlights: [
       { kind: "new", feature: "Gambling stats", text: "Coins dumped in and coins made for Coin Slots, Towers, Mines, Crash and Plinko, for you or for everyone, counted from every round on record." },
       { kind: "new", feature: "Per-game numbers", text: "Slot spins; Towers runs, towers cleared and floors cleared per difficulty; Mines runs and amethysts uncovered; Crash flights and stacked multipliers; Plinko balls per risk and per rows. Each breakdown has a total." },
-      { kind: "new", feature: "Most coins won", text: "Coin Slots, Towers, Mines, Crash and Plinko each show a leaderboard of the net coins players won in that game." },
-      { kind: "new", feature: "The Throne Room", text: "A treasure hall for the richest players: the wealthiest sits on a jewelled throne, two more on silver and bronze pedestals, and everyone else in the Royal Ledger." },
+      { kind: "new", feature: "Most coins won", text: "Coin Slots, Towers, Mines, Crash and Plinko join the Leaderboards under Gambling, ranking the net coins players won in each. The same board sits under each game." },
+      { kind: "improved", feature: "Graphs everywhere", text: "Every stat now has an evolution graph: the gambling stats, the 2048, Flutter and Snake totals (Yours and Everyone), lines by language and the largest file." },
+      { kind: "new", feature: "The Throne Room", text: "A 3D treasure hall for the richest players: the wealthiest on a golden throne under a floating crown, two more on silver and bronze pedestals, and everyone else in the Royal Ledger." },
     ],
     details: {
       new: [
@@ -78,18 +115,29 @@ const RELEASES: readonly Release[] = [
         },
         {
           title: "Most coins won, per game",
-          body: "Below each gambling game, a leaderboard ranks players by net coins won in that game (paid out minus bet). You always see your own place, even outside the top 10.",
-          where: "Arcade → Coin Slots, Towers, Mines, Crash or Plinko",
-          link: { href: "/arcade/slots", label: "Open Coin Slots" },
+          body: "Each gambling game has a leaderboard of net coins won in it (paid out minus bet), in the same style as every other board. Find them on the Leaderboards page under Gambling, or below each game. You always see your own place.",
+          where: "Arcade → Leaderboards → Gambling",
+          link: { href: "/arcade/leaderboards?game=slots", label: "Open the gambling boards" },
+        },
+        {
+          title: "A graph for every stat",
+          body: "Open any stat's graph to see how it grew, day by day.",
+          points: [
+            "Gambling: every stat, for you and for everyone, rebuilt from every finished round on record.",
+            "Minigames: the 2048, Flutter and Snake totals on both tabs. Score, pillars, games, fruit and runs go back to your earlier rounds; merges, 2048 games and power-ups start from the day they began counting.",
+            "The codebase: the TypeScript share of all lines, and the size of the largest file, on every recorded date.",
+          ],
+          where: "Stats → Minigames, Gambling and Other",
+          link: { href: "/stats/gambling", label: "Open Gambling stats" },
         },
         {
           title: "The Throne Room",
-          body: "Who has the most coins in their wallet right now, in a vaulted hall of gold, torchlight and falling coins.",
+          body: "Who has the most coins in their wallet right now, in a 3D hall of gold, torchlight and falling coins.",
           points: [
-            "The richest player sits on the throne under a floating crown; second and third stand on silver and bronze pedestals, each with a hoard sized to their fortune.",
-            "Places 4 to 25 are written in the Royal Ledger, with a gold bar against the throne's fortune.",
-            "Your hoard shows your coins, your rank and how many more coins it takes to overtake the player above you.",
-            "With reduced motion, or Motion set to Subtle or Off, the room stands still.",
+            "The richest player's throne stands on a stepped dais under a slowly turning crown; second and third stand on silver and bronze pedestals. Every heap of coins is sized to a fortune.",
+            "The camera glides in down the red carpet, then drifts with your pointer.",
+            "Places 4 to 25 are written in the Royal Ledger, and Your hoard shows how many more coins it takes to overtake the player above you.",
+            "With Motion set to Off (or reduced motion) the hall is a still picture; without 3D support you see the same three on a podium.",
           ],
           where: "Arcade → The Throne Room (also linked from Leaderboards)",
           link: { href: "/arcade/throne-room", label: "Enter the Throne Room" },

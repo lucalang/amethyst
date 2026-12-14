@@ -30,7 +30,7 @@ export default async function CrashPage() {
   return (
     <>
       <Crash state={state} history={history} />
-      <GamblingLeaderboard ctx={ctx} game="crash" title="Crash" />
+      <GamblingLeaderboard ctx={ctx} game="crash" />
     </>
   );
 }

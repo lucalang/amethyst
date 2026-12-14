@@ -69,8 +69,10 @@ for (const record of git("log", "--first-parent", "--format=%H %ct", "HEAD").tri
 const history = [...dates.entries()].sort(([left], [right]) => left.localeCompare(right))
   .map(([date, commit]) => {
     const counts: Partial<ReturnType<typeof countCommit>> = countCommit(commit);
+    // Only the largest file's size goes into the history (for its graph); its path is kept for the latest snapshot.
+    const largestLines = counts.largest?.lines;
     delete counts.largest;
-    return { date, commit: git("rev-parse", "--short", commit).trim(), ...counts };
+    return { date, commit: git("rev-parse", "--short", commit).trim(), ...counts, largestLines };
   });
 const stats = {
   generatedAt: new Date(Number(git("log", "-1", "--format=%ct", "HEAD").trim()) * 1000).toISOString(),

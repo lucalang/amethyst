@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { playSlotSound, type SlotSound } from "./slot-audio";
 import { preloadCasinoSounds } from "../sound-samples";
 import { SlotSymbol, symbolName } from "./symbols";
-import { ExactBet, maxBet, stepBet } from "./bet-input";
+import { BetField, maxBet, stepBet } from "./bet-input";
 import "./slots.css";
 
 export type SlotStatus = { balance: number };
@@ -626,10 +626,7 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
               <button type="button" className="slots-step" onClick={() => step(-1)} disabled={bet <= machine.bets[0]} aria-label="Lower bet">
                 <Minus aria-hidden />
               </button>
-              <output className="slots-bet-value" aria-live="polite">
-                <Coins aria-hidden />
-                {fmt(bet)}
-              </output>
+              <BetField bet={bet} bets={machine.bets} onChange={chooseBet} />
               <button type="button" className="slots-step" onClick={() => step(1)} disabled={bet >= machine.bets[machine.bets.length - 1]} aria-label="Raise bet">
                 <Plus aria-hidden />
               </button>
@@ -642,7 +639,6 @@ function Machine({ machine, odds, status: initialStatus, history: initialHistory
                 Max
               </button>
             </div>
-            <ExactBet bet={bet} bets={machine.bets} onChange={chooseBet} />
           </fieldset>
           <SessionStats session={session} onReset={resetSession} noun="Spins" />
           <button type="button" onClick={spin} disabled={busy || Boolean(pending) || Boolean(reason)} aria-describedby={reason ? "slots-reason" : undefined} className="slots-spin">

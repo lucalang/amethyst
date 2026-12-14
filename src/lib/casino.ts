@@ -10,10 +10,13 @@ export const CASINO_BETS = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000] as c
 /** Crash, Mines and Towers also take high-roller bets, up to the last one here (the database checks the same range). */
 export const CRASH_BETS = [...CASINO_BETS, 25000, 50000, 100000] as const;
 export const MINES_BETS = CRASH_BETS;
-/** The most one Mines round can pay, so huge multipliers stay inside the database's integers. */
-export const MINES_MAX_PAYOUT = 100_000_000;
-/** Coins a Mines cash-out pays at `multiplier`, capped like the server does. */
-export const minesPayout = (bet: number, multiplier: number) => Math.min(Math.floor(bet * multiplier), MINES_MAX_PAYOUT);
+/**
+ * The most coins a wallet can hold (the size of the database's balance column). Mines and Towers wins are
+ * uncapped: only a payout that would pass this fills the wallet up to it instead.
+ */
+export const WALLET_MAX = 2_147_483_647;
+/** Coins a Mines or Towers cash-out pays at `multiplier`. */
+export const minesPayout = (bet: number, multiplier: number) => Math.floor(bet * multiplier);
 /** Share of coins wagered that comes back over time, in every game. */
 export const CASINO_RETURN = 0.97;
 

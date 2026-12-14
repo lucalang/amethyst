@@ -5,7 +5,7 @@ import { Coins, Crown, Loader2, Search, Sparkles, UserRound, X, Zap } from "luci
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api-client";
-import { playerSchema, type AdminPlayer, type PlayerActionResult } from "@/lib/admin-players";
+import { ADMIN_COINS_MAX, playerSchema, type AdminPlayer, type PlayerActionResult } from "@/lib/admin-players";
 import { describeItem, inventoryItemLabel } from "@/lib/inventory";
 import { giftText, type Gift } from "@/lib/inbox";
 import { RARITIES, isRarity } from "@/lib/rarities";
@@ -375,9 +375,9 @@ function CoinTool({ player, name, change }: Tool) {
   const [reason, setReason] = useState("");
   const value = Number(amount);
   const text = reason.trim();
-  const validAmount = Number.isInteger(value) && value >= 1 && value <= 1_000_000;
+  const validAmount = Number.isInteger(value) && value >= 1 && value <= ADMIN_COINS_MAX;
   const tooMuch = mode === "take" && validAmount && value > player.wallet.balance;
-  const ready = validAmount && text.length <= 200 && (mode === "give" || text.length >= 3) && !tooMuch;
+  const ready = validAmount && text.length <= 200 && !tooMuch;
 
   function review() {
     if (!ready) return;
@@ -403,7 +403,7 @@ function CoinTool({ player, name, change }: Tool) {
         </div>
         <div>
           <dt>{mode === "give" ? "Message" : "Reason"}</dt>
-          <dd>{text || "No message"}</dd>
+          <dd>{text || (mode === "give" ? "No message" : "None given")}</dd>
         </div>
       </dl>,
       { action: "coins", amount: signed, reason: text },
@@ -427,8 +427,8 @@ function CoinTool({ player, name, change }: Tool) {
             </button>
           ))}
         </div>
-        <Input className="w-32" type="number" inputMode="numeric" min={1} max={1000000} value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Amount" aria-label="Amount of coins" />
-        <Input className="min-w-48 flex-1" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={mode === "give" ? "Message (optional, they’ll see it)" : "Reason (required)"} aria-label={mode === "give" ? "Message" : "Reason"} />
+        <Input className="w-36" type="number" inputMode="numeric" min={1} max={ADMIN_COINS_MAX} value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Amount" aria-label="Amount of coins" />
+        <Input className="min-w-48 flex-1" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={mode === "give" ? "Message (optional, they’ll see it)" : "Reason (optional)"} aria-label={mode === "give" ? "Message" : "Reason"} />
         <Button size="sm" onClick={review} disabled={!ready}>
           Review
         </Button>

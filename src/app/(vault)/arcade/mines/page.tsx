@@ -32,7 +32,7 @@ export default async function MinesPage() {
   return (
     <>
       <Mines state={{ ...state, round }} history={history} />
-      <GamblingLeaderboard ctx={ctx} game="mines" title="Mines" />
+      <GamblingLeaderboard ctx={ctx} game="mines" />
     </>
   );
 }

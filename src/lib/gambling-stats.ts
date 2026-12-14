@@ -6,7 +6,10 @@ import { PLINKO_RISKS, PLINKO_ROWS, TOWERS_DIFFICULTIES, type PlinkoRisk, type T
  * rigged are left out. `dumped` is coins bet, `made` coins paid out (the bet back included).
  */
 type Coins = { plays: number; dumped: number; made: number };
+/** One day of running totals (keys like `all_net`, `towers_floors`), for the evolution graphs. */
+export type GamblingHistoryDay = { date: string; values: Record<string, number> };
 export type GamblingStats = {
+  history: GamblingHistoryDay[];
   slots: Coins;
   plinko: Coins & { byRisk: Record<PlinkoRisk, number>; byRows: Record<string, number> };
   crash: Coins & { multipliers: number };
@@ -31,7 +34,12 @@ export function parseGamblingStats(value: unknown): GamblingStats {
   const plinko = obj(raw.plinko);
   const towers = obj(raw.towers);
   const byDifficulty = obj(towers.byDifficulty);
+  const history = (Array.isArray(raw.history) ? raw.history : []).flatMap((entry): GamblingHistoryDay[] => {
+    const day = obj(entry);
+    return typeof day.date === "string" ? [{ date: day.date, values: Object.fromEntries(Object.entries(obj(day.values)).map(([key, value]) => [key, num(value)])) }] : [];
+  });
   return {
+    history,
     slots: coins(obj(raw.slots)),
     plinko: {
       ...coins(plinko),

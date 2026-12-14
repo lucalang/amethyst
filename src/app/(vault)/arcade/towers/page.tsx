@@ -25,7 +25,7 @@ export default async function TowersPage() {
   return (
     <>
       <Towers state={{ ...state, round }} history={history} />
-      <GamblingLeaderboard ctx={ctx} game="towers" title="Towers" />
+      <GamblingLeaderboard ctx={ctx} game="towers" />
     </>
   );
 }

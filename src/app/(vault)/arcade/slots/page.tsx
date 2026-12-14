@@ -36,7 +36,7 @@ export default async function SlotsPage() {
   return (
     <>
       <CoinSlots machine={machine} odds={slotOdds(machine)} status={status} history={history} />
-      <GamblingLeaderboard ctx={ctx} game="slots" title="Coin Slots" />
+      <GamblingLeaderboard ctx={ctx} game="slots" />
     </>
   );
 }

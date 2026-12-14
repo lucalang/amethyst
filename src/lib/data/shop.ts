@@ -2,6 +2,7 @@ import "server-only";
 import { COSMETICS, isAvatarDecorationId, isCosmeticId, type AvatarDecorationId, type CosmeticKind, type ShopItem } from "@/lib/cosmetics";
 import { GAME_SHOPS, gameCosmetic, lookFromItems, type GameLook, type ShopGame } from "@/lib/game-cosmetics";
 import type { AuthContext } from "@/lib/supabase/auth";
+import { fetchAll } from "./fetch-all";
 import { measureServer } from "./timing";
 
 /** The account's coin balance (0 before the first reward). */
@@ -11,11 +12,13 @@ export async function loadCoinBalance(ctx: AuthContext): Promise<number> {
   return data?.balance ?? 0;
 }
 
-/** Ids of the cosmetics this account owns. */
+/**
+ * Ids of the cosmetics this account owns. Paged: one response holds at most 1,000 rows (PostgREST `max_rows`),
+ * and collectors own more than that, so a single query silently left their newest items out.
+ */
 export async function loadOwnedCosmetics(ctx: AuthContext): Promise<string[]> {
-  const { data, error } = await ctx.supabase.from("user_cosmetics").select("item_id").eq("user_id", ctx.userId);
-  if (error) throw new Error(`Could not load owned cosmetics: ${error.code}`);
-  return (data ?? []).map((row) => row.item_id);
+  const rows = await fetchAll((from, to) => ctx.supabase.from("user_cosmetics").select("item_id").eq("user_id", ctx.userId).order("item_id").range(from, to));
+  return rows.map((row) => row.item_id);
 }
 
 export const toAvatarDecoration = (value: string | null | undefined): AvatarDecorationId | null => (isAvatarDecorationId(value) ? value : null);
@@ -35,8 +38,10 @@ export async function loadShop(ctx: AuthContext, equipped: EquippedCosmetics | P
   };
   const [wallet, items, owned, look] = await Promise.all([
     measureServer("shop.wallet", () => ctx.supabase.from("coin_wallets").select("balance").eq("user_id", ctx.userId).maybeSingle().then(check)),
-    measureServer("shop.catalog", () => ctx.supabase.from("cosmetic_items").select("id, kind, price, available, source").neq("kind", "game").then(check)),
-    measureServer("shop.ownership", () => ctx.supabase.from("user_cosmetics").select("item_id").eq("user_id", ctx.userId).then(check)),
+    measureServer("shop.catalog", () =>
+      fetchAll((from, to) => ctx.supabase.from("cosmetic_items").select("id, kind, price, available, source").neq("kind", "game").order("id").range(from, to)),
+    ),
+    measureServer("shop.ownership", () => loadOwnedCosmetics(ctx).then((ids) => ids.map((item_id) => ({ item_id })))),
     equipped,
   ]);
   const ownedIds = new Set((owned ?? []).map((row) => row.item_id));
@@ -79,14 +84,10 @@ export type GameShopData = { game: ShopGame; balance: number; items: GameShopIte
 
 /** One game's shop: server prices, what this account owns and what is equipped. */
 export async function loadGameShop(ctx: AuthContext, game: ShopGame): Promise<GameShopData> {
-  const check = <T,>({ data, error }: { data: T | null; error: { code?: string } | null }) => {
-    if (error) throw new Error(`Could not load the shop: ${error.code}`);
-    return data;
-  };
   const [balance, items, owned, look] = await Promise.all([
     loadCoinBalance(ctx),
-    ctx.supabase.from("cosmetic_items").select("id, price, available").eq("kind", "game").eq("game", game).then(check),
-    ctx.supabase.from("user_cosmetics").select("item_id").eq("user_id", ctx.userId).like("item_id", `${GAME_SHOPS[game].prefix}-%`).then(check),
+    fetchAll((from, to) => ctx.supabase.from("cosmetic_items").select("id, price, available").eq("kind", "game").eq("game", game).order("id").range(from, to)),
+    fetchAll((from, to) => ctx.supabase.from("user_cosmetics").select("item_id").eq("user_id", ctx.userId).like("item_id", `${GAME_SHOPS[game].prefix}-%`).order("item_id").range(from, to)),
     loadGameLoadout(ctx, game),
   ]);
   const ownedIds = new Set((owned ?? []).map((row) => row.item_id));
