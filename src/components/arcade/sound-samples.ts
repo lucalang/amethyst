@@ -41,6 +41,9 @@ const TAKES = {
   "towers-summit-short": 1,
   // The interface (Kenney CC0, darkened): real switch clicks, light knocks and clay chips.
   "ui-click": 4, "ui-knock": 5, "ui-chip": 3,
+  // Picked by ear (Freesound CC0): adding a task, the cases, and the system sounds of the Vault and admin tools.
+  "task-plop": 1, "task-click": 1, "task-check": 1, "case-open": 1, "case-tick": 1, "case-land": 1,
+  "sys-select": 1, "sys-confirm": 1, "sys-error": 1, "sys-send": 1, "sys-grant": 1,
 } as const;
 
 type Clip = keyof typeof TAKES;
@@ -96,6 +99,18 @@ const SHARED: Voices = {
 };
 
 const GAME_VOICES: Record<string, Voices> = {
+  // Special pages keep one fixed sound whatever the sound pack. Cases: the lid, the reel and the item landing.
+  cases: {
+    crack: [phrase("case-open", 0.26)],
+    tick: [layer("case-tick", 0.12)],
+    reveal: [phrase("case-land", 0.24)],
+    claim: [layer("card-slide", 0.12), phrase("harp-up", 0.17, 0.04)],
+  },
+  // The Spin Wheel: a peg passing the flapper, then a harp phrase.
+  "spin-wheel": {
+    wheelTick: [layer("peg", 0.12)],
+    wheelLand: [phrase("harp-win", 0.2)],
+  },
   // Air and a harp. The flap itself has no clip on purpose: see `flap` in sound.ts.
   flutter: {
     // Passing a pillar: the original chime, quieter (every replacement tried was worse).
@@ -312,9 +327,9 @@ const CASINO_VOICES: Partial<Record<SlotSound, Voice>> = {
 export type RecordedPack = "classic" | "marimba";
 const INTERFACE_VOICES: Record<RecordedPack, Voices> = {
   classic: {
-    check: [layer("ui-click", 0.24), layer("harp", 0.08, { tuned: true, rate: 1.5, delay: 0.015 })],
+    check: [layer("task-check", 0.24)],
     uncheck: [layer("ui-click", 0.18, { rate: 0.8 })],
-    add: [layer("ui-knock", 0.24), layer("paper-touch", 0.08, { delay: 0.01 })],
+    add: [layer("task-plop", 0.24), layer("task-click", 0.1, { delay: 0.008 })],
     tick: [layer("wood-light", 0.1, { rate: 1.9 })],
     coin: [layer("ui-chip", 0.2)],
     purchase: [layer("ui-chip", 0.22), layer("ui-chip", 0.15, { rate: 0.9, delay: 0.07 }), phrase("harp-up", 0.13, 0.1)],

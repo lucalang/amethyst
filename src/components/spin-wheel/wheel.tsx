@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { playInterfaceSound } from "@/components/arcade/sound";
+import { playSound } from "@/components/arcade/sound";
 import { reducedMotion } from "@/components/ui/list-drag";
 import { DURATIONS, labelColor, randomUnit, type DurationId, type WheelChoice } from "@/lib/spin-wheel";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,8 @@ const point = (degrees: number, radius: number) => {
 };
 
 const mod = (value: number, by: number) => ((value % by) + by) % by;
+/** One flapper tick per 15° of turn (24 pegs round the rim), whatever the slices. */
+const PEG_DEGREES = 15;
 
 /** Where each slice starts and how wide it is, in degrees, from the choices' chances (fractions summing to 1). */
 export function sliceAngles(chances: readonly number[]) {
@@ -53,7 +55,6 @@ export function useWheelSpin() {
   const spin = useCallback(
     ({ index, chances, duration, sound, onLand }: { index: number; chances: readonly number[]; duration: DurationId; sound: boolean; onLand: () => void }) => {
       const slices = sliceAngles(chances);
-      const count = slices.length;
       // A random spot within the slice, away from its edges, so the result is never ambiguous.
       const within = 0.18 + randomUnit() * 0.64;
       const target = mod(360 - (slices[index].from + within * slices[index].size), 360);
@@ -64,14 +65,15 @@ export function useWheelSpin() {
       if (reducedMotion()) {
         rotation.current = end;
         apply(end);
-        if (sound) playInterfaceSound("wheelLand");
+        if (sound) playSound("wheelLand", 1, "spin-wheel");
         onLand();
         return;
       }
 
       setSpinning(true);
       const began = performance.now();
-      let lastSlice = sliceAt(start, slices);
+      // The flapper ticks on evenly spaced pegs, not on slice edges, so a wheel with few slices still clicks steadily.
+      let lastPeg = Math.floor(start / PEG_DEGREES);
       let lastTick = 0;
       const step = (now: number) => {
         const t = Math.min(1, (now - began) / ms);
@@ -81,12 +83,12 @@ export function useWheelSpin() {
         const current = start + (end - start) * eased + windUp;
         rotation.current = current;
         apply(current);
-        const under = sliceAt(current, slices);
-        if (under !== lastSlice && count > 1) {
-          lastSlice = under;
+        const peg = Math.floor(current / PEG_DEGREES);
+        if (peg !== lastPeg) {
+          lastPeg = peg;
           if (now - lastTick > 32) {
             lastTick = now;
-            if (sound) playInterfaceSound("wheelTick", 0.9 + randomUnit() * 0.2);
+            if (sound) playSound("wheelTick", 0.9 + randomUnit() * 0.2, "spin-wheel");
             pointerRef.current?.animate([{ rotate: "-24deg" }, { rotate: "0deg" }], { duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
           }
         }
@@ -97,7 +99,7 @@ export function useWheelSpin() {
         rotation.current = end;
         apply(end);
         setSpinning(false);
-        if (sound) playInterfaceSound("wheelLand");
+        if (sound) playSound("wheelLand", 1, "spin-wheel");
         onLand();
       };
       frame.current = requestAnimationFrame(step);

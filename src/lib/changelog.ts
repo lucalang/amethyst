@@ -83,6 +83,17 @@ const RELEASES: readonly Release[] = [
           link: { href: "/settings#sound-pack-label-setting", label: "Pick a sound pack" },
         },
         {
+          title: "Special pages keep their own sounds",
+          body: "Cases, the Spin Wheel, the Vault and the admin tools now sound the same in every sound pack.",
+          points: [
+            "Cases: a new lid opening, a crisp reel tick and a new item landing.",
+            "Spin Wheel: the flapper now clicks steadily as the wheel turns, even with only two or three choices.",
+            "Vault and admin: new futuristic select, confirm, error, sending and access-granted sounds. Hovering is silent.",
+            "Classic: a softer plop for adding a task and a lower switch for checking one.",
+          ],
+          where: "Cases, Spin Wheel, Vault and Admin",
+        },
+        {
           title: "Quicker Season Pass reveals",
           body: "Rewards now appear much faster. Big claims still take a little longer than small ones, but even a very big claim finishes in about three seconds.",
           points: ["Click anywhere or press a key to show every reward at once."],

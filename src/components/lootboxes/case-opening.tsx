@@ -17,7 +17,7 @@ import type { InventoryType } from "@/lib/inventory";
 import { OPEN_BATCH, OPEN_PRESETS, caseOdds, lootCaseInfo, typeLabel, type LootCase, type LootClaim, type LootOpening, type LootResult, type RefundRates } from "@/lib/lootboxes";
 import { RARITIES, isCutsceneRarity, rarityRank, type CutsceneRarity, type RarityId } from "@/lib/rarities";
 import { useSettings } from "@/components/layout/settings-context";
-import { useUiSound } from "@/components/layout/ui-sound";
+import { useFixedSound } from "@/components/layout/ui-sound";
 import { PullCutscene } from "./pull-cutscene";
 import { cn } from "@/lib/utils";
 import { CaseArt, DUPLICATE_NOTE, OddsList, RarityTag, RefundRateList, TypeIcon, caseStyle, rarityStyle, rewardItem } from "./parts";
@@ -153,7 +153,7 @@ export function CaseOpening({
   const pendingOpen = useRef<{ id: string; quantity: number } | null>(null);
   const busy = useRef(false);
   const reels = useRef<HTMLDivElement>(null);
-  const sound = useUiSound();
+  const sound = useFixedSound("cases");
   const bestPitch = (results: { rarity: RarityId }[]) => 1 + Math.max(0, ...results.map((result) => rarityRank(result.rarity))) * 0.08;
 
   const caseId = opening?.case ?? (plan.kind === "new" ? plan.caseId : (plan.openings[0]?.case ?? "release"));

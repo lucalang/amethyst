@@ -88,7 +88,7 @@ const STEPS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2];
 // Everything the cues below use, fetched once the page is idle (a few dozen kilobytes, cached for a week).
 if (typeof window !== "undefined") {
   const warm = () =>
-    preloadClips(["ui-click", "ui-chip", "block-low", "stone", "deep-thud", "dull", "harp", "harp-up", "harp-win", "harp-down", "card-slide", "card-place", "paper-touch", "paper-lift", "wood-light", "clay", "rock", "gust-up", "reels", "reel-stop", "win-small"]);
+    preloadClips(["sys-select", "sys-confirm", "sys-error", "sys-send", "sys-grant", "ui-click", "ui-chip", "block-low", "stone", "deep-thud", "dull", "harp", "harp-up", "harp-win", "harp-down", "card-slide", "card-place", "paper-touch", "paper-lift", "wood-light", "clay", "rock", "gust-up", "reels", "reel-stop", "win-small"]);
   if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 4000 });
   else setTimeout(warm, 2000);
 }
@@ -107,16 +107,14 @@ export function playVaultSound(name: VaultSound, pace = 1) {
       const now = performance.now();
       if (now - lastKey < 45) return;
       lastKey = now;
-      clip("ui-click", 0, 0.1, 1.3 + Math.random() * 0.2);
+      // The original synth blip (the user's pick over every recorded and holographic try).
+      tone(1900 + Math.random() * 300, 0, 0.03, "square", 0.025);
       break;
     }
     case "verify": {
       // In step with the transmission: the glyphs lift off, the packet launches, runs the link and strikes the seal.
       const at = (ms: number) => (ms * pace) / 1000;
-      const travel = at(TRANSMIT.impact - TRANSMIT.depart);
-      [0, 0.04, 0.08].forEach((offset, i) => clip("ui-click", offset, 0.1, 1.1 + i * 0.15));
-      noise(at(TRANSMIT.depart) - 0.05, travel + 0.05, 400, 2600, 0.16, "bandpass", undefined, 0.85);
-      tone(220, at(TRANSMIT.depart), travel, "sine", 0.05, 660);
+      clip("sys-send", 0, 0.24, pace < 1 ? 1.15 : 1);
       tone(64, at(TRANSMIT.impact), 0.55, "sine", 0.45, 38);
       clip("deep-thud", at(TRANSMIT.impact), 0.26);
       clip("stone", at(TRANSMIT.impact), 0.16, 0.9);
@@ -128,27 +126,25 @@ export function playVaultSound(name: VaultSound, pace = 1) {
       // pressure hisses out, the door groans open and the light breaks out.
       const at = (ms: number) => (ms * pace) / 1000;
       tone(64, 0, 0.5, "sine", 0.45, 40);
-      clip("harp", 0.02, 0.12, 1.5);
+      clip("sys-confirm", 0.02, 0.2);
       UNLOCK.locks.forEach((start, i) => clank(at(start + UNLOCK.lockTime * 0.6), 0.4 + i * 0.12));
       for (let i = 0; i < 8; i++) clip("ui-click", at(UNLOCK.retract + i * UNLOCK.retractStep + UNLOCK.retractTime * 0.8), 0.09, 0.8 + i * 0.03);
       noise(at(UNLOCK.vent), 0.9, 3200, 1200, 0.14, "bandpass", undefined, 0.05);
-      noise(at(UNLOCK.open), at(UNLOCK.openTime) + 0.3, 1400, 120, 0.26, "lowpass", undefined, 0.4);
+      // The hatch opens: hydraulics under a low rumble.
+      clip("sys-grant", at(UNLOCK.open), 0.3);
       tone(48, at(UNLOCK.open), at(UNLOCK.openTime) + 0.4, "sine", 0.45, 30);
-      tone(92, at(UNLOCK.open), at(UNLOCK.openTime), "sawtooth", 0.025, 68);
       tone(40, at(UNLOCK.burst), 1.6, "sine", 0.6, 26);
-      noise(at(UNLOCK.burst), 1.1, 2400, 90, 0.3, "lowpass", undefined, 0.03);
-      clip("harp-win", at(UNLOCK.burst) + 0.05, 0.26);
+      noise(at(UNLOCK.burst), 1.1, 2400, 90, 0.22, "lowpass", undefined, 0.03);
       break;
     }
     case "already":
-      clip("harp-up", 0, 0.2);
+      clip("sys-confirm", 0, 0.2);
       break;
     case "invalid":
-      clip("dull", 0, 0.26);
-      clip("dull", 0.14, 0.2, 0.88);
+      clip("sys-error", 0, 0.24);
       break;
     case "unavailable":
-      clip("harp-down", 0, 0.2);
+      clip("sys-error", 0, 0.2, 0.85);
       break;
     case "locked":
       tone(50, 0, 0.6, "sine", 0.5, 32);
@@ -156,8 +152,7 @@ export function playVaultSound(name: VaultSound, pace = 1) {
       clip("stone", 0.02, 0.2, 0.8);
       break;
     case "lost":
-      clip("dull", 0, 0.22);
-      clip("dull", 0.16, 0.18, 0.8);
+      clip("sys-error", 0, 0.22, 0.8);
       break;
   }
   startAmbience();
@@ -199,35 +194,27 @@ export type SanctumSound =
   | "copy"
   | "tick";
 
-let lastHover = 0;
-
 /**
  * Crimson Sanctum (admin) cues, kept apart from the Vault's answers so publishing a code never sounds
- * like finding one. `delay` is in ms. Hover ticks are throttled so sweeping across cards stays quiet.
+ * like finding one. `delay` is in ms. Hovering is silent (the user's choice).
  */
 export function playSanctumSound(name: SanctumSound, delay = 0) {
   if (!allowed()) return;
   const at = delay / 1000;
   switch (name) {
-    case "hover": {
-      const now = performance.now();
-      if (now - lastHover < 70) return;
-      lastHover = now;
-      clip("ui-click", at, 0.05, 1.6 + Math.random() * 0.2);
+    case "hover":
       break;
-    }
     case "tick":
       clip("wood-light", at, 0.08, 1.9);
       break;
     case "select":
-      clip("ui-click", at, 0.14);
+      clip("sys-select", at, 0.16);
       break;
     case "confirm":
-      clip("block-low", at, 0.18);
-      clip("harp-up", at + 0.05, 0.13);
+      clip("sys-confirm", at, 0.2);
       break;
     case "flight":
-      noise(at, 1.2, 180, 2400, 0.09, "bandpass", undefined, 0.55);
+      clip("sys-send", at, 0.2);
       tone(42, at, 1.2, "sine", 0.22, 70);
       break;
     case "token":
@@ -240,8 +227,7 @@ export function playSanctumSound(name: SanctumSound, delay = 0) {
       clip("card-slide", at, 0.14);
       break;
     case "error":
-      clip("dull", at, 0.24);
-      clip("dull", at + 0.12, 0.18, 0.85);
+      clip("sys-error", at, 0.24);
       break;
     case "draft":
       clip("paper-touch", at, 0.16);
@@ -259,32 +245,24 @@ export type GeodeMomentSound = "coins" | "drain" | "crown" | "gift" | "surge" | 
 
 /**
  * The Admin Dashboard's Flashy design ("Geode") and the Inbox: real cards, clay chips, knocks and a quiet harp,
- * lighter than the Sanctum's drones, so the two admin tools never sound alike. Hover ticks share the Sanctum's throttle.
+ * lighter than the Sanctum's drones, with the shared system sounds for select, confirm, error and sending. Hovering is silent.
  */
 export function playGeodeSound(name: GeodeSound) {
   if (!allowed()) return;
   switch (name) {
-    case "hover": {
-      const now = performance.now();
-      if (now - lastHover < 70) return;
-      lastHover = now;
-      clip("ui-click", 0, 0.05, 1.7 + Math.random() * 0.2);
+    case "hover":
       break;
-    }
     case "select":
-      clip("ui-click", 0, 0.14);
-      clip("harp", 0.01, 0.06, 1.5);
+      clip("sys-select", 0, 0.16);
       break;
     case "flight":
-      clip("gust-up", 0, 0.1);
-      clip("harp-up", 0.02, 0.12);
+      clip("sys-send", 0, 0.18);
       break;
     case "confirm":
-      clip("harp-win", 0, 0.2);
+      clip("sys-confirm", 0, 0.2);
       break;
     case "error":
-      clip("dull", 0, 0.22);
-      clip("dull", 0.1, 0.16, 0.85);
+      clip("sys-error", 0, 0.22);
       break;
     case "gem":
       clip("ui-click", 0, 0.08);

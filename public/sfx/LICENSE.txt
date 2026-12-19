@@ -22,4 +22,8 @@ Arcade sound effects
 5. The top of Towers (towers-summit-*)
    Supplied by the site owner for Amethyst.
 
-6. Everything else was made for Amethyst.
+6. Tasks, cases and system sounds (task-*, case-*, sys-*)
+   Edited from Freesound recordings 882265, 883407, 878244 (task), 423518, 872341, 878616 (case), 883522, 886119, 176238, 199939, 402500 (sys), freesound.org/s/<number>
+   License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+
+7. Everything else was made for Amethyst.
