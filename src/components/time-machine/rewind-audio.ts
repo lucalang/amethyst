@@ -1,13 +1,14 @@
+import { playClip, preloadClips } from "@/components/arcade/sound-samples";
 import { sfxLevel } from "@/lib/sfx-volume";
 
 /**
- * The Time Machine's own sound palette, synthesised on the spot (no recorded or borrowed audio). Everything is tuned
+ * The Time Machine's own sound palette: synthesised air, drones and swells, with a recorded harp for the notes. Everything is tuned
  * to one key (D major pentatonic), runs through a gentle low-pass, a soft compressor and a generated hall reverb,
  * so the pieces belong together and nothing is harsh:
  *
  * - bed:    a low, slow-breathing drone while a rewind plays (very quiet; silent when paused or muted)
- * - travel: an airy whoosh whose filter and pitch fall as the clock rolls back, landing on a soft bell
- * - reveal: a muted pluck for each memory that rises out of the tunnel, climbing the scale
+ * - travel: an airy whoosh whose filter and pitch fall as the clock rolls back, landing on a harp note
+ * - reveal: a harp pluck for each memory that rises out of the tunnel, climbing the scale
  * - fact:   a warm open-fifth swell under a statistic
  * - title / home: the opening swell, and the rising return to the present that resolves on a major chord
  *
@@ -34,6 +35,8 @@ export type RewindAudio = {
 };
 
 /** D major pentatonic across a few octaves (Hz). */
+/** The recorded harp note's pitch (G5). */
+const HARP_HZ = 783.99;
 const SCALE = [146.83, 164.81, 185.0, 220.0, 246.94, 293.66, 329.63, 369.99, 440.0, 493.88, 587.33];
 
 export function createRewindAudio(): RewindAudio | null {
@@ -146,10 +149,17 @@ export function createRewindAudio(): RewindAudio | null {
     return osc;
   }
 
-  /** A soft bell: a fundamental with one quiet inharmonic partial. */
+  // Recorded harp notes (a G5 sample, retuned) run through the same low-pass and hall as the synth voices.
+  const harpBus = ctx.createGain();
+  harpBus.connect(dry);
+  const harpSend = ctx.createGain();
+  harpSend.gain.value = 0.6;
+  harpBus.connect(harpSend).connect(reverb);
+  preloadClips(["harp"]);
+
+  /** A plucked harp note at `frequency`, `at` on the context clock; `gain` is on the old synth scale. */
   function bell(frequency: number, at: number, gain = 0.07) {
-    voice(frequency, at, { attack: 0.006, decay: 2.2, gain, send: 0.7, cutoff: 3200 });
-    voice(frequency * 2.756, at, { attack: 0.004, decay: 0.9, gain: gain * 0.18, send: 0.8, cutoff: 3600 });
+    playClip(ctx, "harp", harpBus, { at: Math.max(0, at - ctx.currentTime), volume: gain * 2.6, rate: frequency / HARP_HZ });
   }
 
   /** Filtered air moving past: the band sweeps from `from` to `to` Hz. */
@@ -222,8 +232,7 @@ export function createRewindAudio(): RewindAudio | null {
     reveal(index, delay) {
       if (!live()) return;
       const t = ctx.currentTime + delay;
-      voice(note(3 + index * 2), t, { type: "triangle", attack: 0.005, decay: 0.55, gain: 0.05, send: 0.45, cutoff: 1600 });
-      voice(note(3 + index * 2) * 2, t, { attack: 0.004, decay: 0.3, gain: 0.012, send: 0.5, cutoff: 2600 });
+      bell(note(3 + index * 2) * 2, t, 0.05);
     },
     fact(delay) {
       if (!live()) return;

@@ -51,6 +51,72 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-19-sounds-steps-chances",
+    date: "2026-12-19",
+    title: "Real sounds, quicker reveals, multi-add steps and custom wheel odds",
+    intro: "Every sound outside the games now uses real recordings. Season Pass reveals are much quicker, you can add many steps at once, delete entries from their menu, and give Spin Wheel choices their own chances.",
+    icon: "sparkles",
+    notice: "Crystal and Typewriter sound packs are gone. If you used one, you now hear Classic.",
+    highlights: [
+      { kind: "improved", feature: "Real sounds", text: "To Do, the shop, Season Pass, cases, the Spin Wheel, achievements, the Inbox, the Vault and the Time Machine now play real recordings. Packs: Classic, Marimba and 8-bit." },
+      { kind: "improved", feature: "Season Pass reveal", text: "Claiming many rewards at once shows them much faster. Click or press a key to show them all at once." },
+      { kind: "new", feature: "Add many steps", text: "Paste several lines into Add step, or use Add multiple, to add one step per line in To Do and entry checklists." },
+      { kind: "new", feature: "Delete from the menu", text: "The ⋯ menu on an entry card can delete the entry (it goes to Recently deleted)." },
+      { kind: "new", feature: "Custom chances", text: "Give any Spin Wheel choice its own chance, like 70% Yes and 30% No. Slices resize to match." },
+    ],
+    details: {
+      improved: [
+        {
+          title: "Real recordings everywhere",
+          body: "The games already used real recordings. Now the rest of Amethyst does too: switch clicks, knocks, cards and clay chips, with a quiet harp for rewards. Everything stays quiet and short.",
+          points: [
+            "To Do: checking, unchecking and adding.",
+            "Shop, cases, Season Pass, achievements and the Inbox.",
+            "Spin Wheel ticks and landing, and the Vault and Time Machine.",
+          ],
+          where: "Everywhere, while Sound effects is on",
+        },
+        {
+          title: "Three sound packs",
+          body: "Classic is the default. Marimba plays a real marimba note on every action, and 8-bit keeps its old-console blips. Crystal and Typewriter were removed; if you used one, you now hear Classic.",
+          where: "Settings → Sound pack",
+          link: { href: "/settings#sound-pack-label-setting", label: "Pick a sound pack" },
+        },
+        {
+          title: "Quicker Season Pass reveals",
+          body: "Rewards now appear much faster. Big claims still take a little longer than small ones, but even a very big claim finishes in about three seconds.",
+          points: ["Click anywhere or press a key to show every reward at once."],
+          where: "Arcade → Season Pass",
+        },
+      ],
+      new: [
+        {
+          title: "Add many steps at once",
+          body: "Paste a list with several lines into Add step and every line becomes a step. Add multiple opens the same editor as multi-add tasks, where you can check and edit lines before adding them.",
+          where: "To Do steps and entry checklists",
+          link: { href: "/tasks", label: "Open To Do" },
+        },
+        {
+          title: "Delete an entry from its menu",
+          body: "Open the ⋯ menu on an entry card and choose Delete entry. You confirm first, and the entry goes to Recently deleted, where you can restore it.",
+          where: "Entry cards and rows",
+        },
+        {
+          title: "Custom Spin Wheel chances",
+          body: "Every choice has a % field. Leave it on Auto for an equal share, or type a chance. Auto choices split whatever is left, and each slice is as big as its chance.",
+          points: ["The chances must add up to 100%. Equal chances in the menu resets them all."],
+          where: "Spin Wheel → choices",
+          link: { href: "/spin-wheel", label: "Open Spin Wheel" },
+        },
+        {
+          title: "Username rules",
+          body: "New usernames are checked for insults, slurs and sexual words, including l33t spellings. Admins can also reset a username that breaks the rules, and that player picks a new one on their next visit.",
+          where: "Settings → Profile",
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-14-collections-bets-limits",
     date: "2026-12-14",
     title: "Big collections fixed, typed bets and uncapped wins",

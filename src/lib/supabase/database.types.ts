@@ -464,13 +464,13 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "preferred_cover_shape": "square" | "portrait","pin_style": "current" | "clean","intro_seen_on": string | null,"settings": NonNullable<Json>,"created_at": string,"display_name": string | null,"avatar_url": string | null,"motto": string | null,"avatar_decoration": string | null,"profile_badge": string | null,"profile_title": string | null,"profile_style": string,"profile_sections": string[],"profile_ambient": string,"profile_pedestal": string | null,"profile_banner": string | null,"profile_frame": string | null,"profile_look": string | null,"id": string,"updated_at": string
+                    "preferred_cover_shape": "square" | "portrait","pin_style": "current" | "clean","intro_seen_on": string | null,"settings": NonNullable<Json>,"created_at": string,"display_name": string | null,"avatar_url": string | null,"motto": string | null,"avatar_decoration": string | null,"profile_badge": string | null,"profile_title": string | null,"profile_style": string,"profile_sections": string[],"profile_ambient": string,"profile_pedestal": string | null,"profile_banner": string | null,"profile_frame": string | null,"profile_look": string | null,"name_reset_at": string | null,"id": string,"updated_at": string
                   }
                   Insert: {
-                    "preferred_cover_shape"?: "square" | "portrait","pin_style"?: "current" | "clean","intro_seen_on"?: string | null,"settings"?: NonNullable<Json>,"created_at"?: string,"display_name"?: string | null,"avatar_url"?: string | null,"motto"?: string | null,"avatar_decoration"?: string | null,"profile_badge"?: string | null,"profile_title"?: string | null,"profile_style"?: string,"profile_sections"?: string[],"profile_ambient"?: string,"profile_pedestal"?: string | null,"profile_banner"?: string | null,"profile_frame"?: string | null,"profile_look"?: string | null,"id": string,"updated_at"?: string
+                    "preferred_cover_shape"?: "square" | "portrait","pin_style"?: "current" | "clean","intro_seen_on"?: string | null,"settings"?: NonNullable<Json>,"created_at"?: string,"display_name"?: string | null,"avatar_url"?: string | null,"motto"?: string | null,"avatar_decoration"?: string | null,"profile_badge"?: string | null,"profile_title"?: string | null,"profile_style"?: string,"profile_sections"?: string[],"profile_ambient"?: string,"profile_pedestal"?: string | null,"profile_banner"?: string | null,"profile_frame"?: string | null,"profile_look"?: string | null,"name_reset_at"?: string | null,"id": string,"updated_at"?: string
                   }
                   Update: {
-                    "preferred_cover_shape"?: "square" | "portrait","pin_style"?: "current" | "clean","intro_seen_on"?: string | null,"settings"?: NonNullable<Json>,"created_at"?: string,"display_name"?: string | null,"avatar_url"?: string | null,"motto"?: string | null,"avatar_decoration"?: string | null,"profile_badge"?: string | null,"profile_title"?: string | null,"profile_style"?: string,"profile_sections"?: string[],"profile_ambient"?: string,"profile_pedestal"?: string | null,"profile_banner"?: string | null,"profile_frame"?: string | null,"profile_look"?: string | null,"id"?: string,"updated_at"?: string
+                    "preferred_cover_shape"?: "square" | "portrait","pin_style"?: "current" | "clean","intro_seen_on"?: string | null,"settings"?: NonNullable<Json>,"created_at"?: string,"display_name"?: string | null,"avatar_url"?: string | null,"motto"?: string | null,"avatar_decoration"?: string | null,"profile_badge"?: string | null,"profile_title"?: string | null,"profile_style"?: string,"profile_sections"?: string[],"profile_ambient"?: string,"profile_pedestal"?: string | null,"profile_banner"?: string | null,"profile_frame"?: string | null,"profile_look"?: string | null,"name_reset_at"?: string | null,"id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -881,6 +881,12 @@ isOneToOne: false
                            },
 "admin_adjust_coins":
 { Args: { "p_request": string,"p_user": string,"p_amount": number,"p_reason": string }; Returns: Json
+                           },
+"admin_reset_username":
+{ Args: { "p_request": string,"p_user": string }; Returns: Json
+                           },
+"username_allowed":
+{ Args: { "p_name": string }; Returns: boolean
                            },
 "admin_set_cosmetic":
 { Args: { "p_request": string,"p_user": string,"p_item": string,"p_owned": boolean }; Returns: Json

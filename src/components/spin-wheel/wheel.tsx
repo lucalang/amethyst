@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { playSound } from "@/components/arcade/sound";
+import { playInterfaceSound } from "@/components/arcade/sound";
 import { reducedMotion } from "@/components/ui/list-drag";
 import { DURATIONS, labelColor, randomUnit, type DurationId, type WheelChoice } from "@/lib/spin-wheel";
 import { cn } from "@/lib/utils";
@@ -17,13 +17,27 @@ const point = (degrees: number, radius: number) => {
 
 const mod = (value: number, by: number) => ((value % by) + by) % by;
 
+/** Where each slice starts and how wide it is, in degrees, from the choices' chances (fractions summing to 1). */
+export function sliceAngles(chances: readonly number[]) {
+  let start = 0;
+  return chances.map((chance) => {
+    const slice = { from: start, size: chance * 360 };
+    start += slice.size;
+    return slice;
+  });
+}
+
 /** The slice under the pointer (top centre) for a wheel turned `rotation` degrees clockwise. */
-export const sliceAt = (rotation: number, count: number) => Math.floor(mod(-rotation, 360) / (360 / count)) % count;
+export function sliceAt(rotation: number, slices: readonly { from: number; size: number }[]) {
+  const angle = mod(-rotation, 360);
+  const index = slices.findIndex((slice) => angle >= slice.from && angle < slice.from + slice.size);
+  return index < 0 ? slices.length - 1 : index;
+}
 
 /**
- * Plays spins. The caller picks the result first (uniformly at random) and passes its index; the animation only
- * turns the wheel so that slice ends under the pointer, landing at a random spot inside it. With reduced motion
- * the wheel jumps straight there and the result is shown at once.
+ * Plays spins. The caller picks the result first (at random, by each choice's chance) and passes its index; the
+ * animation only turns the wheel so that slice ends under the pointer, landing at a random spot inside it. With
+ * reduced motion the wheel jumps straight there and the result is shown at once.
  */
 export function useWheelSpin() {
   const rotorRef = useRef<SVGGElement>(null);
@@ -37,11 +51,12 @@ export function useWheelSpin() {
   const apply = (degrees: number) => rotorRef.current?.setAttribute("transform", `rotate(${degrees.toFixed(3)})`);
 
   const spin = useCallback(
-    ({ index, count, duration, sound, onLand }: { index: number; count: number; duration: DurationId; sound: boolean; onLand: () => void }) => {
-      const slice = 360 / count;
+    ({ index, chances, duration, sound, onLand }: { index: number; chances: readonly number[]; duration: DurationId; sound: boolean; onLand: () => void }) => {
+      const slices = sliceAngles(chances);
+      const count = slices.length;
       // A random spot within the slice, away from its edges, so the result is never ambiguous.
       const within = 0.18 + randomUnit() * 0.64;
-      const target = mod(360 - (index + within) * slice, 360);
+      const target = mod(360 - (slices[index].from + within * slices[index].size), 360);
       const start = rotation.current;
       const { ms, turns } = DURATIONS[duration];
       const end = start + turns * 360 + mod(target - mod(start, 360), 360);
@@ -49,14 +64,14 @@ export function useWheelSpin() {
       if (reducedMotion()) {
         rotation.current = end;
         apply(end);
-        if (sound) playSound("wheelLand");
+        if (sound) playInterfaceSound("wheelLand");
         onLand();
         return;
       }
 
       setSpinning(true);
       const began = performance.now();
-      let lastSlice = sliceAt(start, count);
+      let lastSlice = sliceAt(start, slices);
       let lastTick = 0;
       const step = (now: number) => {
         const t = Math.min(1, (now - began) / ms);
@@ -66,12 +81,12 @@ export function useWheelSpin() {
         const current = start + (end - start) * eased + windUp;
         rotation.current = current;
         apply(current);
-        const under = sliceAt(current, count);
+        const under = sliceAt(current, slices);
         if (under !== lastSlice && count > 1) {
           lastSlice = under;
           if (now - lastTick > 32) {
             lastTick = now;
-            if (sound) playSound("wheelTick", 0.9 + randomUnit() * 0.2);
+            if (sound) playInterfaceSound("wheelTick", 0.9 + randomUnit() * 0.2);
             pointerRef.current?.animate([{ rotate: "-24deg" }, { rotate: "0deg" }], { duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
           }
         }
@@ -82,7 +97,7 @@ export function useWheelSpin() {
         rotation.current = end;
         apply(end);
         setSpinning(false);
-        if (sound) playSound("wheelLand");
+        if (sound) playInterfaceSound("wheelLand");
         onLand();
       };
       frame.current = requestAnimationFrame(step);
@@ -95,6 +110,8 @@ export function useWheelSpin() {
 
 type WheelProps = {
   choices: readonly WheelChoice[];
+  /** Each choice's chance as a fraction; slices are sized to match. */
+  chances: readonly number[];
   colors: readonly string[];
   /** The landed choice to highlight, if the wheel hasn't changed since. */
   winnerId: string | null;
@@ -105,14 +122,15 @@ type WheelProps = {
 };
 
 /** The wheel graphic: slices, readable labels, rim pegs, a glossy hub and a fixed pointer at the top. */
-export const Wheel = memo(function Wheel({ choices, colors, winnerId, rotorRef, pointerRef, spinning, onSpin }: WheelProps) {
+export const Wheel = memo(function Wheel({ choices, chances, colors, winnerId, rotorRef, pointerRef, spinning, onSpin }: WheelProps) {
   const count = choices.length;
-  const slice = count ? 360 / count : 360;
-  // Label size from the slice's width halfway out; tiny slices drop their labels (the list still shows them).
-  const width = count > 1 ? 2 * 58 * Math.sin(Math.PI / count) : 90;
-  const fontSize = Math.min(11, width * 0.5);
-  const showLabels = fontSize >= 3.6;
-  const maxChars = Math.max(3, Math.floor((LABEL_END - HUB - 6) / (fontSize * 0.56)));
+  const slices = sliceAngles(chances);
+  // Label size from each slice's width halfway out; tiny slices drop their labels (the list still shows them).
+  const labelFit = (size: number) => {
+    const width = count > 1 ? 2 * 58 * Math.sin((Math.min(size, 180) * Math.PI) / 360) : 90;
+    const fontSize = Math.min(11, width * 0.5);
+    return { fontSize, show: fontSize >= 3.6, maxChars: Math.max(3, Math.floor((LABEL_END - HUB - 6) / (fontSize * 0.56))) };
+  };
 
   return (
     <div className="spin-wheel relative mx-auto aspect-square w-full max-w-[34rem]">
@@ -145,11 +163,14 @@ export const Wheel = memo(function Wheel({ choices, colors, winnerId, rotorRef, 
             <circle r={R} fill="rgb(255 255 255 / 0.06)" stroke="rgb(255 255 255 / 0.12)" strokeDasharray="4 4" />
           ) : (
             choices.map((choice, index) => {
-              const from = index * slice;
+              const { from, size: slice } = slices[index];
               const to = from + slice;
+              const { fontSize, show: showLabels, maxChars } = labelFit(slice);
               const dim = winnerId !== null && !spinning && choice.id !== winnerId;
+              // A choice that can't win (0%) has no slice; one that always wins fills the wheel.
+              if (slice <= 0) return null;
               const path =
-                count === 1 ? null : `M 0 0 L ${point(from, R)} A ${R} ${R} 0 ${slice > 180 ? 1 : 0} 1 ${point(to, R)} Z`;
+                count === 1 || slice >= 359.999 ? null : `M 0 0 L ${point(from, R)} A ${R} ${R} 0 ${slice > 180 ? 1 : 0} 1 ${point(to, R)} Z`;
               return (
                 <g key={choice.id} className="spin-wheel-slice" data-dim={dim || undefined} data-win={(!spinning && choice.id === winnerId) || undefined}>
                   {path ? (
@@ -180,7 +201,7 @@ export const Wheel = memo(function Wheel({ choices, colors, winnerId, rotorRef, 
           {/* Pegs on the rim at each slice boundary */}
           {count > 1 && count <= 72
             ? choices.map((choice, index) => {
-                const radians = ((index * slice) * Math.PI) / 180;
+                const radians = (slices[index].from * Math.PI) / 180;
                 return <circle key={choice.id} cx={(R + 4.5) * Math.sin(radians)} cy={-(R + 4.5) * Math.cos(radians)} r={1.7} className="fill-white/85" />;
               })
             : null}

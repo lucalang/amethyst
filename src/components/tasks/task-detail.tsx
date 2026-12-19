@@ -8,6 +8,7 @@ import {
   ArrowUp,
   CalendarDays,
   Link2,
+  ListPlus,
   Loader2,
   MoreHorizontal,
   PanelRightClose,
@@ -32,6 +33,7 @@ import { describeDue } from "@/components/workspace/due-date";
 import { InlineNameForm } from "@/components/workspace/inline-name-form";
 import { RoundCheck } from "@/components/workspace/round-check";
 import { SaveStatus, type SaveState } from "@/components/workspace/save-status";
+import { TaskLinesDialog } from "@/components/workspace/task-lines-dialog";
 import { apiFetch } from "@/lib/api-client";
 import { entryPath } from "@/lib/collections";
 import { shiftDate, type Task, type TaskStep } from "@/lib/tasks/model";
@@ -235,6 +237,7 @@ function Steps({ task, steps, onAllDone }: { task: Task; steps: TaskStep[]; onAl
     .sort((a, b) => Number(Boolean(a.completedAt)) - Number(Boolean(b.completedAt)) || a.position - b.position || a.id.localeCompare(b.id));
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bulk, setBulk] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function add(event: React.FormEvent) {
@@ -269,6 +272,13 @@ function Steps({ task, steps, onAllDone }: { task: Task; steps: TaskStep[]; onAl
           ref={inputRef}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          onPaste={(event) => {
+            // Several pasted lines open the multi-add dialog, one step per line.
+            const pasted = event.clipboardData.getData("text");
+            if (pasted.split("\n").filter((line) => line.trim()).length < 2) return;
+            event.preventDefault();
+            setBulk(draft.trim() ? `${draft}\n${pasted}` : pasted);
+          }}
           maxLength={500}
           disabled={busy}
           aria-label={`Add a step to ${task.title}`}
@@ -276,7 +286,35 @@ function Steps({ task, steps, onAllDone }: { task: Task; steps: TaskStep[]; onAl
           className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:font-medium placeholder:text-amethyst focus:placeholder:font-normal focus:placeholder:text-muted-foreground/70 disabled:opacity-60"
         />
         {busy ? <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" /> : null}
+        {!busy && !draft ? (
+          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setBulk("")}>
+            <ListPlus aria-hidden />
+            <span className="hidden sm:inline">Add multiple</span>
+            <span className="sr-only sm:hidden">Add multiple steps</span>
+          </Button>
+        ) : null}
       </form>
+      {bulk !== null ? (
+        <TaskLinesDialog
+          open
+          noun="step"
+          limit={500}
+          initialText={bulk}
+          onOpenChange={(open) => {
+            if (open) return;
+            setBulk(null);
+            setDraft("");
+          }}
+          title="Add multiple steps"
+          description={`One step per line, added to “${task.title}”. Lines starting with “- [x]” are added as completed; list markers are removed.`}
+          confirmLabel="Add steps"
+          onConfirm={(lines) => actions.addSteps(task.id, lines.map((line) => ({ title: line.label, completed: line.checked })))}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            inputRef.current?.focus();
+          }}
+        />
+      ) : null}
       {steps.length > 0 ? (
         <ol aria-label="Steps" className="-mx-1.5">
           {steps.map((step, index) => (

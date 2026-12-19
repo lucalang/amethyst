@@ -44,8 +44,17 @@ export default async function VaultLayout({ children }: { children: ReactNode })
   }
   // Every account needs a username. Nothing else renders until it has one; saving it revalidates this layout.
   if (profile && !ctx.guest && !profile.display_name?.trim()) {
+    // An admin cleared a name that broke the rules: say so instead of the generic welcome.
+    const { data: reset } = await ctx.supabase.from("users").select("name_reset_at").eq("id", ctx.userId).maybeSingle();
     return (
-      <AuthShell title="Pick a username" description="Everyone on Amethyst needs one now. It’s the name other members see on leaderboards and your profile page.">
+      <AuthShell
+        title="Pick a username"
+        description={
+          reset?.name_reset_at
+            ? "An admin reset your username because it broke the name rules: no insults, slurs or sexual names. Pick a new one to keep going."
+            : "Everyone on Amethyst needs one now. It’s the name other members see on leaderboards and your profile page."
+        }
+      >
         <UsernameGate />
       </AuthShell>
     );

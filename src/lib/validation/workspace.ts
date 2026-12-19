@@ -79,6 +79,10 @@ export const updateItemSchema = z
   .refine((value) => Object.values(value).some((field) => field !== undefined), "Nothing to update.");
 
 export const addStepSchema = z.object({ label: itemLabelSchema }).strict();
+/** Several steps at once (pasted lines), appended in order. */
+export const addStepsSchema = z
+  .object({ steps: z.array(z.object({ label: itemLabelSchema, checked: z.boolean() }).strict()).min(1).max(500) })
+  .strict();
 
 export const updateStepSchema = z
   .object({ label: itemLabelSchema.optional(), checked: z.boolean().optional() })

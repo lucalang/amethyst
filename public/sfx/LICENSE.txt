@@ -1,6 +1,6 @@
 Arcade sound effects
 
-1. Recordings (wood-light, pop, bubble, carpet, card-*)
+1. Recordings (wood-light, pop, bubble, carpet, card-*, ui-click-*, ui-knock-*, ui-chip-*)
    Edited (trimmed, levelled, converted) from sound packs by Kenney, www.kenney.nl:
    Impact Sounds, Interface Sounds, UI Audio and Casino Audio.
    License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/

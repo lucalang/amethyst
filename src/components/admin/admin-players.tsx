@@ -45,6 +45,8 @@ function momentFor(action: Record<string, unknown>, player: AdminPlayer | null):
     case "booster":
       if (action.op === "give") return { kind: "surge", kicker: "Boosted openings", title: `+${Number(action.charges).toLocaleString("en")}` };
       return { kind: "fracture", kicker: "Boosted openings", title: action.op === "end" ? "Booster ended" : `−${Number(action.charges).toLocaleString("en")}` };
+    case "username":
+      return { kind: "fracture", kicker: name, title: "Username reset" };
   }
   return undefined;
 }
@@ -245,6 +247,7 @@ function PlayerDetail({ player, change, withdraw, onClose }: { player: AdminPlay
           </div>
         ))}
       </div>
+      <UsernameTool {...tool} />
       <PremiumTool {...tool} />
       <CoinTool {...tool} />
       <CosmeticTool {...tool} />
@@ -363,6 +366,42 @@ function PremiumTool({ player, name, change }: Tool) {
               Grant Premium
             </Button>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Clears a username that breaks the name rules; the player has to pick a new one before anything else loads. */
+function UsernameTool({ player, name, change }: Tool) {
+  const current = player.account?.name ?? null;
+  function reset() {
+    change(
+      "Reset this username?",
+      "Reset username",
+      <p>
+        “{current}” is removed right away. Next time {name} opens Amethyst they have to pick a new username first, and they’re told an admin reset it
+        because it broke the name rules. New names are checked against the word filter.
+      </p>,
+      { action: "username" },
+      () => `Reset the username. ${name} picks a new one on their next visit.`,
+      true,
+    );
+  }
+  return (
+    <div className="dash-step">
+      <span className="dash-label">Username</span>
+      <div className="dash-row">
+        <div className="dash-row-main">
+          <div className="dash-row-text">
+            <p className="dash-row-title">{current ?? "No username yet"}</p>
+            <p className="dash-row-meta">{current ? "Shown on leaderboards and their profile" : "They’ll pick one on their next visit"}</p>
+          </div>
+        </div>
+        <div className="dash-row-actions">
+          <Button variant="outline" size="sm" disabled={!current} onClick={reset}>
+            Reset username
+          </Button>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { warmInterfaceSounds } from "@/components/arcade/sound";
 import { DEFAULT_PIN_STYLE, DEFAULT_SETTINGS, type Preferences } from "@/lib/preferences";
 import { setSfxVolume, setSoundPack } from "@/lib/sfx-volume";
 
@@ -10,6 +11,7 @@ export function SettingsProvider({ value, children }: { value: Preferences; chil
   const { theme, motion, buttonShape, sfxVolume, soundPack } = value;
   useLayoutEffect(() => setSfxVolume(sfxVolume), [sfxVolume]);
   useLayoutEffect(() => setSoundPack(soundPack), [soundPack]);
+  useEffect(() => warmInterfaceSounds(), [soundPack]);
   // Theme and motion CSS keys off <html> (`:root[data-…]`) rather than `:root:has(…)`, which made
   // every DOM change re-check the whole page. AppShell's inline script sets these before first paint.
   useLayoutEffect(() => {

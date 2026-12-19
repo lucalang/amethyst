@@ -39,6 +39,8 @@ const TAKES = {
   reels: 1, "reel-stop": 2, "lose-soft": 1, "win-small": 1, "win-big": 1, "win-mega": 1, jackpot: 1,
   // Reaching the top of Towers: the one loud exception, chosen by hand.
   "towers-summit-short": 1,
+  // The interface (Kenney CC0, darkened): real switch clicks, light knocks and clay chips.
+  "ui-click": 4, "ui-knock": 5, "ui-chip": 3,
 } as const;
 
 type Clip = keyof typeof TAKES;
@@ -302,6 +304,51 @@ const CASINO_VOICES: Partial<Record<SlotSound, Voice>> = {
   summit: [layer("towers-summit-short", 0.42, { fixed: true, fade: 0.04 })],
 };
 
+/**
+ * The interface outside the games (to-dos, shop, Season Pass, cases, spin wheel, achievements), per recorded sound
+ * pack. Classic is tactile: switch clicks, knocks, cards and clay chips, with a quiet harp only for rewards. Marimba
+ * puts a real marimba note on everything. Names a pack leaves out use the shared game voice, then the synth.
+ */
+export type RecordedPack = "classic" | "marimba";
+const INTERFACE_VOICES: Record<RecordedPack, Voices> = {
+  classic: {
+    check: [layer("ui-click", 0.24), layer("harp", 0.08, { tuned: true, rate: 1.5, delay: 0.015 })],
+    uncheck: [layer("ui-click", 0.18, { rate: 0.8 })],
+    add: [layer("ui-knock", 0.24), layer("paper-touch", 0.08, { delay: 0.01 })],
+    tick: [layer("wood-light", 0.1, { rate: 1.9 })],
+    coin: [layer("ui-chip", 0.2)],
+    purchase: [layer("ui-chip", 0.22), layer("ui-chip", 0.15, { rate: 0.9, delay: 0.07 }), phrase("harp-up", 0.13, 0.1)],
+    equip: [layer("card-place", 0.22), layer("ui-click", 0.12, { delay: 0.03 })],
+    claim: [layer("card-slide", 0.12), phrase("harp-up", 0.17, 0.04)],
+    reveal: [layer("card-fan", 0.18, { rate: 1.3 })],
+    unlock: [layer("ui-click", 0.16, { rate: 0.7 }), phrase("harp-win", 0.17, 0.05)],
+    crack: [layer("clay", 0.22)],
+    invalid: [layer("dull", 0.22), layer("dull", 0.16, { rate: 0.88, delay: 0.1 })],
+    power: [phrase("harp-up", 0.17)],
+    record: [phrase("harp-win", 0.22)],
+    wheelTick: [layer("peg", 0.12)],
+    wheelLand: [phrase("harp-win", 0.2)],
+  },
+  marimba: {
+    check: [layer("ui-click", 0.12), layer("marimba", 0.18, { tuned: true })],
+    uncheck: [layer("marimba", 0.13, { tuned: true, rate: 0.75 })],
+    add: [layer("marimba", 0.16, { tuned: true, rate: 1.5 }), layer("ui-knock", 0.1)],
+    tick: [layer("wood-light", 0.1, { rate: 1.9 })],
+    coin: [phrase("marimba-up", 0.15)],
+    purchase: [layer("ui-chip", 0.13), phrase("marimba-up", 0.19, 0.03)],
+    equip: [layer("card-place", 0.12), layer("marimba", 0.17, { tuned: true })],
+    claim: [phrase("marimba-win", 0.2)],
+    reveal: [layer("card-fan", 0.14, { rate: 1.3 }), layer("marimba", 0.1, { tuned: true, rate: 2, delay: 0.04 })],
+    unlock: [phrase("marimba-win", 0.2)],
+    crack: [layer("clay", 0.2)],
+    invalid: [layer("dull", 0.18), layer("marimba", 0.12, { fixed: true, rate: 0.6, delay: 0.05 })],
+    power: [phrase("marimba-up", 0.18)],
+    record: [phrase("marimba-win", 0.22)],
+    wheelTick: [layer("peg", 0.12)],
+    wheelLand: [phrase("marimba-win", 0.2)],
+  },
+};
+
 const buffers = new Map<string, AudioBuffer | Promise<AudioBuffer | null> | null>();
 
 /** A clip's decoded audio: ready, on its way, or null when it can't be loaded. Decoding needs no player action. */
@@ -445,6 +492,48 @@ function playVoice(ctx: AudioContext, voice: Voice, pitch: number, level: number
 export function playSampled(ctx: AudioContext, name: SoundName, game: string | null, pitch: number, level: number) {
   const voice = voiceOf(name, game);
   return voice ? playVoice(ctx, voice, pitch, level) : false;
+}
+
+/** Plays an interface effect in a recorded pack; false when the pack has no recording for it (or it can't load). */
+export function playInterfaceSampled(ctx: AudioContext, name: SoundName, pack: RecordedPack, pitch: number, level: number) {
+  const voice = INTERFACE_VOICES[pack][name] ?? SHARED[name];
+  return voice ? playVoice(ctx, voice, pitch, level) : false;
+}
+
+/** Fetches a recorded pack's interface clips (a few dozen kilobytes), so the first click already has its sound. */
+export function preloadInterfaceSounds(pack: RecordedPack) {
+  preload(Object.values(INTERFACE_VOICES[pack]));
+}
+
+export type ClipName = Clip;
+
+/**
+ * One take of a clip, for the scored scenes with their own audio graph (the Vault, the admin tools, the Inbox):
+ * starts `at` seconds from now into `into`. `boost` makes up for a quieter master than the games'. Silent when the
+ * clip isn't there in time.
+ */
+export function playClip(ctx: AudioContext, clip: Clip, into: AudioNode, { at = 0, volume = 0.2, rate = 1, boost = 1 } = {}) {
+  const buffer = load(pickTake(clip));
+  if (buffer === null) return;
+  const asked = performance.now();
+  const start = (audio: AudioBuffer | null) => {
+    if (!audio || ctx.state === "closed" || performance.now() - asked > LATE_MS) return;
+    const source = ctx.createBufferSource();
+    source.buffer = audio;
+    source.playbackRate.value = Math.min(4, Math.max(0.25, rate * (0.98 + Math.random() * 0.04)));
+    const gain = ctx.createGain();
+    gain.gain.value = loudness(volume) * boost;
+    source.connect(gain).connect(into);
+    source.start(ctx.currentTime + at);
+    source.onended = () => gain.disconnect();
+  };
+  if (buffer instanceof Promise) void buffer.then(start);
+  else start(buffer);
+}
+
+/** Fetches the given clips ahead of time. */
+export function preloadClips(clips: readonly Clip[]) {
+  preload([clips.map((clip) => ({ clip, volume: 0 }))]);
 }
 
 /** The same for the casino games. */

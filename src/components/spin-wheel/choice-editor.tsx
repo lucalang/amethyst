@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowDownAZ, Eraser, GripVertical, ListPlus, MoreHorizontal, Paintbrush, Pencil, Shuffle, X } from "lucide-react";
+import { ArrowDownAZ, Eraser, GripVertical, ListPlus, MoreHorizontal, Paintbrush, Pencil, Percent, Shuffle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -15,8 +15,11 @@ import { DropSlot, sortRowClass, useListDrag } from "@/components/ui/list-drag";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  formatChance,
+  MAX_CHANCE,
   MAX_CHOICE_LENGTH,
   MAX_CHOICES,
+  MIN_CHANCE,
   newChoiceId,
   PALETTES,
   parseChoiceLines,
@@ -28,6 +31,9 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   choices: WheelChoice[];
+  /** Each choice's effective chance as a fraction. */
+  chances: readonly number[];
+  oddsProblem: string | null;
   colors: readonly string[];
   palette: PaletteId;
   disabled: boolean;
@@ -47,7 +53,7 @@ function relocate(list: WheelChoice[], id: string, target: number) {
 }
 
 /** Edit a wheel's choices: add or paste lines, rename inline, recolor, reorder (drag or keys) and remove. */
-export function ChoiceEditor({ choices, colors, palette, disabled, onChange }: Props) {
+export function ChoiceEditor({ choices, chances, oddsProblem, colors, palette, disabled, onChange }: Props) {
   const [draft, setDraft] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -158,6 +164,12 @@ export function ChoiceEditor({ choices, colors, palette, disabled, onChange }: P
               >
                 <Paintbrush aria-hidden /> Use palette colors
               </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!choices.some((choice) => choice.chance != null)}
+                onSelect={() => change(choices.map(withoutChance), "Every choice has the same chance again.")}
+              >
+                <Percent aria-hidden /> Equal chances
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => change([], "All choices cleared. Discard changes to get them back.")}>
                 <Eraser aria-hidden /> Clear all choices
@@ -214,6 +226,17 @@ export function ChoiceEditor({ choices, colors, palette, disabled, onChange }: P
                     disabled={disabled}
                     onCommit={(label) => onChange(choices.map((item) => (item.id === choice.id ? { ...item, label } : item)))}
                   />
+                  <ChanceInput
+                    choice={choice}
+                    effective={(chances[index] ?? 0) * 100}
+                    disabled={disabled}
+                    onCommit={(chance) =>
+                      change(
+                        choices.map((item) => (item.id !== choice.id ? item : chance === null ? withoutChance(item) : { ...item, chance })),
+                        chance === null ? `${choice.label} back on Auto.` : `${choice.label}: ${formatChance(chance)}% chance.`,
+                      )
+                    }
+                  />
                   <Button
                     id={`choice-${choice.id}-remove`}
                     type="button"
@@ -235,6 +258,11 @@ export function ChoiceEditor({ choices, colors, palette, disabled, onChange }: P
       ) : (
         <p className="ui-empty px-4 py-5 text-center text-xs text-muted-foreground">No choices yet. Add at least two to spin.</p>
       )}
+      {choices.length > 1 ? (
+        <p role={oddsProblem ? "alert" : undefined} className={cn("text-[11px]", oddsProblem ? "text-rose" : "text-muted-foreground")}>
+          {oddsProblem ?? "Type a % next to a choice to change its chance. Choices on Auto share what’s left evenly."}
+        </p>
+      ) : null}
 
       <div className="space-y-1.5">
         <label htmlFor={addId} className="text-xs font-medium text-muted-foreground">
@@ -280,6 +308,71 @@ export function ChoiceEditor({ choices, colors, palette, disabled, onChange }: P
       </p>
       <TextEditDialog open={textOpen} onOpenChange={setTextOpen} choices={choices} onApply={(next) => change(next, `List updated: ${next.length} choices.`)} />
     </div>
+  );
+}
+
+const withoutChance = ({ chance: _chance, ...choice }: WheelChoice): WheelChoice => choice;
+
+/**
+ * A choice's chance in percent. On Auto it shows the share it gets now (dimmed); typing a number fixes it, and clearing
+ * the field puts it back on Auto. Saved on Enter or when leaving the field.
+ */
+function ChanceInput({ choice, effective, disabled, onCommit }: { choice: WheelChoice; effective: number; disabled: boolean; onCommit: (chance: number | null) => void }) {
+  const custom = choice.chance ?? null;
+  const [value, setValue] = useState("");
+  const [editing, setEditing] = useState(false);
+  const cancelled = useRef(false);
+
+  function commit() {
+    setEditing(false);
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
+    const text = value.replace(",", ".").replace("%", "").trim();
+    if (!text) {
+      if (custom !== null) onCommit(null);
+      return;
+    }
+    const number = Number(text);
+    if (!Number.isFinite(number)) return;
+    const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, Math.round(number * 10) / 10));
+    if (chance !== custom) onCommit(chance);
+  }
+
+  return (
+    <label
+      title={custom === null ? "Auto: shares what's left evenly. Type a % to set it." : "Custom chance. Clear it to go back to Auto."}
+      className={cn(
+        "flex h-8 w-[4.25rem] shrink-0 items-center rounded-md border px-1.5 text-xs tabular-nums transition-colors focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30",
+        custom === null ? "border-transparent text-muted-foreground hover:border-border" : "border-amethyst/40 bg-amethyst/10 text-amethyst",
+        disabled && "opacity-60",
+      )}
+    >
+      <input
+        value={editing ? value : custom === null ? "" : formatChance(custom)}
+        placeholder={formatChance(effective)}
+        inputMode="decimal"
+        maxLength={5}
+        disabled={disabled}
+        aria-label={`Chance for ${choice.label}, in percent${custom === null ? `. Auto, now ${formatChance(effective)}%` : ""}`}
+        className="w-full min-w-0 bg-transparent text-right outline-none placeholder:text-muted-foreground/80"
+        onFocus={() => {
+          setValue(custom === null ? "" : formatChance(custom));
+          setEditing(true);
+        }}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Escape") {
+            cancelled.current = true;
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      <span aria-hidden className="pl-0.5">%</span>
+    </label>
   );
 }
 

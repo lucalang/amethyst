@@ -54,6 +54,8 @@ export const playerActionSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.literal("cosmetic"), id: z.uuid(), item: slug, owned: z.boolean() }),
   z.strictObject({ action: z.literal("booster"), id: z.uuid(), booster: slug, op: z.enum(["give", "take", "end"]), charges: z.number().int().min(1).max(10_000).nullable() }),
+  // Clears a name that breaks the rules; the player must pick a new one before anything else loads.
+  z.strictObject({ action: z.literal("username"), id: z.uuid() }),
 ]);
 
 export type PlayerActionResult = { status: "done" | "repeat" | "unchanged"; balance?: number; refund?: number };

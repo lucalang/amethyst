@@ -27,8 +27,10 @@ import {
   MIN_SPIN_CHOICES,
   PALETTE_IDS,
   PALETTES,
-  randomIndex,
+  chanceProblem,
+  choiceChances,
   sameContent,
+  weightedIndex,
   sliceColors,
   starterWheel,
   type DurationId,
@@ -96,7 +98,10 @@ export function SpinWheelStudio({ initialWheels, initialId }: { initialWheels: S
   const dirty = saved ? !sameContent(draft, saved) : fresh ? !sameContent(draft, fresh) : true;
   const unsaved = !saved || dirty;
   const colors = useMemo(() => sliceColors(draft.choices, draft.settings.palette), [draft.choices, draft.settings.palette]);
-  const canSpin = draft.choices.length >= MIN_SPIN_CHOICES;
+  const chances = useMemo(() => choiceChances(draft.choices), [draft.choices]);
+  const oddsProblem = chanceProblem(draft.choices);
+  const customOdds = draft.choices.some((choice) => choice.chance != null);
+  const canSpin = draft.choices.length >= MIN_SPIN_CHOICES && !oddsProblem;
   const winnerId = result && draft.choices.some((choice) => choice.id === result.id) ? result.id : null;
   const resultStillOnWheel = winnerId !== null;
 
@@ -172,6 +177,10 @@ export function SpinWheelStudio({ initialWheels, initialId }: { initialWheels: S
     if (!name) {
       toast.error("Give the wheel a name before saving.");
       document.getElementById(nameId)?.focus();
+      return;
+    }
+    if (oddsProblem) {
+      toast.error(oddsProblem);
       return;
     }
     if (saved && !dirty) return;
@@ -257,8 +266,8 @@ export function SpinWheelStudio({ initialWheels, initialId }: { initialWheels: S
   function doSpin() {
     if (spinLock.current || spinning || !canSpin) return;
     spinLock.current = true;
-    // The result is decided here, uniformly at random, before anything moves.
-    const index = randomIndex(draft.choices.length);
+    // The result is decided here, at random by each choice's chance, before anything moves.
+    const index = weightedIndex(chances);
     const choice = draft.choices[index];
     const landed: Result = { id: choice.id, label: choice.label, color: colors[index], spin: ++spinCount.current };
     setResult(null);
@@ -267,7 +276,7 @@ export function SpinWheelStudio({ initialWheels, initialId }: { initialWheels: S
     setStatus("Spinning…");
     spin({
       index,
-      count: draft.choices.length,
+      chances,
       duration: draft.settings.duration,
       sound: draft.settings.sound,
       onLand: () => {
@@ -342,6 +351,7 @@ export function SpinWheelStudio({ initialWheels, initialId }: { initialWheels: S
 
         <Wheel
           choices={draft.choices}
+          chances={chances}
           colors={colors}
           winnerId={winnerId}
           rotorRef={rotorRef}
@@ -370,11 +380,13 @@ export function SpinWheelStudio({ initialWheels, initialId }: { initialWheels: S
             {spinning ? "Spinning…" : result ? "Spin again" : "Spin"}
           </Button>
           {!canSpin ? (
-            <p id={`${nameId}-spin-help`} className="text-xs text-muted-foreground">
-              Add at least {MIN_SPIN_CHOICES} choices to spin.
+            <p id={`${nameId}-spin-help`} className={cn("text-xs", oddsProblem ? "text-rose" : "text-muted-foreground")}>
+              {draft.choices.length < MIN_SPIN_CHOICES ? `Add at least ${MIN_SPIN_CHOICES} choices to spin.` : oddsProblem}
             </p>
           ) : (
-            <p className="text-[11px] text-muted-foreground">Every choice has the same chance. You can also click the wheel.</p>
+            <p className="text-[11px] text-muted-foreground">
+              {customOdds ? "Custom chances: each slice is sized to its chance." : "Every choice has the same chance."} You can also click the wheel.
+            </p>
           )}
         </div>
 
@@ -529,6 +541,8 @@ export function SpinWheelStudio({ initialWheels, initialId }: { initialWheels: S
 
             <ChoiceEditor
               choices={draft.choices}
+              chances={chances}
+              oddsProblem={oddsProblem}
               colors={colors}
               palette={draft.settings.palette}
               disabled={spinning}

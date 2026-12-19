@@ -9,6 +9,8 @@ import * as z from "zod";
 export const MAX_WHEELS = 100;
 export const MAX_CHOICES = 100;
 export const MAX_CHOICE_LENGTH = 80;
+export const MIN_CHANCE = 0.1;
+export const MAX_CHANCE = 99.9;
 export const MAX_WHEEL_NAME = 80;
 export const MIN_SPIN_CHOICES = 2;
 
@@ -44,6 +46,8 @@ export const choiceSchema = z
       .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), "Choices can't contain control characters."),
     /** A custom slice color, or null to follow the palette. */
     color: z.string().regex(HEX, "Colors must be hex, like #a855f7.").nullable(),
+    /** A custom chance in percent; absent or null shares what's left evenly with the other "Auto" choices. */
+    chance: z.number().min(MIN_CHANCE, `Chances must be at least ${MIN_CHANCE}%.`).max(MAX_CHANCE, `Chances can be at most ${MAX_CHANCE}%.`).nullable().optional(),
   })
   .strict();
 
@@ -62,7 +66,13 @@ export const wheelNameSchema = z
   .max(MAX_WHEEL_NAME, `Names can be at most ${MAX_WHEEL_NAME} characters.`)
   .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), "Names can't contain control characters.");
 
-const choicesSchema = z.array(choiceSchema).max(MAX_CHOICES, `A wheel can hold at most ${MAX_CHOICES} choices.`);
+const choicesSchema = z
+  .array(choiceSchema)
+  .max(MAX_CHOICES, `A wheel can hold at most ${MAX_CHOICES} choices.`)
+  .superRefine((choices, ctx) => {
+    const problem = chanceProblem(choices);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
+  });
 
 export const createWheelSchema = z.object({ name: wheelNameSchema, choices: choicesSchema, settings: settingsSchema }).strict();
 
@@ -128,6 +138,46 @@ export function randomIndex(count: number): number {
     crypto.getRandomValues(buffer);
     if (buffer[0] < limit) return buffer[0] % count;
   }
+}
+
+const sumChances = (choices: readonly WheelChoice[]) => choices.reduce((sum, choice) => sum + (choice.chance ?? 0), 0);
+const isAuto = (choice: WheelChoice) => choice.chance === null || choice.chance === undefined;
+
+/** "12.5" or "40": a percentage for display, at most one decimal. */
+export const formatChance = (percent: number) => `${Math.round(percent * 10) / 10}`;
+
+/** Why the custom chances can't work, or null. Without custom chances every choice is equally likely. */
+export function chanceProblem(choices: readonly WheelChoice[]): string | null {
+  if (!choices.some((choice) => !isAuto(choice))) return null;
+  const fixed = sumChances(choices);
+  const auto = choices.filter(isAuto).length;
+  if (fixed > 100 + 1e-6) return `Custom chances add up to ${formatChance(fixed)}%, more than 100%.`;
+  if (auto === 0 && Math.abs(fixed - 100) > 1e-6) return `Chances add up to ${formatChance(fixed)}%. Make them total 100%, or set one back to Auto.`;
+  if (auto > 0 && fixed >= 100 - 1e-6) return "Custom chances already reach 100%, so choices on Auto could never win.";
+  return null;
+}
+
+/** Each choice's chance as a fraction (they sum to 1): custom percentages where set, the rest split evenly. */
+export function choiceChances(choices: readonly WheelChoice[]): number[] {
+  if (!choices.length) return [];
+  const auto = choices.filter(isAuto).length;
+  const rest = Math.max(0, 100 - sumChances(choices));
+  const raw = choices.map((choice) => choice.chance ?? (auto ? rest / auto : 0));
+  const total = raw.reduce((sum, value) => sum + value, 0);
+  return total > 0 ? raw.map((value) => value / total) : choices.map(() => 1 / choices.length);
+}
+
+/** A random index where index i comes up with probability `chances[i]` (fractions summing to 1). */
+export function weightedIndex(chances: readonly number[]): number {
+  const roll = randomUnit();
+  let edge = 0;
+  for (let index = 0; index < chances.length; index += 1) {
+    edge += chances[index];
+    if (roll < edge) return index;
+  }
+  // Rounding can leave the last edge a hair under 1: fall back to the last choice that can win.
+  for (let index = chances.length - 1; index >= 0; index -= 1) if (chances[index] > 0) return index;
+  return 0;
 }
 
 /** A uniform random number in [0, 1), from crypto randomness. */

@@ -175,6 +175,12 @@ export function ChecklistEditor({
       setSteps(item.id, (steps) => [...steps, result.value.step]);
       return { ok: true };
     },
+    async addSteps(item, steps) {
+      const result = await run("Steps not added", () => apiFetch<{ steps: ChecklistStep[] }>(`/api/items/${item.id}/steps`, { method: "POST", json: { steps } }));
+      if (!result.ok) return result;
+      setSteps(item.id, (current) => [...current, ...result.value.steps]);
+      return { ok: true };
+    },
     async patchStep(item, step, patch) {
       const apply = (values: { label?: string; checked?: boolean }) =>
         setSteps(item.id, (steps) => steps.map((candidate) => (candidate.id === step.id ? { ...candidate, ...values } : candidate)));

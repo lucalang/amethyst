@@ -12,15 +12,15 @@ import { errorMessage } from "./client-utils";
 
 const PREVIEW_LIMIT = 6;
 
-function problemFor(tasks: TaskInput[]): string | null {
-  if (tasks.length > MAX_TASKS_PER_ADD) return `Add up to ${MAX_TASKS_PER_ADD.toLocaleString("en")} tasks at a time. Split this addition into smaller parts.`;
+function problemFor(tasks: TaskInput[], noun: string, limit: number): string | null {
+  if (tasks.length > limit) return `Add up to ${limit.toLocaleString("en")} ${noun}s at a time. Split this addition into smaller parts.`;
   const index = tasks.findIndex((task) => !itemLabelSchema.safeParse(task.label).success);
-  if (index >= 0) return `Task ${index + 1}: ${itemLabelSchema.safeParse(tasks[index].label).error?.issues[0]?.message ?? "Check this title."}`;
+  if (index >= 0) return `${noun[0].toUpperCase()}${noun.slice(1)} ${index + 1}: ${itemLabelSchema.safeParse(tasks[index].label).error?.issues[0]?.message ?? "Check this title."}`;
   return null;
 }
 
 /**
- * Paste or type several lines and turn each non-empty line into a task.
+ * Paste or type several lines and turn each non-empty line into a task (or a step: `noun`).
  * `onConfirm` returns an error message to keep the dialog (and the text) open.
  */
 export function TaskLinesDialog({
@@ -33,7 +33,11 @@ export function TaskLinesDialog({
   onCloseAutoFocus,
   prepend = false,
   initialText = "",
+  noun = "task",
+  limit = MAX_TASKS_PER_ADD,
 }: {
+  noun?: "task" | "step";
+  limit?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -52,7 +56,8 @@ export function TaskLinesDialog({
   const retry = useRef<{ signature: string; id: string } | null>(null);
   const submitting = useRef(false);
   const tasks = useMemo(() => parseTaskLines(text), [text]);
-  const problem = problemFor(tasks);
+  const problem = problemFor(tasks, noun, limit);
+  const nouns = `${noun}s`;
   const completed = tasks.filter((task) => task.checked).length;
 
   function close(next: boolean) {
@@ -82,7 +87,7 @@ export function TaskLinesDialog({
         if (retry.current?.signature !== signature) retry.current = { signature, id: crypto.randomUUID() };
         const failure = await onConfirm(batch, retry.current.id);
         if (failure) {
-          setError(`${saved.toLocaleString("en")} of ${total.toLocaleString("en")} tasks confirmed saved. ${failure} Retry to safely finish the remaining tasks.`);
+          setError(`${saved.toLocaleString("en")} of ${total.toLocaleString("en")} ${nouns} confirmed saved. ${failure} Retry to safely finish the remaining ${nouns}.`);
           return;
         }
         retry.current = null;
@@ -94,7 +99,7 @@ export function TaskLinesDialog({
       submitting.current = false;
       close(false);
     } catch (caught) {
-      setError(`${saved.toLocaleString("en")} of ${total.toLocaleString("en")} tasks confirmed saved. ${errorMessage(caught)} Retry to safely finish the remaining tasks.`);
+      setError(`${saved.toLocaleString("en")} of ${total.toLocaleString("en")} ${nouns} confirmed saved. ${errorMessage(caught)} Retry to safely finish the remaining ${nouns}.`);
     } finally {
       submitting.current = false;
       setPending(false);
@@ -125,7 +130,7 @@ export function TaskLinesDialog({
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor={`${id}-lines`} className="text-xs font-medium text-muted-foreground">Paste or type one task per line</Label>
+            <Label htmlFor={`${id}-lines`} className="text-xs font-medium text-muted-foreground">Paste or type one {noun} per line</Label>
             <Textarea
               id={`${id}-lines`}
               value={text}
@@ -146,12 +151,14 @@ export function TaskLinesDialog({
             />
           </div>
           <div id={`${id}-summary`} aria-live="polite" className="min-w-0 space-y-2">
-            <p className="text-xs text-muted-foreground">Up to {MAX_TASKS_PER_ADD.toLocaleString("en")} tasks per addition, saved in batches of {MAX_ITEMS_PER_REQUEST}.</p>
-            {progress ? <p role="status" className="text-sm tabular-nums">{progress.saved.toLocaleString("en")} of {progress.total.toLocaleString("en")} tasks saved{pending ? "..." : "."}</p> : null}
+            <p className="text-xs text-muted-foreground">
+              Up to {limit.toLocaleString("en")} {nouns} per addition{limit > MAX_ITEMS_PER_REQUEST ? `, saved in batches of ${MAX_ITEMS_PER_REQUEST}` : ""}.
+            </p>
+            {progress ? <p role="status" className="text-sm tabular-nums">{progress.saved.toLocaleString("en")} of {progress.total.toLocaleString("en")} {nouns} saved{pending ? "..." : "."}</p> : null}
             <p className={cn("text-xs", tasks.length ? "text-foreground/85" : "text-muted-foreground")}>
               {tasks.length === 0
                 ? "Nothing to add yet. Blank lines are skipped."
-                : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} will be added${completed ? ` (${completed} already completed)` : ""}.`}
+                : `${tasks.length} ${tasks.length === 1 ? noun : nouns} will be added${completed ? ` (${completed} already completed)` : ""}.`}
             </p>
             {tasks.length > 0 && !problem ? (
               <ul className="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2">

@@ -30,6 +30,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if ("response" in parsed) return parsed.response;
 
   const body = parsed.data;
+  if (body.action === "username") {
+    const { data, error } = await ctx.supabase.rpc("admin_reset_username", { p_request: body.id, p_user: id });
+    if (error) return dbError(error, "The username couldn’t be reset. Nothing was changed.");
+    return jsonResponse(data);
+  }
   // Giving goes to the player's Inbox and lands when they claim it; taking away stays immediate.
   const gift =
     body.action === "premium" && body.premium

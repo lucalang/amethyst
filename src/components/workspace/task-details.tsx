@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, CalendarDays, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, ListPlus, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ImagePickButton } from "@/components/editor/image-pick-button";
 import type { LiveMarkdownEditorHandle } from "@/components/editor/live-markdown-editor";
@@ -16,6 +16,7 @@ import { addDays, describeDue } from "./due-date";
 import { RoundCheck } from "./round-check";
 import { SaveStatus, type SaveState } from "./save-status";
 import { InlineNameForm } from "./inline-name-form";
+import { TaskLinesDialog } from "./task-lines-dialog";
 
 export type TaskPatch = Partial<Pick<ChecklistItem, "label" | "checked" | "notes" | "starred" | "dueDate">>;
 export type Outcome = { ok: true } | { ok: false; message: string };
@@ -23,6 +24,7 @@ export type Outcome = { ok: true } | { ok: false; message: string };
 export type TaskActions = {
   patchItem: (item: ChecklistItem, patch: TaskPatch, failure: string, options?: { revert?: boolean }) => Promise<Outcome>;
   addStep: (item: ChecklistItem, label: string) => Promise<Outcome>;
+  addSteps: (item: ChecklistItem, steps: { label: string; checked: boolean }[]) => Promise<Outcome>;
   patchStep: (item: ChecklistItem, step: ChecklistStep, patch: { label?: string; checked?: boolean }) => Promise<Outcome>;
   removeStep: (item: ChecklistItem, step: ChecklistStep) => void;
   moveStep: (item: ChecklistItem, index: number, delta: number) => void;
@@ -61,6 +63,8 @@ export function TaskDetails({ id, item, today, actions }: { id: string; item: Ch
 function Steps({ item, actions }: { item: ChecklistItem; actions: TaskActions }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bulk, setBulk] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const done = item.steps.filter((step) => step.checked).length;
 
   async function add(event: React.FormEvent) {
@@ -99,15 +103,54 @@ function Steps({ item, actions }: { item: ChecklistItem; actions: TaskActions })
       <form onSubmit={add} className="group/step-add flex min-h-10 items-center gap-3 px-3.5 pb-1">
         <Plus aria-hidden className="size-[1.05rem] shrink-0 text-amethyst transition-transform duration-300 group-hover/step-add:rotate-90" />
         <input
+          ref={inputRef}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          onPaste={(event) => {
+            // Several pasted lines open the multi-add dialog, one step per line.
+            const pasted = event.clipboardData.getData("text");
+            if (pasted.split("\n").filter((line) => line.trim()).length < 2) return;
+            event.preventDefault();
+            setBulk(draft.trim() ? `${draft}\n${pasted}` : pasted);
+          }}
           maxLength={500}
           disabled={busy}
           aria-label={`Add a step to ${item.label}`}
           placeholder={item.steps.length ? "Next step" : "Add step"}
           className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:font-medium placeholder:text-amethyst focus:placeholder:font-normal focus:placeholder:text-muted-foreground/70 disabled:opacity-60"
         />
+        {!busy && !draft ? (
+          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setBulk("")}>
+            <ListPlus aria-hidden />
+            <span className="hidden sm:inline">Add multiple</span>
+            <span className="sr-only sm:hidden">Add multiple steps</span>
+          </Button>
+        ) : null}
       </form>
+      {bulk !== null ? (
+        <TaskLinesDialog
+          open
+          noun="step"
+          limit={500}
+          initialText={bulk}
+          onOpenChange={(open) => {
+            if (open) return;
+            setBulk(null);
+            setDraft("");
+          }}
+          title="Add multiple steps"
+          description={`One step per line, added to “${item.label}”. Lines starting with “- [x]” are added as completed; list markers are removed.`}
+          confirmLabel="Add steps"
+          onConfirm={async (lines) => {
+            const outcome = await actions.addSteps(item, lines.map((line) => ({ label: line.label, checked: line.checked })));
+            return outcome.ok ? null : outcome.message;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            inputRef.current?.focus();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

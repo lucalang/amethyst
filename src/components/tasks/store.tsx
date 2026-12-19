@@ -575,6 +575,18 @@ function useStoreValue(userId: string, initial: TaskChanges) {
         }
       },
 
+      /** Append several steps in order (pasted lines); returns an error message, or null when saved. */
+      async addSteps(taskId: string, steps: { title: string; completed: boolean }[]) {
+        try {
+          const result = await enqueue(() => apiFetch<{ steps: TaskStep[] }>(`/api/tasks/${taskId}/steps`, { method: "POST", json: { steps } }));
+          commit((current) => applyPatch(current, { steps: Object.fromEntries(result.steps.map((step) => [step.id, step])) }));
+          sound("add");
+          return null;
+        } catch (error) {
+          return errorMessage(error);
+        }
+      },
+
       updateStep(id: string, patch: { title?: string; completed?: boolean }) {
         const current = dataRef.current.steps[id];
         if (!current) return Promise.resolve("That step no longer exists.");

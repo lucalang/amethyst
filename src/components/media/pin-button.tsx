@@ -3,14 +3,26 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Expand, ListChecks, MoreHorizontal, Pin, PinOff } from "lucide-react";
+import { ArrowUpRight, Expand, ListChecks, MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuickProgress } from "@/components/media/quick-progress";
 import { useShowcase } from "@/components/showcase/showcase-context";
+import { offerRestore } from "@/components/trash/restore";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { errorMessage } from "@/components/workspace/client-utils";
 import { apiFetch } from "@/lib/api-client";
 import { artworkSrc } from "@/lib/attachments";
+import { TRASH_DAYS } from "@/lib/trash";
 import { cn } from "@/lib/utils";
 
 /** Optimistic pin state for one entry; follows the server value after refreshes. */
@@ -105,7 +117,25 @@ export function PosterMenu({
   const canView = Boolean(showcase && artworkSrc(coverUrl));
   const triggerRef = useRef<HTMLButtonElement>(null);
   const viewing = useRef(false);
+  const router = useRouter();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  async function deleteEntry() {
+    try {
+      const { trashId } = await apiFetch<{ trashId: string | null }>(`/api/entries/${entryId}`, { method: "DELETE" });
+      router.refresh();
+      offerRestore({
+        trashId,
+        message: `Deleted “${title}”`,
+        onRestored: () => router.refresh(),
+      });
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
   return (
+    <>
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
@@ -163,7 +193,33 @@ export function PosterMenu({
             <ArrowUpRight aria-hidden /> Open entry
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => {
+            // The dialog takes focus; don't pull it back to this menu's trigger.
+            viewing.current = true;
+            setDeleteOpen(true);
+          }}
+        >
+          <Trash2 aria-hidden /> Delete entry
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {title}?</AlertDialogTitle>
+          <AlertDialogDescription>The entry and its folders, notes and checklists move to Recently deleted, where you can restore them for {TRASH_DAYS} days.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={() => void deleteEntry()}>
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

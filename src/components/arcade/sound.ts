@@ -8,7 +8,7 @@
 
 import { SOUND_PACK_VOICES } from "@/components/layout/sound-packs";
 import { sfxLevel, soundPack } from "@/lib/sfx-volume";
-import { playSampled } from "./sound-samples";
+import { playInterfaceSampled, playSampled, preloadInterfaceSounds } from "./sound-samples";
 
 /** `attack`: seconds to reach full volume (default 10 ms); `filter`: a lowpass cutoff that warms a tone. */
 type Tone = { freq: number; to?: number; duration: number; type?: OscillatorType; volume?: number; delay?: number; attack?: number; filter?: number };
@@ -408,7 +408,29 @@ function busFor(ctx: AudioContext, name: string): AudioNode {
 
 /** An interface effect in the chosen sound pack's voice (games call `playSound` and keep their own). */
 export function playInterfaceSound(name: SoundName, pitch = 1, pack = soundPack()) {
+  if (pack !== "chiptune") {
+    const level = sfxLevel();
+    if (level <= 0) return;
+    const ctx = audio();
+    if (!ctx || ctx.state === "closed") return;
+    if (playInterfaceSampled(ctx, name, pack, pitch, level)) return;
+  }
   playParts(name, SOUND_PACK_VOICES[pack]?.[name] ?? SOUNDS[name], pitch);
+}
+
+/** Fetches the chosen pack's recordings once, on the first click or key press, so the first sound isn't lost to the download. */
+export function warmInterfaceSounds() {
+  if (typeof window === "undefined") return;
+  const warm = () => {
+    const pack = soundPack();
+    if (pack !== "chiptune" && sfxLevel() > 0) preloadInterfaceSounds(pack);
+  };
+  window.addEventListener("pointerdown", warm, { once: true, capture: true });
+  window.addEventListener("keydown", warm, { once: true, capture: true });
+  return () => {
+    window.removeEventListener("pointerdown", warm, { capture: true });
+    window.removeEventListener("keydown", warm, { capture: true });
+  };
 }
 
 /**
@@ -420,7 +442,11 @@ export function playSound(name: SoundName, pitch = 1, game: string | null = null
   if (level <= 0) return;
   const ctx = audio();
   if (!ctx || ctx.state === "closed") return;
-  if (!playSampled(ctx, name, game, pitch, level)) playParts(name, SOUNDS[name], pitch);
+  if (playSampled(ctx, name, game, pitch, level)) return;
+  // Interface effects inside the Arcade (Season Pass, streaks, the shop) use the chosen pack.
+  const pack = soundPack();
+  if (pack !== "chiptune" && playInterfaceSampled(ctx, name, pack, pitch, level)) return;
+  playParts(name, SOUNDS[name], pitch);
 }
 
 function playParts(name: string, parts: readonly Part[], pitch: number) {

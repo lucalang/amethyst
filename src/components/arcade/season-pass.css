@@ -1075,6 +1075,13 @@ button.sp-card:focus-visible {
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 0 50px -10px var(--rarity), inset 0 1px 0 rgb(255 255 255 / 0.15);
   animation: sp-reveal-pop 0.9s var(--at) cubic-bezier(0.3, 1.5, 0.45, 1) both;
 }
+/* Skipped: every card still waiting lands now, and the summary and buttons follow right away. */
+.sp-reveal[data-skipped] .sp-reveal-card {
+  --at: 0s;
+}
+.sp-reveal[data-skipped] .sp-unlock-rise {
+  animation-delay: 0s;
+}
 .sp-reveal-grid[data-single] .sp-reveal-card {
   width: min(20rem, 100%);
   min-height: 19rem;

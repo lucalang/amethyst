@@ -834,12 +834,12 @@ function SkipDialog({
 }
 
 /**
- * Cards pop one after another, REVEAL_STEP seconds apart. With many rewards the gap shrinks toward REVEAL_MIN_STEP
- * so the whole reveal stays near REVEAL_SPAN seconds, but never so fast that you can't watch each card land.
+ * Cards pop one after another, at most REVEAL_STEP seconds apart. The whole reveal grows with the square root of the
+ * count (about 1 s for 4 cards, 2 s for 16) and never runs past REVEAL_MAX_SPAN. A click or key shows the rest at once.
  */
-const REVEAL_SPAN = 9;
-const REVEAL_STEP = 0.3;
-const REVEAL_MIN_STEP = 0.16;
+const REVEAL_MAX_SPAN = 3;
+const REVEAL_STEP = 0.25;
+const revealStep = (count: number) => Math.min(REVEAL_STEP, Math.min(REVEAL_MAX_SPAN, 0.5 * Math.sqrt(count)) / count);
 /** Only the first cards get their own pop sound; dozens at once would just be noise. */
 const REVEAL_SOUNDS = 12;
 const CARD_SPARKS = Array.from({ length: 10 }, (_, index) => ({ a: `${index * 36 + 18}deg`, d: `${5.5 + (index % 3) * 1.5}rem` }));
@@ -860,14 +860,32 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
 
   const sorted = [...rewards].sort((a, b) => (b.rarity ? rarityRank(b.rarity) : -1) - (a.rarity ? rarityRank(a.rarity) : -1) || a.tier - b.tier);
   const shown = sorted;
-  const step = Math.min(REVEAL_STEP, Math.max(REVEAL_MIN_STEP, REVEAL_SPAN / shown.length));
+  const step = revealStep(shown.length);
+  const [skipped, setSkipped] = useState(false);
   // One pop per card as it lands (timing matches --at in the CSS); rarer cards pop higher.
   const pops = shown.slice(0, REVEAL_SOUNDS).map((reward) => (reward.rarity ? 1 + rarityRank(reward.rarity) * 0.08 : 0.9));
   const startPops = useEffectEvent(() => pops.map((pitch, index) => window.setTimeout(() => sound("reveal", pitch), 400 + index * step * 1000)));
   useEffect(() => {
+    if (skipped) return;
     const timers = startPops();
     return () => timers.forEach((id) => window.clearTimeout(id));
-  }, []);
+  }, [skipped]);
+  // Any click or key (other than the buttons and Escape) lands every remaining card at once.
+  useEffect(() => {
+    if (skipped) return;
+    const skip = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === "Escape") return;
+      if (event.target instanceof Element && event.target.closest("a, button")) return;
+      setSkipped(true);
+    };
+    const scroller = overlay.current;
+    scroller?.addEventListener("pointerdown", skip);
+    window.addEventListener("keydown", skip);
+    return () => {
+      scroller?.removeEventListener("pointerdown", skip);
+      window.removeEventListener("keydown", skip);
+    };
+  }, [skipped]);
   // Cards that land below the screen scroll into view as they arrive, until you scroll yourself.
   const startFollow = useEffectEvent(() => {
     const scroller = overlay.current;
@@ -898,7 +916,7 @@ function RewardReveal({ rewards, profile, samples, onClose }: { rewards: SeasonR
   const doneAt = 0.45 + shown.length * step;
 
   return createPortal(
-    <div ref={overlay} className="sp-reveal" role="dialog" aria-modal="true" aria-labelledby="sp-reveal-title" style={{ "--tone": tone, "--step": `${step}s` } as CSSProperties}>
+    <div ref={overlay} className="sp-reveal" data-skipped={skipped || undefined} role="dialog" aria-modal="true" aria-labelledby="sp-reveal-title" style={{ "--tone": tone, "--step": `${step}s` } as CSSProperties}>
       <span aria-hidden className="sp-reveal-rays" />
       <div className="sp-reveal-content">
         <p className="sp-eyebrow sp-unlock-rise" style={{ "--delay": "0.1s" } as CSSProperties}>

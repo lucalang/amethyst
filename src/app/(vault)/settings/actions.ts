@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireAccount as requireUser } from "@/lib/supabase/auth";
 import { AVATAR_DECORATION_IDS, MAX_PROFILE_BADGES, PROFILE_BADGE_IDS, PROFILE_TITLE_IDS } from "@/lib/cosmetics";
 import { artworkUrl } from "@/lib/validation/entries";
-import { USERNAME_TAKEN, usernameSchema } from "@/lib/validation/username";
+import { USERNAME_BLOCKED, USERNAME_TAKEN, usernameSchema } from "@/lib/validation/username";
 
 export type FormState = { status: "idle" | "success" | "error"; message?: string };
 
@@ -18,7 +18,7 @@ export async function chooseUsername(_prev: FormState & { value?: string }, form
   const parsed = usernameSchema.safeParse(value);
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Pick a username.", value };
   const { error } = await ctx.supabase.from("users").update({ display_name: parsed.data }).eq("id", ctx.userId);
-  if (error) return { status: "error", message: error.code === "23505" ? USERNAME_TAKEN : "Could not save your username. Try again.", value };
+  if (error) return { status: "error", message: error.code === "23505" ? USERNAME_TAKEN : error.hint === "username_blocked" ? USERNAME_BLOCKED : "Could not save your username. Try again.", value };
   revalidatePath("/", "layout");
   return { status: "success" };
 }
@@ -65,6 +65,7 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   const badges = error ? null : await ctx.supabase.rpc("set_profile_badges", { p_badges: parsed.data.profileBadges });
   if (error?.hint === "cosmetic_not_owned" || badges?.error?.hint === "cosmetic_not_owned") return { status: "error", message: "One of those isn't in your collection yet. Decorations come from the Shop; badges and titles from the Vault." };
   if (error?.code === "23505") return { status: "error", message: USERNAME_TAKEN };
+  if (error?.hint === "username_blocked") return { status: "error", message: USERNAME_BLOCKED };
   if (error || badges?.error) return { status: "error", message: "Could not save your profile." };
   revalidatePath("/", "layout");
   return { status: "success", message: "Profile saved." };

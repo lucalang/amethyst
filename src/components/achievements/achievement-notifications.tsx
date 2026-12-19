@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, Coins, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
-import { playSound } from "@/components/arcade/sound";
+import { playInterfaceSound } from "@/components/arcade/sound";
 import { useSettings } from "@/components/layout/settings-context";
 import { Button } from "@/components/ui/button";
 import { AchievementBadge, BADGE_STYLES, badgeVars } from "@/components/achievements/achievement-badge";
@@ -201,7 +201,7 @@ export function AchievementNotifications({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!visible || !activeKey || chimePlayedFor.current === activeKey) return;
     chimePlayedFor.current = activeKey;
-    if (preferences.arcadeSound) playSound("win", 1.08);
+    if (preferences.arcadeSound) playInterfaceSound("unlock");
   }, [visible, activeKey, preferences.arcadeSound]);
 
   useEffect(() => {

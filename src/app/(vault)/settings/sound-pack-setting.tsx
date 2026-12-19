@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { Check, Play } from "lucide-react";
 import { playInterfaceSound } from "@/components/arcade/sound";
+import { preloadInterfaceSounds } from "@/components/arcade/sound-samples";
 import { useSettings } from "@/components/layout/settings-context";
 import { SOUND_PACK_PREVIEW } from "@/components/layout/sound-packs";
 import { Button } from "@/components/ui/button";
@@ -13,8 +14,6 @@ import { useSetting } from "./setting-controls";
 /** A small, static sound "signature" per pack: bar heights (0–1) drawn in the pack's own shape. */
 const SIGNATURES: Record<SoundPackId, number[]> = {
   classic: [0.35, 0.6, 0.85, 0.6, 0.35, 0.2, 0.45, 0.7],
-  crystal: [0.9, 0.55, 0.3, 0.18, 0.75, 0.42, 0.24, 0.12],
-  typewriter: [0.8, 0.1, 0.7, 0.1, 0.85, 0.1, 0.6, 0.95],
   chiptune: [0.25, 0.5, 0.75, 1, 0.25, 0.5, 0.75, 1],
   marimba: [0.7, 0.45, 0.25, 0.65, 0.4, 0.22, 0.6, 0.35],
 };
@@ -28,6 +27,12 @@ export function SoundPackSetting({ value, labelId }: { value: SoundPackId; label
   const [local, update] = useSetting("soundPack", value);
   const step = useRef(0);
   const muted = !arcadeSound || sfxVolume === 0;
+  // Both recorded packs' clips (a few dozen kilobytes), so the first Preview isn't lost to the download.
+  useEffect(() => {
+    if (muted) return;
+    preloadInterfaceSounds("classic");
+    preloadInterfaceSounds("marimba");
+  }, [muted]);
 
   function preview(pack: SoundPackId) {
     if (muted) return;
@@ -38,7 +43,7 @@ export function SoundPackSetting({ value, labelId }: { value: SoundPackId; label
 
   return (
     <div className="space-y-3">
-      <div role="radiogroup" aria-labelledby={labelId} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div role="radiogroup" aria-labelledby={labelId} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
         {SOUND_PACK_IDS.map((pack) => {
           const checked = local === pack;
           const meta = SOUND_PACKS[pack];

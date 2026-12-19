@@ -106,6 +106,10 @@ export const bulkTasksSchema = z
   .refine((value) => value.action === "delete" || (value.patch && Object.values(value.patch).some((field) => field !== undefined)), "Nothing to update.");
 
 export const addStepSchema = z.object({ title: taskTitleSchema }).strict();
+/** Several steps at once (pasted lines), appended in order. */
+export const addStepsSchema = z
+  .object({ steps: z.array(z.object({ title: taskTitleSchema, completed: z.boolean() }).strict()).min(1).max(500) })
+  .strict();
 export const reorderStepsSchema = z.object({ stepIds: z.array(z.uuid()).max(500) }).strict();
 export const updateStepSchema = z
   .object({ title: taskTitleSchema.optional(), completed: z.boolean().optional() })
