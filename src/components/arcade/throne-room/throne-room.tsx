@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
-import { ArrowLeft, Coins } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import type { CoinLeader, CoinLeaderboard } from "@/lib/gambling-stats";
 import type { ThroneScene } from "./throne-scene";
@@ -11,58 +11,36 @@ import "./throne-room.css";
 
 const fmt = (value: number) => value.toLocaleString("en");
 
-function Place({ entry, top, onVisit }: { entry: CoinLeader; top: number; onVisit?: (rank: number) => void }) {
+/** What it takes to climb, under your own name. */
+function climb({ you, top }: CoinLeaderboard) {
+  if (!you) return null;
+  const above = top.find((entry) => entry.rank === you.rank - 1);
+  const next = top.find((entry) => entry.rank === you.rank + 1);
+  if (you.rank === 1) return next ? `${fmt(you.balance - next.balance)} ahead of ${next.name}` : "The throne is yours";
+  if (above) return `${fmt(above.balance - you.balance + 1)} more to overtake ${above.name}`;
+  return `${fmt((top.at(-1)?.balance ?? 0) - you.balance + 1)} more to reach this list`;
+}
+
+function Place({ entry, goal, onVisit }: { entry: CoinLeader; goal: string | null; onVisit?: (rank: number) => void }) {
   return (
     <li className="tr3-place" data-rank={entry.rank} data-you={entry.you || undefined} aria-current={entry.you ? "true" : undefined}>
-      <span className="tr3-place-rank">{entry.rank}</span>
+      <span className="tr3-place-rank">{fmt(entry.rank)}</span>
       <ProfileAvatar name={entry.name} src={null} imageSrc={entry.avatar} decoration={null} className="tr3-place-face" />
       <span className="tr3-place-name">
         <span className="truncate">{entry.name}</span>
-        {entry.you ? <span className="tr3-you">you</span> : null}
+        {entry.you ? <span className="tr3-you">You</span> : null}
       </span>
       <span className="tr3-place-coins">{fmt(entry.balance)}</span>
-      <span aria-hidden className="tr3-place-bar">
-        <span style={{ width: `${top > 0 ? Math.max(0.8, (entry.balance / top) * 100) : 0}%` }} />
-      </span>
+      {entry.you && goal ? <span className="tr3-place-goal">{goal}</span> : null}
       {onVisit ? <button type="button" className="tr3-visit" title={`Go to ${entry.name}`} aria-label={`Go to ${entry.name} in the hall`} onClick={() => onVisit(entry.rank)} /> : null}
     </li>
   );
 }
 
-/** What it takes to climb: always in view under the ranking. */
-function YourPlace({ board }: { board: CoinLeaderboard }) {
-  const { you, top } = board;
-  const above = you && top.find((entry) => entry.rank === you.rank - 1);
-  const next = you && top.find((entry) => entry.rank === you.rank + 1);
-  return (
-    <section aria-label="Your place" className="tr3-yours">
-      <p className="tr3-yours-place">
-        {you ? `You are number ${fmt(you.rank)}` : "You have no coins yet"}
-        {you ? (
-          <span>
-            <Coins aria-hidden className="size-4" />
-            {fmt(you.balance)}
-          </span>
-        ) : null}
-      </p>
-      <p className="tr3-yours-line">
-        {!you ? (
-          "Win some in the Arcade to claim a place in the hall."
-        ) : you.rank === 1 ? (
-          next ? <>The throne is yours. <strong>{next.name}</strong> is {fmt(you.balance - next.balance)} coins behind you.</> : "The throne is yours."
-        ) : above ? (
-          <><strong>{fmt(above.balance - you.balance + 1)}</strong> more coins to overtake <strong>{above.name}</strong>.</>
-        ) : (
-          <>You are {fmt((top.at(-1)?.balance ?? 0) - you.balance + 1)} coins away from this list.</>
-        )}
-      </p>
-    </section>
-  );
-}
-
 /** The Throne Room: the coins leaderboard, set in a treasure hall that fills the page. */
 export function ThroneRoom({ board }: { board: CoinLeaderboard }) {
-  const top = board.top[0]?.balance ?? 0;
+  const goal = climb(board);
+  const { you } = board;
   const royals = useMemo(() => board.top.slice(0, 10), [board.top]);
   const scene = useRef<ThroneScene | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -91,10 +69,11 @@ export function ThroneRoom({ board }: { board: CoinLeaderboard }) {
         </header>
         {board.top.length ? (
           <ol className="tr3-ranking" tabIndex={0} aria-label="Ranking">
-            {board.top.map((entry) => <Place key={entry.rank} entry={entry} top={top} onVisit={entry.rank <= 10 ? visit : undefined} />)}
+            {board.top.map((entry) => <Place key={entry.rank} entry={entry} goal={goal} onVisit={entry.rank <= 10 ? visit : undefined} />)}
+            {you && !board.top.some((entry) => entry.you) ? <Place entry={{ ...you, you: true }} goal={goal} /> : null}
           </ol>
         ) : null}
-        <YourPlace board={board} />
+        {you ? null : <p className="tr3-newcomer">You have no coins yet. Win some in the Arcade to claim a place.</p>}
       </aside>
     </div>
   );

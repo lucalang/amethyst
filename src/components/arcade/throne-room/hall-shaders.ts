@@ -1,6 +1,6 @@
 /** GLSL shared by the hall's materials, its sunbeams and its dust. World space: y up, the throne towards -z. */
 
-/** Direction towards the sun. The same one lit the bake, so the beams meet the baked patches of light. */
+/** Direction towards the moon. The same one lit the bake, so the beams meet the baked patches of light. */
 export const SUN: [number, number, number] = [0.4974, 0.5173, -0.6964];
 
 /**
@@ -101,11 +101,11 @@ void main() {
   beams /= total;
   vec3 color = texture2D(tScene, vUv).rgb;
   float fog = 1.0 - exp(-beams.y * 0.0045);
-  color = mix(color, vec3(0.07, 0.12, 0.22), fog) + vec3(1.0, 0.64, 0.30) * beams.x * 0.0085 + vec3(1.0, 0.52, 0.14) * beams.z * 0.0042;
+  color = mix(color, vec3(0.022, 0.011, 0.045), fog) + vec3(0.46, 0.36, 1.0) * beams.x * 0.0036 + vec3(1.0, 0.50, 0.16) * beams.z * 0.0014;
   gl_FragColor = vec4(color, 1.0);
 }`;
 
-/** After tone mapping: a little more contrast, blue in the shadows, a soft vignette and grain against banding. */
+/** After tone mapping: a little more contrast, violet in the shadows, a soft vignette and grain against banding. */
 export const GRADE = /* glsl */ `
 uniform sampler2D tDiffuse;
 varying vec2 vUv;
@@ -115,10 +115,10 @@ void main() {
   vec2 px = 1.0 / vec2(textureSize(tDiffuse, 0));
   vec3 around = (texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb) * 0.25;
   c = max(vec3(0.0), c + clamp((c - around) * 0.55, -0.06, 0.06));
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.62);
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.68);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, 1.24);
-  c += mix(vec3(-0.010, 0.004, 0.030), vec3(0.016, 0.003, -0.020), smoothstep(0.1, 0.65, l));
+  c = mix(vec3(l), c, 1.2);
+  c += mix(vec3(0.000, -0.003, 0.012), vec3(0.008, 0.002, -0.006), smoothstep(0.1, 0.65, l));
   vec2 q = vUv - 0.5;
   c *= 1.0 - dot(q, q) * 0.75;
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
@@ -140,7 +140,18 @@ void main() {
   vec3 d = normalize(vDir);
   vec3 c = texture2D(tMap, vec2(atan(d.z, d.x) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5)).rgb;
   c *= c;
-  gl_FragColor = vec4(c * c * uMax, 1.0);
+  c *= c * uMax;
+#ifdef NIGHT
+  // Stars and the moon are drawn here, because a panorama is too coarse for them.
+  vec2 sky = vec2(atan(d.z, d.x) * 70.0, asin(clamp(d.y, -1.0, 1.0)) * 90.0);
+  vec2 cell = floor(sky);
+  vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+  float near = length(fract(sky) - 0.25 - 0.5 * dice.xy);
+  c += vec3(0.85, 0.82, 1.0) * smoothstep(0.11, 0.0, near) * pow(dice.z, 7.0) * 3.0 * smoothstep(0.02, 0.25, d.y);
+  float moon = dot(d, normalize(vec3(0.4974, 0.5173, -0.6964)));
+  c += vec3(0.95, 0.92, 1.0) * 5.0 * smoothstep(0.99925, 0.9994, moon) + vec3(0.30, 0.20, 0.80) * pow(max(0.0, moon), 60.0) * 0.5;
+#endif
+  gl_FragColor = vec4(c, 1.0);
 }`;
 
 export const FLAME_VERTEX = /* glsl */ `
@@ -197,7 +208,7 @@ export const DUST = /* glsl */ `
 varying float vLight;
 void main() {
   float d = length(gl_PointCoord - 0.5);
-  gl_FragColor = vec4(vec3(1.0, 0.80, 0.52) * max(0.0, vLight) * smoothstep(0.5, 0.05, d) * 1.1, 1.0);
+  gl_FragColor = vec4(vec3(0.72, 0.64, 1.0) * max(0.0, vLight) * smoothstep(0.5, 0.05, d) * 1.1, 1.0);
 }`;
 
 /** Candle flames: small upright drops of light. */

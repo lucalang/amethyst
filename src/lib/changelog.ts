@@ -54,11 +54,11 @@ const RELEASES: readonly Release[] = [
     id: "2026-12-22-throne-room",
     date: "2026-12-22",
     title: "A new Throne Room",
-    intro: "The Coins leaderboard now fills the whole page: a marble palace buried in treasure, with the full ranking always beside it.",
+    intro: "The Coins leaderboard now fills the whole page: the Amethyst treasury at night, with the full ranking always beside it.",
     icon: "trophy",
     highlights: [
-      { kind: "improved", feature: "Throne Room", text: "A detailed marble hall fills the whole page. You fly in from above and stop in front of the throne." },
-      { kind: "improved", feature: "The ranking", text: "The top 25 are always in view next to the hall, together with your own place and the coins you need to overtake the next player." },
+      { kind: "improved", feature: "Throne Room", text: "A dark marble hall in violet moonlight fills the whole page, with amethyst growing out of the gold. You fly in from above and stop in front of the throne." },
+      { kind: "improved", feature: "The ranking", text: "The top 25 are always in view next to the hall, and follow your colour theme. Your own place stays in view, with the coins you need to overtake the next player." },
       { kind: "new", feature: "The top 10 in the hall", text: "Everyone in the top 10 is there with their profile picture. Ranks 4 to 10 have their own banners with rank, name and coins." },
       { kind: "improved", feature: "Podium", text: "The top three have their rank, name and coins engraved on tablets. Framed portraits stand on the throne and on the silver and bronze plinths." },
       { kind: "improved", feature: "Treasure", text: "Mountains of gold with chests, crowns, swords and gems fill the hall. The piles on the second and third plinths follow each player's coins." },
@@ -67,7 +67,7 @@ const RELEASES: readonly Release[] = [
       improved: [
         {
           title: "A new Throne Room",
-          body: "The hall was built from scratch, with carved arches, dark marble columns, an inlaid floor and a gold throne with its crown. The hall lies in warm shade, with sunbeams on the throne and the glow of the gold.",
+          body: "The hall was built from scratch, with carved arches, dark marble columns, an inlaid floor and a gold throne with its crown. It is night: moonlight falls on the throne through violet haze, and only the treasure and the candles shine warm.",
           points: [
             "On the way in you pass the banners of ranks 10 to 4, then arrive at the podium.",
             "Drag to look around in every direction and scroll to zoom in.",

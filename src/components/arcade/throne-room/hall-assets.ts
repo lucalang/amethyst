@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, NoColorSpace, Rep
  * Loads the hall modelled in Blender: one gzipped binary with every mesh, plus WebP textures and baked light.
  * The folder is versioned so its files can be cached for good; new files need a new folder (see next.config.ts).
  */
-const BASE = "/throne-room/v4/";
+const BASE = "/throne-room/v5/";
 
 /** Where a delta-encoded, byte-planed column of numbers sits: [offset, count, bytes per value]. */
 type Column = [number, number, number];

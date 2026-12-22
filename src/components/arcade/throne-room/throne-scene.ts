@@ -50,7 +50,7 @@ import { BEAMS, CANDLE, CANDLE_VERTEX, COMBINE, DUST, DUST_VERTEX, FLAME, FLAME_
 import { createLook } from "./throne-look";
 
 /**
- * The Throne Room: a sunlit marble hall modelled and lit in Blender. It is a leaderboard: the richest player
+ * The Throne Room: the Amethyst treasury at night, modelled and lit in Blender. It is a leaderboard: the richest player
  * has the throne, second and third stand on silver and bronze plinths, and ranks 4 to 10 have the banners along
  * the way in. Everyone is there with their profile picture. The heaps on the plinths follow the balances.
  */
@@ -193,8 +193,8 @@ function portrait(royal: Royal, [width, height]: readonly [number, number], [x, 
   ctx.arc(x, y, radius, 0, TAU);
   ctx.clip();
   const shade = ctx.createRadialGradient(x, y - radius * 0.4, 0, x, y, radius * 1.2);
-  shade.addColorStop(0, "#8c1c2c");
-  shade.addColorStop(1, "#2c060e");
+  shade.addColorStop(0, "#6a2c96");
+  shade.addColorStop(1, "#1d0a2c");
   ctx.fillStyle = shade;
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   ctx.fillStyle = "#ffd980";
@@ -277,7 +277,7 @@ function embroidery(royal: Royal, [width, height]: readonly [number, number]) {
   });
 }
 
-/** Draws the hall with its depth, gathers the sunbeams at a lower resolution and lays them over the picture. */
+/** Draws the hall with its depth, gathers the moonbeams at a lower resolution and lays them over the picture. */
 class HallPass extends Pass {
   private target: WebGLRenderTarget;
   private beams: WebGLRenderTarget;
@@ -354,7 +354,7 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
   const small = window.matchMedia("(pointer: coarse)").matches || container.clientWidth < 640;
   const light = small || integratedGpu(renderer.getContext());
   renderer.toneMapping = AgXToneMapping;
-  renderer.toneMappingExposure = 0.45;
+  renderer.toneMappingExposure = 0.92;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.domElement.className = "tr3-canvas";
   container.append(renderer.domElement);
@@ -436,11 +436,11 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
 
     const pmrem = new PMREMGenerator(renderer);
     const sphere = keep(new SphereGeometry(60, 48, 32));
-    const panorama = (map: Texture, max: number) => {
+    const panorama = (map: Texture, max: number, night = false) => {
       // Its longitude wraps once, which mipmaps would show as a seam.
       map.generateMipmaps = false;
       map.minFilter = LinearFilter;
-      return keep(new ShaderMaterial({ uniforms: { tMap: { value: map }, uMax: { value: max } }, vertexShader: PANORAMA_VERTEX, fragmentShader: PANORAMA, side: BackSide, depthWrite: false }));
+      return keep(new ShaderMaterial({ defines: night ? { NIGHT: "" } : {}, uniforms: { tMap: { value: map }, uMax: { value: max } }, vertexShader: PANORAMA_VERTEX, fragmentShader: PANORAMA, side: BackSide, depthWrite: false }));
     };
     const reflections = (map: Texture, max: number) => {
       const room = new Scene();
@@ -451,7 +451,7 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
     const seatLight = reflections(probes[1], hall.meta.probe.seat);
     pmrem.dispose();
 
-    const sky = new Mesh(sphere, panorama(probes[2], hall.meta.probe.sky));
+    const sky = new Mesh(sphere, panorama(probes[2], hall.meta.probe.sky, true));
     sky.position.set(0, 4, -12.7);
     sky.renderOrder = -1;
     scene.add(sky);
@@ -460,7 +460,7 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
       new ShaderMaterial({
         uniforms: { tLead: { value: lead } },
         vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: "uniform sampler2D tLead; varying vec2 vUv; void main() { float lead = texture2D(tLead, vUv).r; gl_FragColor = vec4(mix(vec3(0.95, 1.05, 1.2), vec3(0.015), lead), mix(0.45, 1.0, lead)); }",
+        fragmentShader: "uniform sampler2D tLead; varying vec2 vUv; void main() { float lead = texture2D(tLead, vUv).r; gl_FragColor = vec4(mix(vec3(0.07, 0.05, 0.17), vec3(0.004), lead), mix(0.45, 1.0, lead)); }",
         transparent: true,
         depthWrite: false,
         side: 2,
@@ -552,7 +552,7 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
     scene.add(coins);
     if (!sampler) return;
 
-    const jewels = [new Color(0.75, 0.01, 0.06), new Color(0.03, 0.14, 0.8), new Color(0.01, 0.5, 0.2), new Color(0.42, 0.07, 0.7), new Color(0.75, 0.85, 1)];
+    const jewels = [new Color(0.75, 0.01, 0.06), new Color(0.03, 0.14, 0.8), new Color(0.01, 0.5, 0.2), new Color(0.42, 0.07, 0.7), new Color(0.5, 0.12, 0.95)];
     const cut = keep(new CylinderGeometry(0.045, 0.075, 0.03, 8, 1).toNonIndexed());
     const base = new CylinderGeometry(0.075, 0.0, 0.075, 8, 1).translate(0, -0.052, 0).toNonIndexed();
     const shape = keep(mergeGeometries([cut, base]));
@@ -573,7 +573,7 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
 
   function addTablets(environment: Texture) {
     const engraved = (texture: Texture, color: Color, width: number, height: number) => {
-      const material = keep(new MeshStandardMaterial({ color, metalness: 1, roughness: 0.3, envMap: environment, envMapIntensity: 1.3, emissive: color, emissiveIntensity: 0.42, alphaMap: keep(texture), bumpMap: texture, bumpScale: -3, transparent: true, depthWrite: false }));
+      const material = keep(new MeshStandardMaterial({ color, metalness: 1, roughness: 0.3, envMap: environment, envMapIntensity: 1.3, emissive: color, emissiveIntensity: 0.3, alphaMap: keep(texture), bumpMap: texture, bumpScale: -3, transparent: true, depthWrite: false }));
       const mesh = new Mesh(keep(new PlaneGeometry(width, height)), material);
       scene.add(mesh);
       return mesh;
@@ -611,7 +611,7 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
       const royal = royals[i];
       if (!royal) return;
       const picture = keep(portrait(royal, [512, 512], [256, 256, 256], redraw));
-      const face = new Mesh(keep(new CircleGeometry(radius, 64)), keep(new MeshBasicMaterial({ map: picture, color: new Color(1.35, 1.35, 1.35) })));
+      const face = new Mesh(keep(new CircleGeometry(radius, 64)), keep(new MeshBasicMaterial({ map: picture, color: new Color(0.8, 0.8, 0.8) })));
       face.position.set(x, y, z + 0.03);
       scene.add(face);
     });

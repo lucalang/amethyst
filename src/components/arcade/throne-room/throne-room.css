@@ -1,16 +1,16 @@
-/* The Throne Room: a 3D treasure hall that fills the page, with the ranking standing in the shade at its right. */
+/* The Throne Room: a 3D treasure hall that fills the page, with the ranking in a plain panel at its right. */
 
 .tr3 {
   --tr3-gold: #f2c25c;
   --tr3-gold-soft: #ffe08a;
-  --tr3-ink: #fff3dc;
-  --tr3-muted: rgb(246 228 198 / 0.72);
+  --tr3-ink: #f3eefc;
+  --tr3-muted: rgb(222 212 244 / 0.75);
   position: relative;
   height: calc(100dvh - 3.5rem - 1px);
   min-height: 34rem;
   overflow: hidden;
   color: var(--tr3-ink);
-  background: #120b07;
+  background: #07050d;
   isolation: isolate;
 }
 
@@ -23,7 +23,7 @@
 .tr3-stage {
   position: relative;
   overflow: hidden;
-  background: #120b07 url("/throne-room/v4/poster.webp") center / cover;
+  background: #07050d url("/throne-room/v5/poster.webp") center / cover;
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
@@ -61,7 +61,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem 1.25rem;
-  max-width: calc(100% - clamp(23rem, 29vw, 30rem) - 2.5rem);
+  max-width: calc(100% - clamp(21rem, 25vw, 26rem) - 2.5rem);
   font-size: 0.875rem;
   text-shadow: 0 0 4px rgb(0 0 0 / 0.9), 0 1px 10px rgb(0 0 0 / 0.9);
 }
@@ -70,13 +70,13 @@
   padding: 0 1rem;
   border-radius: 0.4rem;
   font-weight: 700;
-  color: #2a1604;
-  background: var(--tr3-gold);
+  color: var(--primary-foreground);
+  background: var(--primary);
   text-shadow: none;
   cursor: pointer;
 }
 .tr3-home:hover {
-  background: var(--tr3-gold-soft);
+  background: var(--primary-hi);
 }
 .tr3-guide-touch {
   display: none;
@@ -90,84 +90,93 @@
   }
 }
 
-/* The ranking. */
+/* The ranking: part of the site rather than of the hall, so it follows the chosen theme. */
 .tr3-board {
   position: absolute;
   inset: 0 0 0 auto;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  width: clamp(23rem, 29vw, 30rem);
-  padding: 1.25rem 1.5rem 0 2.5rem;
-  background: linear-gradient(90deg, transparent, rgb(16 9 5 / 0.88) 11%, rgb(16 9 5 / 0.94) 50%);
+  width: clamp(21rem, 25vw, 26rem);
+  padding-top: 1rem;
+  color: var(--foreground);
+  background: var(--background);
+  border-left: 1px solid var(--border);
+}
+.tr3-header {
+  padding: 0 1.25rem 1rem;
+  border-bottom: 1px solid var(--border);
 }
 .tr3-back {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   min-height: 2.25rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--tr3-muted);
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 .tr3-back:hover {
-  color: var(--tr3-ink);
+  color: var(--foreground);
 }
 .tr3-title {
-  margin-top: 0.5rem;
-  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  font-size: 1.9rem;
+  margin-top: 0.25rem;
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
   font-weight: 700;
-  line-height: 1.1;
-  color: var(--tr3-gold-soft);
-  text-wrap: balance;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
 }
 .tr3-sub {
-  margin-top: 0.4rem;
+  margin-top: 0.3rem;
   font-size: 0.875rem;
-  color: var(--tr3-muted);
+  color: var(--muted-foreground);
+  text-wrap: pretty;
 }
 .tr3-ranking {
   flex: 1;
   min-height: 0;
-  margin: 1rem -0.75rem 0;
-  padding: 0 0.75rem 0.75rem;
+  padding: 0.5rem 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgb(242 194 92 / 0.4) transparent;
+  scrollbar-color: var(--border) transparent;
 }
 .tr3-place {
   position: relative;
   display: grid;
-  grid-template-columns: 2.25rem auto minmax(0, 1fr) auto;
+  grid-template-columns: 1.75rem 2.25rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  padding: 0.55rem 0 0.6rem;
-  font-size: 0.95rem;
+  column-gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.4rem 1.25rem 0.4rem 1rem;
+  font-size: 0.9375rem;
 }
 .tr3-visit {
   position: absolute;
-  inset: 0 -0.75rem;
+  inset: 0;
   border: 0;
   background: none;
   cursor: pointer;
 }
+.tr3-visit:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
 .tr3-place:has(.tr3-visit:hover) {
-  background: linear-gradient(rgb(242 194 92 / 0.12) 0 0) -0.75rem 0 / calc(100% + 1.5rem) no-repeat border-box;
+  background-color: var(--accent);
 }
 .tr3-place-rank {
   text-align: right;
-  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   font-weight: 700;
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--tr3-muted);
+  font-variant-numeric: tabular-nums;
+  color: var(--tr3-metal, var(--muted-foreground));
 }
 .tr3-place-face {
   width: 2.25rem;
   height: 2.25rem;
   font-size: 0.8rem;
-  box-shadow: 0 0 0 1.5px var(--tr3-metal, rgb(242 194 92 / 0.45));
+  box-shadow: 0 0 0 2px var(--tr3-metal, var(--border));
 }
 .tr3-place-name {
   display: flex;
@@ -176,101 +185,47 @@
   min-width: 0;
   font-weight: 600;
 }
+.tr3-place-goal {
+  grid-column: 3 / -1;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
 .tr3-place-coins {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--tr3-gold-soft);
-}
-.tr3-place-bar {
-  grid-column: 3 / -1;
-  height: 3px;
-  background: rgb(242 194 92 / 0.14);
-}
-.tr3-place-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--tr3-metal, #b98a3c);
-}
-/* The podium: larger, each in its metal. */
-.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-face {
-  width: 3rem;
-  height: 3rem;
-  font-size: 1rem;
-  box-shadow: 0 0 0 2px var(--tr3-metal);
-}
-.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) {
-  grid-template-columns: 2.25rem auto minmax(0, 1fr);
-  row-gap: 0;
-  font-size: 1.2rem;
-}
-.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) :is(.tr3-place-rank, .tr3-place-face) {
-  grid-row: span 2;
-}
-.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-coins {
-  grid-column: 3;
-  line-height: 1.25;
-}
-.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-bar {
-  margin-top: 0.4rem;
-}
-.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-rank {
-  font-size: 1.9rem;
-  line-height: 1;
-  color: var(--tr3-metal);
+  color: var(--tr3-metal, var(--foreground));
 }
 .tr3-place[data-rank="1"] {
   --tr3-metal: #ffd163;
-  font-size: 1.3rem;
-}
-.tr3-place[data-rank="1"] .tr3-place-rank {
-  font-size: 2.6rem;
 }
 .tr3-place[data-rank="2"] {
-  --tr3-metal: #d5dbe6;
+  --tr3-metal: #ccd3e0;
 }
 .tr3-place[data-rank="3"] {
   --tr3-metal: #e09a62;
 }
-.tr3-place[data-rank="3"] {
-  margin-bottom: 0.75rem;
-}
+/* Your own place stays in view while the list scrolls past it. */
 .tr3-place[data-you] {
-  margin-inline: -0.75rem;
-  padding-inline: 0.75rem;
-  background: rgb(242 194 92 / 0.16);
+  position: sticky;
+  top: -0.5rem;
+  bottom: -0.5rem;
+  z-index: 1;
+  background: color-mix(in oklab, var(--primary) 20%, var(--background));
+}
+.tr3-place[data-you] :is(.tr3-place-rank, .tr3-place-face) {
+  grid-row: span 2;
 }
 .tr3-you {
   flex-shrink: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--tr3-gold);
+  color: var(--primary);
 }
-.tr3-yours {
-  margin-right: -1.5rem;
-  padding: 0.9rem 1.5rem 1.1rem 0;
-  border-top: 1px solid rgb(242 194 92 / 0.35);
-}
-.tr3-yours-place {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-.tr3-yours-place > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--tr3-gold-soft);
-}
-.tr3-yours-line {
-  margin-top: 0.2rem;
+.tr3-newcomer {
+  padding: 0.9rem 1.25rem 1.1rem;
+  border-top: 1px solid var(--border);
   font-size: 0.875rem;
-  color: var(--tr3-muted);
-}
-.tr3-yours-line strong {
-  color: var(--tr3-ink);
+  color: var(--muted-foreground);
 }
 
 /* Narrow pages: the hall first, the ranking under it. */
@@ -289,29 +244,25 @@
     position: relative;
     inset: auto;
     width: 100%;
-    max-width: 40rem;
-    margin: -3rem auto 0;
-    padding: 3rem 1.25rem 0;
-    background: linear-gradient(transparent, #120b07 3.5rem);
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
   .tr3-ranking {
     overflow: visible;
   }
-  .tr3-guide {
-    inset: auto 1rem 3.25rem;
-    max-width: none;
+  .tr3-place[data-you] {
+    top: 3.5rem;
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
-  .tr3-yours {
-    position: sticky;
-    bottom: 0;
-    margin-right: 0;
-    padding: 0.9rem 0 calc(5rem + env(safe-area-inset-bottom));
-    background: #120b07;
+  .tr3-guide {
+    inset: auto 1rem 1rem;
+    max-width: none;
   }
 }
 @media (min-width: 64rem) {
   .tr3-stage-wrap:has(.tr3-flat, .tr3-empty) {
-    right: clamp(23rem, 29vw, 30rem);
+    right: clamp(21rem, 25vw, 26rem);
   }
 }
 
