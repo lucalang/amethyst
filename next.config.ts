@@ -65,6 +65,8 @@ const nextConfig: NextConfig = {
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
     ];
     return [
+      // The Throne Room's model, textures and baked light: the folder is versioned, so its files never change.
+      { source: "/throne-room/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       {
         source: "/:path((?!api/image$).*)",
         headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }, ...shared],

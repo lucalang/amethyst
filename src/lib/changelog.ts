@@ -51,6 +51,38 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-22-throne-room",
+    date: "2026-12-22",
+    title: "A new Throne Room",
+    intro: "The Coins leaderboard now fills the whole page: a marble palace buried in treasure, with the full ranking always beside it.",
+    icon: "trophy",
+    highlights: [
+      { kind: "improved", feature: "Throne Room", text: "A detailed marble hall fills the whole page. You fly in from above and stop in front of the throne." },
+      { kind: "improved", feature: "The ranking", text: "The top 25 are always in view next to the hall, together with your own place and the coins you need to overtake the next player." },
+      { kind: "new", feature: "The top 10 in the hall", text: "Everyone in the top 10 is there with their profile picture. Ranks 4 to 10 have their own banners with rank, name and coins." },
+      { kind: "improved", feature: "Podium", text: "The top three have their rank, name and coins engraved on tablets. Framed portraits stand on the throne and on the silver and bronze plinths." },
+      { kind: "improved", feature: "Treasure", text: "Mountains of gold with chests, crowns, swords and gems fill the hall. The piles on the second and third plinths follow each player's coins." },
+    ],
+    details: {
+      improved: [
+        {
+          title: "A new Throne Room",
+          body: "The hall was built from scratch, with carved arches, dark marble columns, an inlaid floor and a gold throne with its crown. The hall lies in warm shade, with sunbeams on the throne and the glow of the gold.",
+          points: [
+            "On the way in you pass the banners of ranks 10 to 4, then arrive at the podium.",
+            "Drag to look around in every direction and scroll to zoom in.",
+            "Click one of the top 10 in the ranking to fly to their place. One button brings you back to the podium.",
+            "The coin rain and neon gems are gone.",
+            "On phones, the ranking is below the hall.",
+            "With animations off, you see a still view of the throne.",
+          ],
+          where: "Arcade → Throne Room",
+          link: { href: "/arcade/throne-room", label: "Enter the Throne Room" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-19-sounds-steps-chances",
     date: "2026-12-19",
     title: "Real sounds, quicker reveals, multi-add steps and custom wheel odds",

@@ -8,7 +8,8 @@ type Params = { params: Promise<{ id: string }> };
 
 const notFound = () => apiError(404, "not_found", "Avatar not found.");
 
-/** A member's avatar for other signed-in members: only the picture currently set on their profile. */
+/** A member's avatar for other signed-in members: only the picture currently set on their profile.
+ * `?cors` signs a URL for CORS-mode loads (3D textures), like /api/attachments?cors. */
 export async function GET(request: Request, { params }: Params) {
   const ctx = await requireApiUser();
   if (ctx instanceof Response) return ctx;
@@ -26,6 +27,6 @@ export async function GET(request: Request, { params }: Params) {
   }
   if (!row?.object_name || !isValidAttachmentName(row.object_name)) return notFound();
   if (!r2Configured()) return apiError(503, "storage_unavailable", "Image storage is not configured.");
-  const { url } = await presignDownload(objectKey(id, row.object_name), false);
+  const { url } = await presignDownload(objectKey(id, row.object_name), new URL(request.url).searchParams.has("cors"));
   return NextResponse.redirect(url, { status: 302, headers });
 }

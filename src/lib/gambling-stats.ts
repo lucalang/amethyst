@@ -76,13 +76,20 @@ export function parseGamblingLeaderboard(value: unknown): GamblingLeaderboard {
 }
 
 /** Most coins: wallet balances right now (`coin_leaderboard`). */
-export type CoinLeader = { rank: number; name: string; balance: number; you: boolean };
+export type CoinLeader = {
+  rank: number;
+  name: string;
+  balance: number;
+  you: boolean;
+  /** Where the player's profile picture is served, or null when they have none. */
+  avatar: string | null;
+};
 export type CoinLeaderboard = { players: number; top: CoinLeader[]; you: CoinLeader | null };
 
 function coinLeader(value: unknown): CoinLeader | null {
   const raw = obj(value);
   if (typeof raw.name !== "string") return null;
-  return { rank: num(raw.rank), name: raw.name, balance: num(raw.balance), you: raw.you === true };
+  return { rank: num(raw.rank), name: raw.name, balance: num(raw.balance), you: raw.you === true, avatar: typeof raw.avatar === "string" && /^[0-9a-f-]{36}$/i.test(raw.avatar) ? `/api/profiles/${raw.avatar}/avatar` : null };
 }
 
 export function parseCoinLeaderboard(value: unknown): CoinLeaderboard {

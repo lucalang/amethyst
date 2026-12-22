@@ -1,72 +1,77 @@
 import {
-  ACESFilmicToneMapping,
   AdditiveBlending,
-  AmbientLight,
-  BoxGeometry,
+  AgXToneMapping,
+  BackSide,
   BufferGeometry,
   CanvasTexture,
+  CircleGeometry,
   Color,
-  ConeGeometry,
   CylinderGeometry,
-  DoubleSide,
-  DynamicDrawUsage,
+  DepthTexture,
   Float32BufferAttribute,
-  FogExp2,
-  Group,
-  HemisphereLight,
+  HalfFloatType,
   InstancedMesh,
-  type Material,
+  LatheGeometry,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  Object3D,
-  OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
-  PointLight,
+  PMREMGenerator,
   Points,
-  PointsMaterial,
   Quaternion,
-  RepeatWrapping,
   SRGBColorSpace,
   Scene,
+  ShaderMaterial,
   SphereGeometry,
-  SpotLight,
-  Sprite,
-  SpriteMaterial,
-  TorusGeometry,
+  type Texture,
   Vector2,
   Vector3,
+  WebGLRenderTarget,
   WebGLRenderer,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { FullScreenQuad, Pass } from "three/examples/jsm/postprocessing/Pass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
-import { radialTexture, studioEnvironment } from "@/components/showcase/three-kit";
+import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { initials } from "@/components/layout/profile-avatar";
+import { integratedGpu } from "@/components/showcase/motion";
 import { createFrameGovernor, renderPixelRatio } from "@/lib/render-budget";
+import { CANDLES } from "./hall-places";
+import { loadHall, loadTexture, type TextureOptions } from "./hall-assets";
+import { type HallTextures, hallMaterial } from "./hall-materials";
+import { BEAMS, CANDLE, CANDLE_VERTEX, COMBINE, DUST, DUST_VERTEX, FLAME, FLAME_VERTEX, FULLSCREEN, GRADE, PANORAMA, PANORAMA_VERTEX } from "./hall-shaders";
+import { createLook } from "./throne-look";
 
 /**
- * The Throne Room in 3D: a torch-lit treasure hall. The richest player's throne stands on a stepped dais with a
- * crown floating above it; second and third stand on silver and bronze pedestals. Every heap of coins is sized to a
- * fortune. Everything is built from primitives and instancing at load, with no downloaded models or textures.
+ * The Throne Room: a sunlit marble hall modelled and lit in Blender. It is a leaderboard: the richest player
+ * has the throne, second and third stand on silver and bronze plinths, and ranks 4 to 10 have the banners along
+ * the way in. Everyone is there with their profile picture. The heaps on the plinths follow the balances.
  */
-
-export type Royal = { name: string; balance: number; you: boolean; rank: number };
+export type Royal = { name: string; balance: number; you: boolean; rank: number; avatar: string | null };
 export type ThroneSceneOptions = {
   royals: Royal[];
   /** "off" renders a single still frame; "subtle" keeps the room alive but calmer. */
+  /** CSS pixels at the right edge that the ranking covers; the hall is centred in the space that is left. */
+  covered: () => number;
   motion: "full" | "subtle" | "off";
-  /** Called once if the device can't keep up, so the page can show its flat layout instead. */
+  /** The visitor left the podium view, or came back to it. */
+  onAway: (away: boolean) => void;
+  /** Called once the hall is on screen. */
+  onReady: () => void;
+  /** Called once if the hall can't load or the device can't keep up, so the page can show its flat layout instead. */
   onFail: () => void;
 };
 
 const TAU = Math.PI * 2;
-const GOLD = new Color(0xffc94a);
 
-/** Small seeded generator, so the hall is laid out the same on every visit. */
+/** Small seeded generator, so the coins lie the same on every visit. */
 function seeded(seed: number) {
   let state = seed >>> 0;
   return () => {
@@ -78,553 +83,653 @@ function seeded(seed: number) {
   };
 }
 
-/** A canvas-painted texture: velvet, marble, banners. */
-function painted(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
+/** Where the camera starts (above the entrance) and where it comes to rest (before the stairs). `fov` is horizontal. */
+const START = { eye: new Vector3(0, 10.9, 19.6), look: new Vector3(0, 5.2, -4), fov: 74 };
+const REST = { eye: new Vector3(0, 3.6, 8.2), look: new Vector3(0, 2.6, -14), fov: 56 };
+
+/** The tablets in front of the throne and the plinths, as modelled: they lean back by 38 degrees. */
+const TILT = (38 * Math.PI) / 180;
+const GOLD = new Color(1.0, 0.66, 0.27);
+const SILVER = new Color(0.86, 0.89, 0.94);
+const BRONZE = new Color(0.92, 0.52, 0.29);
+const TABLETS = [
+  { x: 0, z: -4.85, width: 3.6, height: 1.1, color: GOLD },
+  { x: -4.3, z: -2.8, width: 2.5, height: 0.95, color: SILVER },
+  { x: 4.3, z: -2.8, width: 2.5, height: 0.95, color: BRONZE },
+];
+/** The round medallions on the plinths of the second and the third. */
+const MEDALLIONS = [
+  { x: -4.75, y: 1.192, z: -3.6, floor: 2.13 },
+  { x: 4.75, y: 0.984, z: -3.6, floor: 1.73 },
+];
+/** The gilded portrait frames: on the throne, and on the plinths. */
+const FRAMES = [
+  { x: 0, y: 3.97, z: -14.9, radius: 0.72 },
+  { x: -4.75, y: 3.65, z: -4.55, radius: 0.56 },
+  { x: 4.75, y: 3.25, z: -4.55, radius: 0.56 },
+];
+/** Cloth sizes in metres: the standards beside the dais, and the banners in the arches. */
+const STANDARD = [1.7, 3.6] as const;
+const BANNER = [2.0, 5.6] as const;
+
+const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const coinsText = (royal: Royal) => royal.balance.toLocaleString("en");
+
+function painting(width: number, height: number, paint: (ctx: CanvasRenderingContext2D, fit: (text: string, x: number, y: number, size: number, room: number, style?: string) => number) => void) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (ctx) paint(ctx);
+  if (ctx) {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = ctx.strokeStyle = "#fff";
+    ctx.textAlign = "center";
+    paint(ctx, (text, x, y, size, room, style = "700") => {
+      ctx.font = `${style} ${size}px ${SERIF}`;
+      const wide = ctx.measureText(text).width;
+      if (wide > room) ctx.font = `${style} ${(size * room) / wide}px ${SERIF}`;
+      ctx.fillText(text, x, y);
+      return Math.min(wide, room);
+    });
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** Two laurel branches, open at the top. */
+function laurel(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, leaves = 11) {
+  for (const side of [-1, 1]) {
+    ctx.lineWidth = radius * 0.035;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, Math.PI / 2, side > 0 ? -Math.PI * 0.32 : Math.PI * 1.32, side > 0);
+    ctx.stroke();
+    for (let i = 0; i < leaves; i++) {
+      const angle = Math.PI / 2 - side * (0.16 + (i / leaves) * Math.PI * 0.8);
+      const size = radius * (0.27 - (0.1 * i) / leaves);
+      for (const lean of [-0.62, 0.62]) {
+        ctx.save();
+        ctx.translate(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+        ctx.rotate(angle - side * (Math.PI / 2) + side * lean);
+        ctx.beginPath();
+        ctx.ellipse(size * 0.6, 0, size * 0.6, size * 0.2, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+}
+
+/** Rank, name and coins, white on black: used as the shape and the depth of the engraving. */
+function engraving(royal: Royal, width: number, height: number) {
+  const h = Math.round((1280 * height) / width);
+  return painting(1280, h, (ctx, fit) => {
+    laurel(ctx, h * 0.53, h * 0.5, h * 0.36);
+    fit(String(royal.rank), h * 0.53, h * 0.69, h * 0.56, h * 0.5);
+    const middle = (h + 1280) / 2;
+    const room = 1280 - h - 90;
+    const lift = royal.you ? h * 0.07 : 0;
+    fit(royal.name, middle, h * 0.48 - lift, h * 0.36, room);
+    fit(`${coinsText(royal)} coins`, middle, h * 0.8 - lift * 1.5, h * 0.23, room, "600");
+    if (royal.you) fit("this is you", middle, h * 0.9, h * 0.14, room, "italic 600");
+  });
+}
+
+/**
+ * A player's profile picture, cropped to a circle on a transparent canvas; their initials until it has loaded, or when
+ * they have none. `loaded` runs once the picture is in the texture.
+ */
+function portrait(royal: Royal, [width, height]: readonly [number, number], [x, y, radius]: readonly [number, number, number], loaded: () => void) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  if (repeat) {
-    texture.wrapS = texture.wrapT = RepeatWrapping;
-    texture.repeat.set(...repeat);
+  texture.anisotropy = 8;
+  if (!ctx) return texture;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, TAU);
+  ctx.clip();
+  const shade = ctx.createRadialGradient(x, y - radius * 0.4, 0, x, y, radius * 1.2);
+  shade.addColorStop(0, "#8c1c2c");
+  shade.addColorStop(1, "#2c060e");
+  ctx.fillStyle = shade;
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  ctx.fillStyle = "#ffd980";
+  ctx.textAlign = "center";
+  ctx.font = `700 ${radius * 0.95}px ${SERIF}`;
+  ctx.fillText(initials(royal.name), x, y + radius * 0.33);
+  if (royal.avatar) {
+    const image = new Image();
+    // WebGL may only read pictures loaded in CORS mode.
+    image.crossOrigin = "anonymous";
+    image.onload = () => {
+      const scale = (radius * 2) / Math.min(image.naturalWidth, image.naturalHeight);
+      const w = image.naturalWidth * scale;
+      const h = image.naturalHeight * scale;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(image, x - w / 2, y - h / 2, w, h);
+      texture.needsUpdate = true;
+      loaded();
+    };
+    image.src = `${royal.avatar}?cors`;
   }
   return texture;
 }
 
-function marbleTexture() {
-  const random = seeded(7);
-  return painted(
-    512,
-    512,
-    (ctx) => {
-      ctx.fillStyle = "#1a0f1c";
-      ctx.fillRect(0, 0, 512, 512);
-      // Checkered slabs with soft veins.
-      for (let y = 0; y < 4; y++) {
-        for (let x = 0; x < 4; x++) {
-          ctx.fillStyle = (x + y) % 2 ? "#24132a" : "#160b18";
-          ctx.fillRect(x * 128 + 1, y * 128 + 1, 126, 126);
-        }
-      }
-      ctx.strokeStyle = "rgba(255, 214, 140, 0.07)";
-      for (let i = 0; i < 40; i++) {
-        ctx.lineWidth = 0.5 + random() * 1.4;
-        ctx.beginPath();
-        let x = random() * 512;
-        let y = random() * 512;
-        ctx.moveTo(x, y);
-        for (let s = 0; s < 6; s++) {
-          x += (random() - 0.5) * 90;
-          y += (random() - 0.2) * 60;
-          ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-      ctx.strokeStyle = "rgba(255, 200, 90, 0.16)";
-      ctx.lineWidth = 2;
-      for (let i = 0; i <= 4; i++) {
-        ctx.beginPath();
-        ctx.moveTo(i * 128, 0);
-        ctx.lineTo(i * 128, 512);
-        ctx.moveTo(0, i * 128);
-        ctx.lineTo(512, i * 128);
-        ctx.stroke();
-      }
-    },
-    [6, 8],
-  );
-}
+/** Where a banner's portrait sits, in pixels of a cloth 640 wide. */
+const FACE = { y: 480, radius: 158 };
 
-function velvetTexture(base: string, light: string) {
-  return painted(256, 256, (ctx) => {
-    const fade = ctx.createLinearGradient(0, 0, 256, 0);
-    fade.addColorStop(0, base);
-    fade.addColorStop(0.5, light);
-    fade.addColorStop(1, base);
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 256, 256);
-    // Vertical folds.
-    for (let x = 0; x < 256; x += 32) {
-      const fold = ctx.createLinearGradient(x, 0, x + 32, 0);
-      fold.addColorStop(0, "rgba(0,0,0,0.35)");
-      fold.addColorStop(0.5, "rgba(255,255,255,0.06)");
-      fold.addColorStop(1, "rgba(0,0,0,0.35)");
-      ctx.fillStyle = fold;
-      ctx.fillRect(x, 0, 32, 256);
+/** The gold threads of a ranked banner: a border, the rank, a wreath around the portrait, the name and the coins. */
+function embroidery(royal: Royal, [width, height]: readonly [number, number]) {
+  const h = Math.round((640 * height) / width);
+  return painting(640, h, (ctx, fit) => {
+    ctx.lineWidth = 7;
+    ctx.strokeRect(16, -20, 608, h - 4);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(74, -20, 492, h - 62);
+    const star = (x: number, y: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const reach = i % 2 ? 8 : 23;
+        ctx.lineTo(x + Math.cos((i * Math.PI) / 4) * reach, y + Math.sin((i * Math.PI) / 4) * reach);
+      }
+      ctx.fill();
+    };
+    const rows = Math.round((h - 50) / 66);
+    for (let i = 0; i <= rows; i++) for (const x of [45, 595]) star(x, 30 + (i / rows) * (h - 80));
+    for (let i = 1; i < 8; i++) star(45 + (i / 8) * 550, h - 50);
+    fit(String(royal.rank), 320, h * 0.045 + 165, 200, 270);
+    laurel(ctx, 320, FACE.y, FACE.radius + 38, 13);
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(320, FACE.y, FACE.radius + 4, 0, TAU);
+    ctx.stroke();
+    const top = FACE.y + FACE.radius;
+    fit(royal.name, 320, top + 165, 104, 455);
+    fit(coinsText(royal), 320, top + 275, 88, 455, "600");
+    fit(royal.you ? "coins, and this is you" : "coins", 320, top + 340, 50, 455, "italic 600");
+    // The rest of the cloth: a stem of leaves growing down.
+    const from = top + 410;
+    const room = h - 120 - from;
+    if (room < 130) return;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(320, from);
+    ctx.lineTo(320, from + room);
+    ctx.stroke();
+    star(320, from - 6);
+    const pairs = Math.floor(room / 95);
+    for (let i = 0; i < pairs; i++) {
+      const size = 92 * (1 - (0.55 * i) / pairs);
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(320, from + 40 + i * 95);
+        ctx.rotate(Math.PI / 2 - side * 0.85);
+        ctx.beginPath();
+        ctx.ellipse(size * 0.75, 0, size * 0.75, size * 0.2, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   });
 }
 
-function bannerTexture(field: string) {
-  return painted(128, 320, (ctx) => {
-    ctx.fillStyle = field;
-    ctx.fillRect(0, 0, 128, 320);
-    ctx.strokeStyle = "#f6c445";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(10, 6, 108, 290);
-    // A crown emblem.
-    ctx.fillStyle = "#f6c445";
-    ctx.beginPath();
-    ctx.moveTo(34, 150);
-    ctx.lineTo(28, 104);
-    ctx.lineTo(48, 124);
-    ctx.lineTo(64, 92);
-    ctx.lineTo(80, 124);
-    ctx.lineTo(100, 104);
-    ctx.lineTo(94, 150);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillRect(34, 156, 60, 10);
-    ctx.beginPath();
-    ctx.arc(64, 210, 16, 0, TAU);
-    ctx.lineWidth = 4;
-    ctx.stroke();
-  });
-}
-
-/** A label that follows a point in the room (CSS2D), built with textContent only. */
-function plaque(kind: "king" | "silver" | "bronze", title: string, royal: Royal) {
-  const root = document.createElement("div");
-  root.className = "tr3-plaque";
-  root.dataset.kind = kind;
-  if (royal.you) root.dataset.you = "";
-  const titleEl = document.createElement("span");
-  titleEl.className = "tr3-plaque-title";
-  titleEl.textContent = title;
-  const name = document.createElement("span");
-  name.className = "tr3-plaque-name";
-  name.textContent = royal.name;
-  if (royal.you) {
-    const you = document.createElement("span");
-    you.className = "tr3-plaque-you";
-    you.textContent = "you";
-    name.append(you);
+/** Draws the hall with its depth, gathers the sunbeams at a lower resolution and lays them over the picture. */
+class HallPass extends Pass {
+  private target: WebGLRenderTarget;
+  private beams: WebGLRenderTarget;
+  private march: ShaderMaterial;
+  private combine: ShaderMaterial;
+  private quad = new FullScreenQuad();
+  constructor(
+    private scene: Scene,
+    private camera: PerspectiveCamera,
+    private time: { value: number },
+    samples: number,
+    steps: number,
+  ) {
+    super();
+    this.target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples, depthTexture: new DepthTexture(4, 4) });
+    this.beams = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false });
+    this.march = new ShaderMaterial({
+      defines: { STEPS: steps },
+      uniforms: { tDepth: { value: this.target.depthTexture }, uInverse: { value: new Matrix4() }, uEye: { value: new Vector3() }, uTime: time },
+      vertexShader: FULLSCREEN,
+      fragmentShader: BEAMS,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.combine = new ShaderMaterial({
+      uniforms: { tScene: { value: this.target.texture }, tBeams: { value: this.beams.texture }, uTexel: { value: new Vector2() } },
+      vertexShader: FULLSCREEN,
+      fragmentShader: COMBINE,
+      depthTest: false,
+      depthWrite: false,
+    });
   }
-  const coins = document.createElement("span");
-  coins.className = "tr3-plaque-coins";
-  coins.textContent = royal.balance.toLocaleString("en");
-  root.append(titleEl, name, coins);
-  return new CSS2DObject(root);
+  override setSize(width: number, height: number) {
+    this.target.setSize(width, height);
+    const w = Math.max(1, Math.ceil(width / 3));
+    const h = Math.max(1, Math.ceil(height / 3));
+    this.beams.setSize(w, h);
+    this.combine.uniforms.uTexel.value.set(1 / w, 1 / h);
+  }
+  override render(renderer: WebGLRenderer, writeBuffer: WebGLRenderTarget) {
+    renderer.setRenderTarget(this.target);
+    renderer.clear();
+    renderer.render(this.scene, this.camera);
+    this.march.uniforms.uInverse.value.multiplyMatrices(this.camera.matrixWorld, this.camera.projectionMatrixInverse);
+    this.march.uniforms.uEye.value.setFromMatrixPosition(this.camera.matrixWorld);
+    this.quad.material = this.march;
+    renderer.setRenderTarget(this.beams);
+    this.quad.render(renderer);
+    this.quad.material = this.combine;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+  override dispose() {
+    this.target.depthTexture?.dispose();
+    this.target.dispose();
+    this.beams.dispose();
+    this.march.dispose();
+    this.combine.dispose();
+    this.quad.dispose();
+  }
 }
 
 export function createThroneScene(container: HTMLElement, options: ThroneSceneOptions) {
   const { royals, motion } = options;
   const still = motion === "off";
   const calm = motion === "subtle";
-  const king = royals[0];
-  const top = Math.max(1, king?.balance ?? 1);
-  const share = (royal: Royal | undefined) => (royal ? Math.max(0.12, Math.min(1, royal.balance / top)) : 0);
+  const abort = new AbortController();
+  const disposables: { dispose: () => void }[] = [];
+  const keep = <T extends { dispose: () => void }>(item: T) => (disposables.push(item), item);
 
-  // --- Renderer, camera, post-processing --------------------------------------------------------------------
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  // Phones get smaller textures and less treasure. Integrated graphics keep those, but go without the mirrored floor
+  // and take fewer steps through the haze.
+  const small = window.matchMedia("(pointer: coarse)").matches || container.clientWidth < 640;
+  const light = small || integratedGpu(renderer.getContext());
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 0.45;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.domElement.className = "tr3-canvas";
   container.append(renderer.domElement);
 
-  const labels = new CSS2DRenderer();
-  labels.domElement.className = "tr3-labels";
-  container.append(labels.domElement);
-
   const scene = new Scene();
-  scene.background = new Color(0x0b0510);
-  scene.fog = new FogExp2(0x12071a, 0.055);
-  const environment = studioEnvironment(renderer, new Color(0xffb347), new Color(0x9b4dff), true, 1.2);
-  scene.environment = environment;
-
-  const camera = new PerspectiveCamera(42, 1, 0.1, 80);
-  const lookAt = new Vector3(0, 1.55, -2.8);
+  const camera = new PerspectiveCamera(45, 1, 0.2, 160);
+  const time = { value: 0 };
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new Vector2(256, 256), calm ? 0.55 : 0.75, 0.55, 0.78);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  const hallPass = new HallPass(scene, camera, time, small ? 2 : 4, light ? 14 : 26);
+  const bloom = new UnrealBloomPass(new Vector2(256, 256), 0.36, 0.7, 1.0);
+  const output = new OutputPass();
+  const grade = new ShaderPass(new ShaderMaterial({ uniforms: { tDiffuse: { value: null } }, vertexShader: FULLSCREEN, fragmentShader: GRADE }));
+  for (const pass of [hallPass, bloom, output, grade]) composer.addPass(pass);
 
-  // Everything created is disposed on teardown.
-  const geometries: BufferGeometry[] = [];
-  const materials: Material[] = [];
-  const geo = <T extends BufferGeometry>(g: T) => (geometries.push(g), g);
-  const mat = <T extends Material>(m: T) => (materials.push(m), m);
-  const add = (g: BufferGeometry, m: Material, position: [number, number, number], parent: Object3D = scene, rotation?: [number, number, number]) => {
-    const mesh = new Mesh(g, m);
-    mesh.position.set(...position);
-    if (rotation) mesh.rotation.set(...rotation);
-    parent.add(mesh);
-    return mesh;
-  };
+  // --- The floor's mirror image: the hall seen from below the floor, softened by its mipmaps -------------------
+  const mirrorTarget = light ? null : keep(new WebGLRenderTarget(4, 4, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }));
+  const mirrorCamera = new PerspectiveCamera();
+  const mirrorMatrix = new Matrix4();
+  const shared = { uTime: time, uMirror: { value: mirrorTarget?.texture ?? null }, uMirrorMatrix: { value: mirrorMatrix } };
+  const hiddenInMirror: Mesh[] = [];
+  const mirrorLook = new Vector3();
+  function renderMirror() {
+    if (!mirrorTarget) return;
+    camera.getWorldDirection(mirrorLook);
+    mirrorCamera.position.copy(camera.position).setY(-camera.position.y);
+    mirrorCamera.up.set(0, -1, 0);
+    mirrorLook.y *= -1;
+    mirrorCamera.lookAt(mirrorLook.add(mirrorCamera.position));
+    mirrorCamera.projectionMatrix.copy(camera.projectionMatrix);
+    mirrorCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    mirrorCamera.updateMatrixWorld();
+    mirrorMatrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCamera.projectionMatrix).multiply(mirrorCamera.matrixWorldInverse);
+    for (const mesh of hiddenInMirror) mesh.visible = false;
+    renderer.setRenderTarget(mirrorTarget);
+    renderer.clear();
+    renderer.render(scene, mirrorCamera);
+    for (const mesh of hiddenInMirror) mesh.visible = true;
+  }
 
-  // --- Materials ---------------------------------------------------------------------------------------------
-  const gold = mat(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.22 }));
-  const darkGold = mat(new MeshStandardMaterial({ color: 0xb07a18, metalness: 1, roughness: 0.38 }));
-  const silver = mat(new MeshStandardMaterial({ color: 0xdfe6f2, metalness: 1, roughness: 0.2 }));
-  const bronze = mat(new MeshStandardMaterial({ color: 0xd08a4e, metalness: 1, roughness: 0.3 }));
-  const velvet = mat(new MeshStandardMaterial({ map: velvetTexture("#4a0619", "#a3143a"), roughness: 0.85, metalness: 0 }));
-  const carpet = mat(new MeshStandardMaterial({ map: velvetTexture("#55071d", "#8d1131"), roughness: 0.95 }));
-  const stone = mat(new MeshStandardMaterial({ color: 0x2a1830, roughness: 0.6, metalness: 0.1 }));
-  const marble = mat(new MeshStandardMaterial({ map: marbleTexture(), roughness: 0.18, metalness: 0.2 }));
-  const coinMaterial = mat(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.28, emissive: 0x3a2200, emissiveIntensity: 0.35 }));
-  const gemColors = [0xff2e5a, 0x4c8dff, 0x34d399, 0xb384ff];
-  const gemMaterials = gemColors.map((color) => mat(new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.6, metalness: 0.2, roughness: 0.05 })));
+  // --- Building the hall from its files ------------------------------------------------------------------------
+  const flames: ShaderMaterial[] = [];
+  async function build() {
+    const get = async (name: string, textureOptions?: TextureOptions) => keep(await loadTexture(name, abort.signal, textureOptions));
+    const size = small ? "-s" : "";
+    const tiled = { anisotropy: small ? 2 : light ? 8 : 16 };
+    const baked = { clamp: true, channel: 1, anisotropy: 4 };
+    const [hall, lit, probes, list, coinNormal, lead] = await Promise.all([
+      loadHall(abort.signal),
+      Promise.all(["arch", "col", "dais", "throne", "floor"].map(async (name) => [name, await get(`lm-${name}${size}`, baked)] as const)),
+      Promise.all([get("env-hall"), get("env-seat"), get("env-sky")]),
+      Promise.all([
+        get("stone", { ...tiled, color: true }),
+        get("stone-n", tiled),
+        get("light", { ...tiled, color: true }),
+        get("dark", { ...tiled, color: true }),
+        get("smudge"),
+        get("frieze-n", tiled),
+        get("frieze-m", tiled),
+        get("medal-n", tiled),
+        get("medal-m", tiled),
+        get("panel-n", tiled),
+        get("panel-m", tiled),
+        get("banner-m", { ...tiled, clamp: true }),
+        get("fabric", { ...tiled, color: true }),
+        get("velvet", { ...tiled, color: true }),
+        get("floor", { ...tiled, clamp: true }),
+        get("pile-n", tiled),
+        get("pile-m", tiled),
+      ]),
+      get("coin-n"),
+      get("lead", tiled),
+    ]);
+    if (abort.signal.aborted) return;
+    const [stone, stoneN, lightMarble, dark, smudge, friezeN, friezeM, medalN, medalM, panelN, panelM, bannerM, fabric, velvet, floor, pileN, pileM] = list;
+    // Matches the scale of the stone's colour.
+    stoneN.repeat.set(0.5, 0.5);
+    const textures: HallTextures = { stone, stoneN, light: lightMarble, dark, smudge, friezeN, friezeM, medalN, medalM, panelN, panelM, bannerM, fabric, velvet, floor, pileN, pileM };
+    const maps = Object.fromEntries(lit);
 
-  // --- The hall ------------------------------------------------------------------------------------------------
-  const floor = add(geo(new PlaneGeometry(26, 34)), marble, [0, 0, -2], scene, [-Math.PI / 2, 0, 0]);
-  floor.receiveShadow = false;
-  add(geo(new PlaneGeometry(2.4, 13)), carpet, [0, 0.012, 2.6], scene, [-Math.PI / 2, 0, 0]);
-  const carpetTrim = geo(new BoxGeometry(0.06, 0.02, 13));
-  add(carpetTrim, gold, [-1.22, 0.02, 2.6]);
-  add(carpetTrim, gold, [1.22, 0.02, 2.6]);
+    const pmrem = new PMREMGenerator(renderer);
+    const sphere = keep(new SphereGeometry(60, 48, 32));
+    const panorama = (map: Texture, max: number) => {
+      // Its longitude wraps once, which mipmaps would show as a seam.
+      map.generateMipmaps = false;
+      map.minFilter = LinearFilter;
+      return keep(new ShaderMaterial({ uniforms: { tMap: { value: map }, uMax: { value: max } }, vertexShader: PANORAMA_VERTEX, fragmentShader: PANORAMA, side: BackSide, depthWrite: false }));
+    };
+    const reflections = (map: Texture, max: number) => {
+      const room = new Scene();
+      room.add(new Mesh(sphere, panorama(map, max)));
+      return keep(pmrem.fromScene(room, 0, 0.1, 100)).texture;
+    };
+    const hallLight = reflections(probes[0], hall.meta.probe.hall);
+    const seatLight = reflections(probes[1], hall.meta.probe.seat);
+    pmrem.dispose();
 
-  // Back wall with a great gold-trimmed arch.
-  add(geo(new PlaneGeometry(26, 14)), stone, [0, 7, -8.5]);
-  const arch = add(geo(new TorusGeometry(4.6, 0.12, 12, 64, Math.PI)), gold, [0, 4.2, -8.4]);
-  arch.scale.set(1, 1.15, 1);
-  add(geo(new BoxGeometry(0.24, 4.2, 0.24)), gold, [-4.6, 2.1, -8.4]);
-  add(geo(new BoxGeometry(0.24, 4.2, 0.24)), gold, [4.6, 2.1, -8.4]);
-  // The arch's glowing alcove behind the throne.
-  const alcove = mat(new MeshBasicMaterial({ map: radialTexture([[0, "rgba(255,170,60,0.55)"], [0.5, "rgba(160,40,90,0.25)"], [1, "rgba(0,0,0,0)"]]), transparent: true, depthWrite: false }));
-  add(geo(new PlaneGeometry(10, 10)), alcove, [0, 4, -8.3]);
+    const sky = new Mesh(sphere, panorama(probes[2], hall.meta.probe.sky));
+    sky.position.set(0, 4, -12.7);
+    sky.renderOrder = -1;
+    scene.add(sky);
 
-  // Columns down both sides, each with a gold capital and base.
-  const shaft = geo(new CylinderGeometry(0.38, 0.44, 7, 20));
-  const ring = geo(new CylinderGeometry(0.62, 0.62, 0.32, 20));
-  const pillarMaterial = mat(new MeshStandardMaterial({ color: 0x3a2236, roughness: 0.35, metalness: 0.15 }));
-  const columnZ = [3.5, 0, -3.5, -7];
-  for (const side of [-1, 1]) {
-    for (const z of columnZ) {
-      const x = side * 6.2;
-      add(shaft, pillarMaterial, [x, 3.5, z]);
-      add(ring, gold, [x, 0.16, z]);
-      add(ring, gold, [x, 6.9, z]);
+    const glass = keep(
+      new ShaderMaterial({
+        uniforms: { tLead: { value: lead } },
+        vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: "uniform sampler2D tLead; varying vec2 vUv; void main() { float lead = texture2D(tLead, vUv).r; gl_FragColor = vec4(mix(vec3(0.95, 1.05, 1.2), vec3(0.015), lead), mix(0.45, 1.0, lead)); }",
+        transparent: true,
+        depthWrite: false,
+        side: 2,
+      }),
+    );
+    let hoard: Mesh | null = null;
+    for (const part of hall.parts) {
+      keep(part.geometry);
+      if (part.material === "haze") continue;
+      const atSeat = part.material === "hoard" || part.group === "throne" || part.group === "dais";
+      // Banners carry ranks 4 to 10; without a player for the rank they keep the crown.
+      const rank = part.material.startsWith("rank") ? Number(part.material.slice(4)) : 0;
+      const royal = royals.find((entry) => entry.rank === rank);
+      const cloth = royal ? { ...textures, bannerM: keep(embroidery(royal, rank < 6 ? STANDARD : BANNER)), portrait: keep(bannerFace(royal, rank < 6 ? STANDARD : BANNER)) } : textures;
+      const name = royal ? "ranked" : rank ? "banner" : part.material;
+      const material = part.group === "raw" ? glass : keep(hallMaterial(name, cloth, maps[part.group] ?? null, hall.meta.lm[part.group] ?? 8, atSeat ? seatLight : hallLight, shared, Boolean(mirrorTarget)));
+      const mesh = new Mesh(part.geometry, material);
+      if (part.material === "floor") hiddenInMirror.push(mesh);
+      if (rank || ["leaf", "banner", "gold", "darkgold", "wood"].includes(part.material)) (material as MeshStandardMaterial).side = 2;
+      if (part.material === "hoard") {
+        hoard = mesh;
+      }
+      scene.add(mesh);
     }
+
+    addTreasure(hoard, coinNormal, seatLight);
+    addTablets(seatLight);
+    addPortraits();
+    addAir();
   }
 
-  // Banners hung between the columns.
-  const bannerGeometry = geo(new PlaneGeometry(1.1, 2.75));
-  const banners: Mesh[] = [];
-  const crimsonBanner = mat(new MeshStandardMaterial({ map: bannerTexture("#7a1030"), side: DoubleSide, roughness: 0.8 }));
-  const violetBanner = mat(new MeshStandardMaterial({ map: bannerTexture("#3b1a6b"), side: DoubleSide, roughness: 0.8 }));
-  for (const side of [-1, 1]) {
-    for (const [index, z] of [1.75, -1.75, -5.25].entries()) {
-      const banner = add(bannerGeometry, index % 2 ? violetBanner : crimsonBanner, [side * 6.05, 4.6, z], scene, [0, (side * -Math.PI) / 2, 0]);
-      banners.push(banner);
-    }
-  }
-
-  // --- The dais and the throne ------------------------------------------------------------------------------
-  const dais = new Group();
-  dais.position.set(0, 0, -3.2);
-  scene.add(dais);
-  [
-    [5.4, 0.22, 3.4, 0.11],
-    [4.2, 0.22, 2.6, 0.33],
-    [3.0, 0.22, 1.9, 0.55],
-  ].forEach(([w, h, d, y]) => {
-    add(geo(new BoxGeometry(w, h, d)), stone, [0, y, 0], dais);
-    add(geo(new BoxGeometry(w + 0.02, 0.03, 0.05)), gold, [0, y + h / 2, d / 2], dais);
-  });
-
-  const throne = new Group();
-  throne.position.set(0, 0.66, -0.2);
-  dais.add(throne);
-  add(geo(new BoxGeometry(1.7, 0.5, 1.2)), gold, [0, 0.25, 0], throne);
-  add(geo(new BoxGeometry(1.5, 0.16, 1.05)), velvet, [0, 0.58, 0.05], throne);
-  add(geo(new BoxGeometry(1.7, 2.6, 0.22)), gold, [0, 1.8, -0.52], throne);
-  add(geo(new BoxGeometry(1.32, 2.2, 0.06)), velvet, [0, 1.75, -0.39], throne);
-  // Rounded top of the back, a crest and its ruby.
-  add(geo(new CylinderGeometry(0.85, 0.85, 0.22, 32, 1, false, 0, Math.PI)), gold, [0, 3.1, -0.52], throne, [Math.PI / 2, 0, Math.PI / 2]);
-  add(geo(new ConeGeometry(0.14, 0.55, 4)), gold, [0, 4.15, -0.52], throne);
-  add(geo(new OctahedronGeometry(0.2)), gemMaterials[0], [0, 3.55, -0.38], throne);
-  for (const side of [-1, 1]) {
-    // Armrests, finials, posts and spires.
-    add(geo(new BoxGeometry(0.24, 0.32, 1.25)), darkGold, [side * 0.92, 0.82, 0.02], throne);
-    add(geo(new SphereGeometry(0.16, 20, 14)), gold, [side * 0.92, 1.02, 0.6], throne);
-    add(geo(new OctahedronGeometry(0.09)), gemMaterials[1], [side * 0.92, 1.24, 0.6], throne);
-    add(geo(new CylinderGeometry(0.09, 0.11, 2.9, 12)), gold, [side * 0.95, 1.45, -0.52], throne);
-    add(geo(new ConeGeometry(0.13, 0.45, 12)), gold, [side * 0.95, 3.12, -0.52], throne);
-    add(geo(new SphereGeometry(0.1, 16, 12)), gold, [side * 0.95, 3.42, -0.52], throne);
-  }
-
-  // The crown, floating and turning above the seat.
-  const crown = new Group();
-  crown.position.set(0, 2.05, -0.05);
-  throne.add(crown);
-  add(geo(new CylinderGeometry(0.34, 0.3, 0.2, 32, 1, true)), gold, [0, 0, 0], crown).material = mat(new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.15, side: DoubleSide, emissive: 0x6b4500, emissiveIntensity: 0.5 }));
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * TAU;
-    add(geo(new ConeGeometry(0.07, 0.24, 8)), gold, [Math.cos(angle) * 0.32, 0.2, Math.sin(angle) * 0.32], crown);
-    add(geo(new SphereGeometry(0.04, 10, 8)), gold, [Math.cos(angle) * 0.32, 0.34, Math.sin(angle) * 0.32], crown);
-    add(geo(new OctahedronGeometry(0.045)), gemMaterials[i % gemMaterials.length], [Math.cos(angle + TAU / 12) * 0.33, 0, Math.sin(angle + TAU / 12) * 0.33], crown);
-  }
-  const crownHalo = new Sprite(mat(new SpriteMaterial({ map: radialTexture([[0, "rgba(255,226,140,0.9)"], [0.4, "rgba(255,180,60,0.25)"], [1, "rgba(0,0,0,0)"]]), blending: AdditiveBlending, depthWrite: false, transparent: true })));
-  crownHalo.scale.set(1.6, 1.6, 1);
-  crown.add(crownHalo);
-
-  // --- Pedestals for second and third ------------------------------------------------------------------
-  const pedestal = (royal: Royal | undefined, x: number, height: number, metal: MeshStandardMaterial) => {
-    const group = new Group();
-    group.position.set(x, 0, -1.4);
-    scene.add(group);
-    add(geo(new CylinderGeometry(0.85, 0.95, height, 40)), metal, [0, height / 2, 0], group);
-    add(geo(new CylinderGeometry(1.0, 1.0, 0.1, 40)), darkGold, [0, height + 0.05, 0], group);
-    add(geo(new CylinderGeometry(1.05, 1.05, 0.12, 40)), darkGold, [0, 0.06, 0], group);
-    return { group, top: height + 0.1, royal };
-  };
-  const second = pedestal(royals[1], -3.15, 1.15, silver);
-  const third = pedestal(royals[2], 3.15, 0.85, bronze);
-
-  // --- Coins: every heap is one instanced mesh --------------------------------------------------------------
-  const coinGeometry = geo(new CylinderGeometry(0.11, 0.11, 0.022, 18));
-  type Heap = { x: number; y: number; z: number; radius: number; height: number; count: number };
-  const heaps: Heap[] = [];
-  // The king's hoard on both sides of the dais.
-  const kingHoard = share(king);
-  if (king) {
-    heaps.push({ x: -2.1, y: 0.22, z: -3.0, radius: 1.0 + kingHoard * 0.5, height: 0.6 + kingHoard * 0.9, count: Math.round(420 + kingHoard * 700) });
-    heaps.push({ x: 2.1, y: 0.22, z: -3.0, radius: 1.0 + kingHoard * 0.5, height: 0.55 + kingHoard * 0.85, count: Math.round(400 + kingHoard * 650) });
-    heaps.push({ x: 0, y: 0.66, z: -2.15, radius: 0.75, height: 0.22 + kingHoard * 0.2, count: 160 });
-  }
-  for (const stand of [second, third]) {
-    if (!stand.royal) continue;
-    const size = share(stand.royal);
-    heaps.push({ x: stand.group.position.x, y: stand.top, z: stand.group.position.z, radius: 0.78, height: 0.2 + size * 0.7, count: Math.round(120 + size * 360) });
-  }
-  // Treasure along the hall's edges.
-  for (const [x, z, radius, height, count] of [
-    [-4.8, 1.6, 0.9, 0.5, 240],
-    [4.9, 1.2, 1.0, 0.6, 280],
-    [-5.0, -5.6, 1.2, 0.8, 380],
-    [5.1, -5.8, 1.1, 0.7, 340],
-    [-2.6, 3.8, 0.55, 0.25, 90],
-    [2.9, 3.4, 0.6, 0.3, 110],
-  ] as const) {
-    heaps.push({ x, y: 0, z, radius, height, count });
-  }
-
-  const random = seeded(2026);
-  const placed = heaps.reduce((sum, heap) => sum + heap.count, 0);
-  const coins = new InstancedMesh(coinGeometry, coinMaterial, placed);
-  const matrix = new Matrix4();
-  const quaternion = new Quaternion();
-  const euler = new Object3D();
-  const scale = new Vector3(1, 1, 1);
-  const gemSpots: Vector3[] = [];
-  let index = 0;
-  for (const heap of heaps) {
-    for (let i = 0; i < heap.count; i++) {
-      // A cone: more coins near the middle, stacked higher there.
-      const r = heap.radius * Math.sqrt(random());
-      const angle = random() * TAU;
-      const rise = heap.height * Math.pow(1 - r / heap.radius, 1.4) * (0.55 + random() * 0.45);
-      euler.rotation.set((random() - 0.5) * 1.1, random() * TAU, (random() - 0.5) * 1.1);
-      quaternion.setFromEuler(euler.rotation);
-      matrix.compose(new Vector3(heap.x + Math.cos(angle) * r, heap.y + 0.012 + rise, heap.z + Math.sin(angle) * r), quaternion, scale);
-      coins.setMatrixAt(index++, matrix);
-      if (i % 37 === 0) gemSpots.push(new Vector3(heap.x + Math.cos(angle) * r * 0.8, heap.y + rise + 0.05, heap.z + Math.sin(angle) * r * 0.8));
-    }
-  }
-  coins.instanceMatrix.needsUpdate = true;
-  scene.add(coins);
-
-  // Gems scattered in the gold.
-  const gemGeometry = geo(new OctahedronGeometry(0.07));
-  gemMaterials.forEach((material, colour) => {
-    const spots = gemSpots.filter((_, i) => i % gemMaterials.length === colour);
-    const gems = new InstancedMesh(gemGeometry, material, Math.max(1, spots.length));
-    spots.forEach((spot, i) => {
-      euler.rotation.set(random() * TAU, random() * TAU, 0);
-      quaternion.setFromEuler(euler.rotation);
-      gems.setMatrixAt(i, matrix.compose(spot, quaternion, scale));
+  // --- Loose treasure: coins and cut stones lying on the modelled hoard, and the heaps on the plinths -------------
+  function addTreasure(hoard: Mesh | null, normalMap: Texture, environment: Texture) {
+    const top = Math.max(1, royals[0]?.balance ?? 1);
+    const random = seeded(2026);
+    const detail = small ? 0.45 : 1;
+    const strewn = hoard ? Math.round(3600 * detail) : 0;
+    const heaps = MEDALLIONS.flatMap(({ x, floor }, i) => {
+      const royal = royals[i + 1];
+      if (!royal) return [];
+      // Heaped around the stem of the portrait, as high as the balance is close to the richest.
+      const share = Math.min(1, royal.balance / top);
+      return [{ x, y: floor, z: -4.55, radius: 0.5 + 0.36 * Math.sqrt(share), height: 0.2 + share * 0.5, count: Math.round((160 + share * 560) * detail) }];
     });
-    gems.count = spots.length;
-    gems.instanceMatrix.needsUpdate = true;
+    const metal = { color: new Color(1.0, 0.64, 0.22), metalness: 1, envMap: environment } as const;
+    const coin = keep(new CylinderGeometry(0.083, 0.083, 0.016, small ? 9 : 12));
+    const coins = keep(new InstancedMesh(coin, keep(new MeshStandardMaterial({ ...metal, roughness: 0.22, normalMap, emissive: new Color(0.16, 0.075, 0.015) })), strewn + heaps.reduce((sum, heap) => sum + heap.count, 0)));
+    const core = keep(new MeshStandardMaterial({ ...metal, color: new Color(0.3, 0.16, 0.04), roughness: 0.5 }));
+    const matrix = new Matrix4();
+    const turn = new Quaternion();
+    const spin = new Quaternion();
+    const up = new Vector3(0, 1, 0);
+    const normal = new Vector3();
+    const place = new Vector3();
+    const one = new Vector3(1, 1, 1);
+    const tone = new Color();
+    const profile = (r: number) => Math.pow(1 - r, 1.25) * (1 - 0.18 * (1 - r));
+    let index = 0;
+    const put = (jitter: number) => {
+      normal.x += (random() - 0.5) * jitter;
+      normal.z += (random() - 0.5) * jitter;
+      turn.setFromUnitVectors(up, normal.normalize()).multiply(spin.setFromAxisAngle(up, random() * TAU));
+      coins.setMatrixAt(index, matrix.compose(place, turn, one));
+      const shade = 0.6 + 0.4 * random();
+      coins.setColorAt(index++, tone.setRGB(shade, shade * (0.94 + random() * 0.08), shade * (0.85 + random() * 0.2)));
+    };
+    const sampler = hoard ? new MeshSurfaceSampler(hoard).build() : null;
+    // Missing from the sampler's type definitions.
+    (sampler as unknown as { setRandomGenerator: (generator: () => number) => void } | null)?.setRandomGenerator(random);
+    for (let i = 0; i < strewn; i++) {
+      sampler?.sample(place, normal);
+      place.addScaledVector(normal, 0.012);
+      put(0.7);
+    }
+    for (const heap of heaps) {
+      const outline = Array.from({ length: 14 }, (_, i) => new Vector2((i / 13) * heap.radius, profile(i / 13) * heap.height * 0.93)).reverse();
+      const body = new Mesh(keep(new LatheGeometry(outline, 32)), core);
+      body.position.set(heap.x, heap.y, heap.z);
+      scene.add(body);
+      for (let i = 0; i < heap.count; i++) {
+        const r = Math.pow(random(), 0.55);
+        const angle = random() * TAU;
+        const slope = ((profile(Math.max(0, r - 0.04)) - profile(Math.min(1, r + 0.04))) * heap.height) / (0.08 * heap.radius);
+        place.set(heap.x + Math.cos(angle) * r * heap.radius, heap.y + profile(r) * heap.height + 0.012 + random() * 0.02, heap.z + Math.sin(angle) * r * heap.radius);
+        normal.set(Math.cos(angle) * slope, 1, Math.sin(angle) * slope);
+        put(0.75);
+      }
+    }
+    scene.add(coins);
+    if (!sampler) return;
+
+    const jewels = [new Color(0.75, 0.01, 0.06), new Color(0.03, 0.14, 0.8), new Color(0.01, 0.5, 0.2), new Color(0.42, 0.07, 0.7), new Color(0.75, 0.85, 1)];
+    const cut = keep(new CylinderGeometry(0.045, 0.075, 0.03, 8, 1).toNonIndexed());
+    const base = new CylinderGeometry(0.075, 0.0, 0.075, 8, 1).translate(0, -0.052, 0).toNonIndexed();
+    const shape = keep(mergeGeometries([cut, base]));
+    base.dispose();
+    shape.computeVertexNormals();
+    const stones = Math.round(520 * detail);
+    const gems = keep(new InstancedMesh(shape, keep(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0.4, envMap: environment, envMapIntensity: 2.4 })), stones));
+    for (let i = 0; i < stones; i++) {
+      sampler.sample(place, normal);
+      place.addScaledVector(normal, 0.04);
+      normal.x += (random() - 0.5) * 1.3;
+      normal.z += (random() - 0.5) * 1.3;
+      gems.setMatrixAt(i, matrix.compose(place, turn.setFromUnitVectors(up, normal.normalize()), one.setScalar(0.8 + random() * random() * 1.7)));
+      gems.setColorAt(i, jewels[i % jewels.length]);
+    }
     scene.add(gems);
-  });
-
-  // Open chests overflowing with light.
-  const chestGlow = mat(new MeshBasicMaterial({ color: 0xffd36b }));
-  const chestWood = mat(new MeshStandardMaterial({ color: 0x4a2412, roughness: 0.7 }));
-  for (const [x, z, turn] of [
-    [-3.9, -3.9, 0.5],
-    [3.9, -4.1, -0.5],
-    [-2.9, 2.2, 0.3],
-  ] as const) {
-    const chest = new Group();
-    chest.position.set(x, 0, z);
-    chest.rotation.y = turn;
-    scene.add(chest);
-    add(geo(new BoxGeometry(0.9, 0.5, 0.55)), chestWood, [0, 0.25, 0], chest);
-    add(geo(new BoxGeometry(0.92, 0.06, 0.57)), gold, [0, 0.12, 0], chest);
-    add(geo(new BoxGeometry(0.92, 0.06, 0.57)), gold, [0, 0.42, 0], chest);
-    add(geo(new PlaneGeometry(0.84, 0.5)), chestGlow, [0, 0.5, 0], chest, [-Math.PI / 2, 0, 0]);
-    const lid = add(geo(new BoxGeometry(0.9, 0.08, 0.55)), chestWood, [0, 0.72, -0.4], chest, [-1.1, 0, 0]);
-    add(geo(new BoxGeometry(0.92, 0.09, 0.06)), gold, [0, 0, 0.25], lid);
   }
 
-  // --- Lights -------------------------------------------------------------------------------------------
-  scene.add(new AmbientLight(0x2a1630, 0.9));
-  scene.add(new HemisphereLight(0xffcf8a, 0x1a0820, 0.45));
-  const spot = new SpotLight(0xffe2a6, 70, 22, 0.5, 0.55, 1.4);
-  spot.position.set(0, 9.5, 0.5);
-  spot.target.position.set(0, 1.4, -3.2);
-  scene.add(spot, spot.target);
-  const rim = new PointLight(0xb070ff, 18, 14, 1.6);
-  rim.position.set(0, 4.5, -7.2);
-  scene.add(rim);
-
-  // Torches on the four front columns: a flickering light and a flame sprite.
-  const flameTexture = radialTexture([[0, "rgba(255,250,220,1)"], [0.25, "rgba(255,190,80,0.95)"], [0.6, "rgba(255,90,20,0.35)"], [1, "rgba(0,0,0,0)"]]);
-  const torches: { light: PointLight; flame: Sprite; seed: number }[] = [];
-  for (const [i, [x, z]] of ([
-    [-5.75, 0],
-    [5.75, 0],
-    [-5.75, -3.5],
-    [5.75, -3.5],
-  ] as const).entries()) {
-    add(geo(new CylinderGeometry(0.05, 0.08, 0.7, 10)), darkGold, [x, 3.05, z], scene, [0, 0, x < 0 ? -0.35 : 0.35]);
-    add(geo(new CylinderGeometry(0.17, 0.1, 0.18, 14)), gold, [x + (x < 0 ? 0.13 : -0.13), 3.42, z]);
-    const flame = new Sprite(mat(new SpriteMaterial({ map: flameTexture, blending: AdditiveBlending, depthWrite: false, transparent: true })));
-    flame.position.set(x + (x < 0 ? 0.13 : -0.13), 3.72, z);
-    flame.scale.set(0.55, 0.85, 1);
-    scene.add(flame);
-    const light = new PointLight(0xff9a3c, 9, 9, 1.7);
-    light.position.copy(flame.position);
-    scene.add(light);
-    torches.push({ light, flame, seed: i * 1.7 });
+  function addTablets(environment: Texture) {
+    const engraved = (texture: Texture, color: Color, width: number, height: number) => {
+      const material = keep(new MeshStandardMaterial({ color, metalness: 1, roughness: 0.3, envMap: environment, envMapIntensity: 1.3, emissive: color, emissiveIntensity: 0.42, alphaMap: keep(texture), bumpMap: texture, bumpScale: -3, transparent: true, depthWrite: false }));
+      const mesh = new Mesh(keep(new PlaneGeometry(width, height)), material);
+      scene.add(mesh);
+      return mesh;
+    };
+    TABLETS.forEach((tablet, i) => {
+      const royal = royals[i];
+      if (!royal) return;
+      const mesh = engraved(engraving(royal, tablet.width, tablet.height), tablet.color, tablet.width - 0.16, (tablet.height * (tablet.width - 0.16)) / tablet.width);
+      const along = tablet.height / 2;
+      mesh.rotation.x = -TILT;
+      mesh.position.set(tablet.x, 0.1 + along * Math.cos(TILT) + 0.008 * Math.sin(TILT), tablet.z - along * Math.sin(TILT) + 0.008 * Math.cos(TILT));
+    });
+    MEDALLIONS.forEach((medallion, i) => {
+      if (!royals[i + 1]) return;
+      const numeral = painting(512, 512, (ctx, fit) => {
+        laurel(ctx, 256, 256, 200, 13);
+        fit(String(i + 2), 256, 360, 310, 300);
+      });
+      // Dark on the bright metal of the disc.
+      const mesh = engraved(numeral, new Color(0.05, 0.035, 0.025), 0.82, 0.82);
+      (mesh.material as MeshStandardMaterial).emissiveIntensity = 0;
+      mesh.position.set(medallion.x, medallion.y, medallion.z + 0.062);
+    });
   }
 
-  // --- Coins raining from the ceiling, and embers in the air --------------------------------------------
-  const RAIN = still ? 0 : calm ? 30 : 90;
-  const rain = new InstancedMesh(coinGeometry, coinMaterial, Math.max(1, RAIN));
-  rain.instanceMatrix.setUsage(DynamicDrawUsage);
-  rain.count = RAIN;
-  const drops = Array.from({ length: RAIN }, () => ({
-    x: (random() - 0.5) * 11,
-    z: -6 + random() * 9,
-    y: random() * 10,
-    speed: 0.9 + random() * 1.1,
-    spin: (random() - 0.5) * 8,
-    tilt: random() * TAU,
-  }));
-  scene.add(rain);
+  /** Once a profile picture has arrived; a still hall has to be drawn again. */
+  const redraw = () => {
+    if (!abort.signal.aborted && ready && still) frame(performance.now());
+  };
+  const bannerFace = (royal: Royal, [width, height]: readonly [number, number]) => portrait(royal, [640, Math.round((640 * height) / width)], [320, FACE.y, FACE.radius], redraw);
 
-  const EMBERS = still ? 260 : 520;
-  const emberPositions = new Float32Array(EMBERS * 3);
-  for (let i = 0; i < EMBERS; i++) {
-    emberPositions[i * 3] = (random() - 0.5) * 14;
-    emberPositions[i * 3 + 1] = random() * 8;
-    emberPositions[i * 3 + 2] = -8 + random() * 13;
-  }
-  const emberGeometry = geo(new BufferGeometry());
-  emberGeometry.setAttribute("position", new Float32BufferAttribute(emberPositions, 3));
-  const embers = new Points(
-    emberGeometry,
-    mat(new PointsMaterial({ size: 0.06, map: radialTexture([[0, "rgba(255,230,160,1)"], [1, "rgba(0,0,0,0)"]]), blending: AdditiveBlending, depthWrite: false, transparent: true, color: 0xffd27a })),
-  );
-  scene.add(embers);
-
-  // --- Name plaques ---------------------------------------------------------------------------------------
-  // Wide: the Sovereign's on the front of the dais (the throne stays in view), the others in front of their
-  // pedestals. Narrow: the Sovereign's above the throne and the others down on the floor, so none overlap.
-  const kingLabel = king ? plaque("king", "The Sovereign", king) : null;
-  if (kingLabel) dais.add(kingLabel);
-  const standLabels = [second, third].flatMap((stand, i) => {
-    if (!stand.royal) return [];
-    const label = plaque(i === 0 ? "silver" : "bronze", i === 0 ? "Second" : "Third", stand.royal);
-    stand.group.add(label);
-    return [label];
-  });
-  function placeLabels(narrow: boolean) {
-    kingLabel?.position.set(0, narrow ? 5.1 : 0.05, narrow ? -0.4 : 1.95);
-    for (const label of standLabels) label.position.set(0, narrow ? 0.05 : 0.25, narrow ? 1.6 : 1.15);
+  /** The pictures of the first three, in the gilded frames on the throne and the plinths. */
+  function addPortraits() {
+    FRAMES.forEach(({ x, y, z, radius }, i) => {
+      const royal = royals[i];
+      if (!royal) return;
+      const picture = keep(portrait(royal, [512, 512], [256, 256, 256], redraw));
+      const face = new Mesh(keep(new CircleGeometry(radius, 64)), keep(new MeshBasicMaterial({ map: picture, color: new Color(1.35, 1.35, 1.35) })));
+      face.position.set(x, y, z + 0.03);
+      scene.add(face);
+    });
   }
 
-  // --- Sizing, camera and the loop -------------------------------------------------------------------------
-  let width = 1;
-  let height = 1;
-  const governor = createFrameGovernor(() => resize(), () => {
-    stop();
-    options.onFail();
-  });
+  function addAir() {
+    const flameShape = keep(new PlaneGeometry(1.0, 1.25).translate(0, 0.6, 0));
+    for (const side of [-1, 1]) {
+      const material = keep(new ShaderMaterial({ uniforms: { uTime: time, uSeed: { value: side * 7.3 + 10 } }, vertexShader: FLAME_VERTEX, fragmentShader: FLAME, transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2 }));
+      flames.push(material);
+      const flame = new Mesh(flameShape, material);
+      flame.position.set(side * 2.95, 1.7, -5.98);
+      flame.frustumCulled = false;
+      scene.add(flame);
+    }
+    const candles = keep(new BufferGeometry());
+    candles.setAttribute("position", new Float32BufferAttribute(CANDLES.flat(), 3));
+    const lights = new Points(candles, keep(new ShaderMaterial({ uniforms: { uTime: time, uScale: dustScale }, vertexShader: CANDLE_VERTEX, fragmentShader: CANDLE, transparent: true, depthWrite: false, blending: AdditiveBlending })));
+    scene.add(lights);
+
+    const random = seeded(77);
+    const count = small ? 500 : 1400;
+    const positions = new Float32Array(count * 3);
+    const seeds = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      positions.set([(random() - 0.5) * 13, random() * 9, 8 - random() * 26], i * 3);
+      seeds[i] = random();
+    }
+    const geometry = keep(new BufferGeometry());
+    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("aSeed", new Float32BufferAttribute(seeds, 1));
+    const dust = new Points(geometry, keep(new ShaderMaterial({ uniforms: { uTime: time, uScale: dustScale }, vertexShader: DUST_VERTEX, fragmentShader: DUST, transparent: true, depthWrite: false, blending: AdditiveBlending })));
+    dust.frustumCulled = false;
+    scene.add(dust);
+  }
+
+  // --- Sizing and camera -----------------------------------------------------------------------------------------
+  const dustScale = { value: 800 };
+  let ready = false;
+  const governor = createFrameGovernor(resize, fail);
   function resize() {
-    width = Math.max(1, container.clientWidth);
-    height = Math.max(1, container.clientHeight);
-    const ratio = renderPixelRatio(width, height, window.devicePixelRatio, 1.75) * governor.scale;
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    const ratio = renderPixelRatio(width, height, Math.max(window.devicePixelRatio, small ? 1 : light ? 1.25 : 1.6), small ? 1.25 : 2) * governor.scale;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(ratio);
     composer.setSize(width, height);
-    bloom.resolution.set(width / 2, height / 2);
-    labels.setSize(width, height);
-    camera.aspect = width / height;
-    // Narrow screens step back so both pedestals stay in frame.
-    camera.fov = width < 640 ? 58 : width < 900 ? 50 : 42;
-    camera.updateProjectionMatrix();
-    placeLabels(width < 640);
-    if (still) frame(performance.now());
+    mirrorTarget?.setSize(Math.ceil((width * ratio) / 2), Math.ceil((height * ratio) / 2));
+    dustScale.value = height * ratio;
+    // The hall is framed for the part of the page the ranking leaves free, and simply continues behind it.
+    const covered = Math.min(options.covered(), width * 0.5);
+    camera.aspect = (width - covered) / height;
+    if (covered) camera.setViewOffset(width - covered, height, 0, 0, width, height);
+    else camera.clearViewOffset();
+    if (ready && still) frame(performance.now());
   }
 
   const pointer = new Vector2();
   const eased = new Vector2();
   const onPointer = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
     const box = container.getBoundingClientRect();
     pointer.set(((event.clientX - box.left) / box.width - 0.5) * 2, ((event.clientY - box.top) / box.height - 0.5) * 2);
   };
-  if (!still) container.addEventListener("pointermove", onPointer);
-
-  const start = performance.now();
-  const INTRO = still ? 0 : 3200;
-  const temp = new Vector3();
-  function frame(now: number) {
-    const t = (now - start) / 1000;
-    const intro = INTRO ? Math.min(1, (now - start) / INTRO) : 1;
-    const ease = 1 - Math.pow(1 - intro, 3);
-
-    // Fly in down the carpet, then drift and follow the pointer a little.
-    eased.lerp(pointer, 0.04);
-    const sway = still ? 0 : Math.sin(t * (calm ? 0.06 : 0.11)) * (calm ? 0.5 : 1.1);
-    const distance = width < 640 ? 11.5 : width < 900 ? 11 : 10.4;
-    camera.position.set(sway + eased.x * 0.7, 2.9 + (1 - ease) * 1.5 - eased.y * 0.35, distance + (1 - ease) * 7);
-    camera.lookAt(temp.copy(lookAt).setX(lookAt.x + eased.x * 0.25));
-
-    if (!still) {
-      crown.rotation.y = t * 0.6;
-      crown.position.y = 2.05 + Math.sin(t * 1.4) * 0.08;
-      crownHalo.material.opacity = 0.75 + Math.sin(t * 2.1) * 0.2;
-      for (const [i, banner] of banners.entries()) banner.rotation.z = Math.sin(t * 0.7 + i) * 0.025;
-      for (const torch of torches) {
-        const flicker = Math.sin(t * 13 + torch.seed) * 0.5 + Math.sin(t * 7.3 + torch.seed * 2) * 0.5;
-        torch.light.intensity = 8 + flicker * (calm ? 0.8 : 2);
-        torch.flame.scale.set(0.5 + flicker * 0.05, 0.85 + flicker * 0.12, 1);
-      }
-      const dt = 1 / 60;
-      for (const [i, drop] of drops.entries()) {
-        drop.y -= drop.speed * dt * 1.6;
-        if (drop.y < 0.05) drop.y = 9 + Math.random() * 2;
-        euler.rotation.set(drop.tilt + t * drop.spin * 0.3, t * drop.spin, 0.6);
-        quaternion.setFromEuler(euler.rotation);
-        rain.setMatrixAt(i, matrix.compose(temp.set(drop.x, drop.y, drop.z), quaternion, scale));
-      }
-      rain.instanceMatrix.needsUpdate = true;
-      const positions = emberGeometry.getAttribute("position");
-      for (let i = 0; i < EMBERS; i++) {
-        let y = positions.getY(i) + dt * (0.15 + (i % 7) * 0.04);
-        if (y > 8) y = 0;
-        positions.setY(i, y);
-        positions.setX(i, positions.getX(i) + Math.sin(t + i) * 0.002);
-      }
-      positions.needsUpdate = true;
-    }
-
-    composer.render();
-    labels.render(scene, camera);
+  const onLeave = () => pointer.set(0, 0);
+  if (!still) {
+    container.addEventListener("pointermove", onPointer);
+    container.addEventListener("pointerleave", onLeave);
   }
 
-  // Only animate while visible on screen and in a visible tab.
+  const HOLD = 0.7;
+  const FLIGHT = calm ? 3.5 : 6;
+  let clock = 0;
+  let last = 0;
+  /** The guided view: the flight in, then the slow drift in front of the podium. */
+  function guided() {
+    const t = still ? 1 : Math.min(1, Math.max(0, (clock - HOLD) / FLIGHT));
+    const ease = t * t * t * (t * (t * 6 - 15) + 10);
+    const eye = new Vector3().lerpVectors(START.eye, REST.eye, ease);
+    const look = new Vector3().lerpVectors(START.look, REST.look, ease);
+    const drift = still ? 0 : ease * (calm ? 0.12 : 0.3);
+    eye.x += Math.sin(clock * 0.16) * drift + eased.x * 0.75 * ease;
+    eye.y += Math.sin(clock * 0.21) * drift * 0.25 - eased.y * 0.4 * ease;
+    look.x += eased.x * 0.2 * ease;
+    return { eye, look, fov: START.fov + (REST.fov - START.fov) * ease };
+  }
+  const visitor = createLook({ container, camera, rest: guided, still, ownsWheel: () => options.covered() > 0, wake: () => play(), onAway: options.onAway });
+
+  function frame(now: number) {
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
+    // The clock stops while the hall is off screen, so the flight is never missed.
+    clock += dt;
+    last = now;
+    time.value = still ? 4 : clock;
+    eased.lerp(pointer, 0.035);
+    let fov: number;
+    if (visitor.active) {
+      // Whoever looks around has seen enough of the flight.
+      clock = Math.max(clock, HOLD + FLIGHT);
+      visitor.update(dt);
+      fov = visitor.fov;
+    } else {
+      const view = guided();
+      camera.position.copy(view.eye);
+      camera.lookAt(view.look);
+      fov = view.fov;
+    }
+    const across = Math.tan(((fov / 2) * Math.PI) / 180);
+    // Tall screens see a little less of the sides, very wide ones a little less of the height.
+    camera.fov = (2 * Math.atan(across / Math.min(1.9, Math.max(0.95, camera.aspect))) * 180) / Math.PI;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    renderMirror();
+    composer.render();
+  }
+
+  // --- Only animate while visible on screen and in a visible tab --------------------------------------------------
   let raf = 0;
   let onScreen = true;
   let running = false;
@@ -632,15 +737,23 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
     raf = requestAnimationFrame(loop);
     governor.tick(now);
     frame(now);
+    // A still hall is only drawn while someone looks around.
+    if (still && !visitor.moving) stop();
   };
   function play() {
-    if (still || running || !onScreen || document.hidden) return;
+    if (!ready || (still && !visitor.active) || running || !onScreen || document.hidden) return;
     running = true;
+    last = 0;
     raf = requestAnimationFrame(loop);
   }
   function stop() {
     running = false;
     cancelAnimationFrame(raf);
+  }
+  function fail() {
+    if (abort.signal.aborted) return;
+    stop();
+    options.onFail();
   }
   const visibility = () => (document.hidden ? stop() : play());
   document.addEventListener("visibilitychange", visibility);
@@ -650,31 +763,47 @@ export function createThroneScene(container: HTMLElement, options: ThroneSceneOp
     else stop();
   });
   seen.observe(container);
-  const sized = new ResizeObserver(() => resize());
+  const sized = new ResizeObserver(resize);
   sized.observe(container);
   resize();
-  if (still) frame(performance.now());
-  else play();
+
+  build()
+    .then(async () => {
+      if (abort.signal.aborted) return;
+      // Shaders compile in the background, so the page stays responsive.
+      await renderer.compileAsync(scene, camera);
+      if (abort.signal.aborted) return;
+      ready = true;
+      visitor.open();
+      frame(performance.now());
+      options.onReady();
+      play();
+    })
+    .catch((error: unknown) => {
+      if (abort.signal.aborted) return;
+      console.error("Throne Room:", error);
+      fail();
+    });
 
   return {
+    /** Glides to the place of a rank from 1 to 10. */
+    visit: (rank: number) => ready && visitor.visit(rank),
+    /** Back to the view of the podium. */
+    home: () => visitor.home(),
     destroy() {
+      abort.abort();
       stop();
+      visitor.destroy();
       seen.disconnect();
       sized.disconnect();
       document.removeEventListener("visibilitychange", visibility);
       container.removeEventListener("pointermove", onPointer);
-      for (const g of geometries) g.dispose();
-      for (const m of materials) {
-        for (const value of Object.values(m)) if (value && typeof value === "object" && "isTexture" in value) (value as { dispose: () => void }).dispose();
-        m.dispose();
-      }
-      environment.dispose();
-      coins.dispose();
-      rain.dispose();
+      container.removeEventListener("pointerleave", onLeave);
+      for (const item of disposables) item.dispose();
+      for (const pass of [hallPass, bloom, output, grade]) pass.dispose();
       composer.dispose();
       renderer.dispose();
       renderer.domElement.remove();
-      labels.domElement.remove();
     },
   };
 }

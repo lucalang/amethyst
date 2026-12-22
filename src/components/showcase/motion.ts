@@ -53,7 +53,10 @@ export function webglAvailable(): boolean {
   return webgl;
 }
 
-/** Whether the browser renders on an integrated or mobile GPU, so heavy scenes should start a tier lower. */
-export function integratedGpu(): boolean {
-  return webglAvailable() && INTEGRATED_RENDERER.test(renderer);
+/**
+ * Whether the browser renders on an integrated or mobile GPU, so heavy scenes should start a tier lower. Laptops with
+ * two GPUs may give a scene that asks for high performance the faster one: pass its context to judge that one.
+ */
+export function integratedGpu(context?: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  return webglAvailable() && INTEGRATED_RENDERER.test(context ? rendererName(context) : renderer);
 }

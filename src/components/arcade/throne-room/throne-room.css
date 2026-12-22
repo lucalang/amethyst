@@ -1,116 +1,321 @@
-/* The Throne Room: the 3D hall (a WebGL canvas with name plaques on top), then Your hoard and the Royal Ledger. */
+/* The Throne Room: a 3D treasure hall that fills the page, with the ranking standing in the shade at its right. */
 
 .tr3 {
+  --tr3-gold: #f2c25c;
   --tr3-gold-soft: #ffe08a;
   --tr3-ink: #fff3dc;
-  --tr3-muted: rgb(240 222 190 / 0.68);
-  display: grid;
-  gap: 1.25rem;
-}
-
-.tr3-header {
-  text-align: center;
-}
-.tr3-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #d9b562;
-}
-.tr3-title {
-  margin-top: 0.5rem;
-  font-size: clamp(1.8rem, 4.6vw, 3rem);
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  color: var(--foreground);
-}
-.tr3-sub {
-  margin-top: 0.4rem;
-  font-size: 0.9rem;
-  color: var(--muted-foreground);
+  --tr3-muted: rgb(246 228 198 / 0.72);
+  position: relative;
+  height: calc(100dvh - 3.5rem - 1px);
+  min-height: 34rem;
+  overflow: hidden;
+  color: var(--tr3-ink);
+  background: #120b07;
+  isolation: isolate;
 }
 
 /* The hall. */
 .tr3-stage-wrap {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  display: grid;
 }
 .tr3-stage {
   position: relative;
-  container-type: inline-size;
-  height: clamp(26rem, 68vh, 44rem);
   overflow: hidden;
-  border-radius: 1.5rem;
-  background: radial-gradient(ellipse at 50% 60%, #2a0d22, #0b0510 70%);
-  box-shadow: 0 0 0 1px rgb(246 196 69 / 0.28), 0 40px 80px -40px rgb(246 196 69 / 0.45);
-  isolation: isolate;
+  background: #120b07 url("/throne-room/v4/poster.webp") center / cover;
   touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+.tr3-stage:active {
+  cursor: grabbing;
 }
 .tr3-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  transition: opacity 0.7s ease;
 }
-.tr3-labels {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.tr3-stage-loading::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 55%, rgb(246 196 69 / 0.18), transparent 60%);
-  animation: tr3-breathe 1.6s ease-in-out infinite alternate;
+.tr3-stage-loading .tr3-canvas {
+  opacity: 0;
 }
 .tr3-loading {
   position: absolute;
-  inset: auto 0 1.5rem;
+  bottom: 1.5rem;
+  left: 1.5rem;
   z-index: 1;
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--tr3-muted);
-}
-@keyframes tr3-breathe {
-  from { opacity: 0.4; }
-  to { opacity: 1; }
+  font-size: 0.875rem;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.9);
 }
 
-/* Plaques over the throne and the pedestals (and in the flat podium). */
-.tr3-plaque {
+/* How to look around, and the way back. */
+.tr3-guide {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  max-width: calc(100% - clamp(23rem, 29vw, 30rem) - 2.5rem);
+  font-size: 0.875rem;
+  text-shadow: 0 0 4px rgb(0 0 0 / 0.9), 0 1px 10px rgb(0 0 0 / 0.9);
+}
+.tr3-home {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 0.4rem;
+  font-weight: 700;
+  color: #2a1604;
+  background: var(--tr3-gold);
+  text-shadow: none;
+  cursor: pointer;
+}
+.tr3-home:hover {
+  background: var(--tr3-gold-soft);
+}
+.tr3-guide-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .tr3-guide-mouse {
+    display: none;
+  }
+  .tr3-guide-touch {
+    display: inline;
+  }
+}
+
+/* The ranking. */
+.tr3-board {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 1;
   display: flex;
   flex-direction: column;
+  width: clamp(23rem, 29vw, 30rem);
+  padding: 1.25rem 1.5rem 0 2.5rem;
+  background: linear-gradient(90deg, transparent, rgb(16 9 5 / 0.88) 11%, rgb(16 9 5 / 0.94) 50%);
+}
+.tr3-back {
+  display: inline-flex;
   align-items: center;
-  gap: 0.1rem;
-  max-width: 14rem;
-  padding: 0.45rem 0.8rem 0.55rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(246 196 69 / 0.45);
-  background: rgb(18 6 16 / 0.82);
-  backdrop-filter: blur(6px);
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  border-radius: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tr3-muted);
+}
+.tr3-back:hover {
   color: var(--tr3-ink);
-  text-align: center;
-  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.9);
-  white-space: nowrap;
 }
-.tr3-plaque[data-kind="king"] {
-  padding: 0.55rem 1.1rem 0.7rem;
-  border-color: rgb(255 224 138 / 0.85);
-  box-shadow: 0 0 0 1px rgb(255 224 138 / 0.15), 0 0 36px rgb(246 196 69 / 0.4), 0 14px 36px -12px rgb(0 0 0 / 0.9);
+.tr3-title {
+  margin-top: 0.5rem;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--tr3-gold-soft);
+  text-wrap: balance;
 }
-.tr3-plaque[data-kind="silver"] {
-  border-color: rgb(220 228 240 / 0.6);
+.tr3-sub {
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--tr3-muted);
 }
-.tr3-plaque[data-kind="bronze"] {
-  border-color: rgb(214 140 80 / 0.6);
+.tr3-ranking {
+  flex: 1;
+  min-height: 0;
+  margin: 1rem -0.75rem 0;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(242 194 92 / 0.4) transparent;
 }
-.tr3-plaque[data-you] {
-  border-color: rgb(179 132 255 / 0.85);
+.tr3-place {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.55rem 0 0.6rem;
+  font-size: 0.95rem;
 }
+.tr3-visit {
+  position: absolute;
+  inset: 0 -0.75rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tr3-place:has(.tr3-visit:hover) {
+  background: linear-gradient(rgb(242 194 92 / 0.12) 0 0) -0.75rem 0 / calc(100% + 1.5rem) no-repeat border-box;
+}
+.tr3-place-rank {
+  text-align: right;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--tr3-muted);
+}
+.tr3-place-face {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 0.8rem;
+  box-shadow: 0 0 0 1.5px var(--tr3-metal, rgb(242 194 92 / 0.45));
+}
+.tr3-place-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+  font-weight: 600;
+}
+.tr3-place-coins {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--tr3-gold-soft);
+}
+.tr3-place-bar {
+  grid-column: 3 / -1;
+  height: 3px;
+  background: rgb(242 194 92 / 0.14);
+}
+.tr3-place-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--tr3-metal, #b98a3c);
+}
+/* The podium: larger, each in its metal. */
+.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-face {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1rem;
+  box-shadow: 0 0 0 2px var(--tr3-metal);
+}
+.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) {
+  grid-template-columns: 2.25rem auto minmax(0, 1fr);
+  row-gap: 0;
+  font-size: 1.2rem;
+}
+.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) :is(.tr3-place-rank, .tr3-place-face) {
+  grid-row: span 2;
+}
+.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-coins {
+  grid-column: 3;
+  line-height: 1.25;
+}
+.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-bar {
+  margin-top: 0.4rem;
+}
+.tr3-place:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) .tr3-place-rank {
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--tr3-metal);
+}
+.tr3-place[data-rank="1"] {
+  --tr3-metal: #ffd163;
+  font-size: 1.3rem;
+}
+.tr3-place[data-rank="1"] .tr3-place-rank {
+  font-size: 2.6rem;
+}
+.tr3-place[data-rank="2"] {
+  --tr3-metal: #d5dbe6;
+}
+.tr3-place[data-rank="3"] {
+  --tr3-metal: #e09a62;
+}
+.tr3-place[data-rank="3"] {
+  margin-bottom: 0.75rem;
+}
+.tr3-place[data-you] {
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  background: rgb(242 194 92 / 0.16);
+}
+.tr3-you {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--tr3-gold);
+}
+.tr3-yours {
+  margin-right: -1.5rem;
+  padding: 0.9rem 1.5rem 1.1rem 0;
+  border-top: 1px solid rgb(242 194 92 / 0.35);
+}
+.tr3-yours-place {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.tr3-yours-place > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tr3-gold-soft);
+}
+.tr3-yours-line {
+  margin-top: 0.2rem;
+  font-size: 0.875rem;
+  color: var(--tr3-muted);
+}
+.tr3-yours-line strong {
+  color: var(--tr3-ink);
+}
+
+/* Narrow pages: the hall first, the ranking under it. */
+@media (max-width: 63.99rem) {
+  .tr3 {
+    display: grid;
+    height: auto;
+    overflow: visible;
+  }
+  .tr3-stage-wrap {
+    position: relative;
+    height: 50svh;
+    min-height: 22rem;
+  }
+  .tr3-board {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: 40rem;
+    margin: -3rem auto 0;
+    padding: 3rem 1.25rem 0;
+    background: linear-gradient(transparent, #120b07 3.5rem);
+  }
+  .tr3-ranking {
+    overflow: visible;
+  }
+  .tr3-guide {
+    inset: auto 1rem 3.25rem;
+    max-width: none;
+  }
+  .tr3-yours {
+    position: sticky;
+    bottom: 0;
+    margin-right: 0;
+    padding: 0.9rem 0 calc(5rem + env(safe-area-inset-bottom));
+    background: #120b07;
+  }
+}
+@media (min-width: 64rem) {
+  .tr3-stage-wrap:has(.tr3-flat, .tr3-empty) {
+    right: clamp(23rem, 29vw, 30rem);
+  }
+}
+
+/* Title, name and coins on the flat podium. */
 .tr3-plaque-title {
   font-size: 0.58rem;
   font-weight: 800;
@@ -128,9 +333,6 @@
   font-size: 0.9rem;
   font-weight: 800;
 }
-.tr3-plaque[data-kind="king"] .tr3-plaque-name {
-  font-size: 1.1rem;
-}
 .tr3-plaque-coins {
   display: inline-flex;
   align-items: center;
@@ -141,21 +343,6 @@
   color: var(--tr3-gold-soft);
   text-shadow: 0 0 12px rgb(246 196 69 / 0.6);
 }
-.tr3-plaque[data-kind="king"] .tr3-plaque-coins {
-  font-size: 1.4rem;
-}
-.tr3-plaque-you {
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: rgb(179 132 255 / 0.28);
-  padding: 0 0.4rem;
-  font-size: 0.58rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #e3d1ff;
-}
-
 /* Flat podium (no WebGL, or a device too slow for the hall). */
 .tr3-flat {
   display: grid;
@@ -163,10 +350,9 @@
   align-items: end;
   gap: 0.75rem;
   padding: 2rem 1rem 0;
-  border-radius: 1.5rem;
+  width: min(100%, 44rem);
+  margin: auto;
   color: var(--tr3-ink);
-  background: radial-gradient(ellipse at 50% 30%, rgb(246 196 69 / 0.16), transparent 60%), #140712;
-  box-shadow: 0 0 0 1px rgb(246 196 69 / 0.28);
 }
 .tr3-flat-step {
   display: flex;
@@ -184,6 +370,11 @@
   height: 2rem;
   color: var(--tr3-gold-soft);
   filter: drop-shadow(0 0 10px rgb(246 196 69 / 0.7));
+}
+.tr3-flat-face {
+  width: 5rem;
+  height: 5rem;
+  font-size: 1.5rem;
 }
 .tr3-flat-block {
   display: grid;
@@ -209,155 +400,13 @@
 
 .tr3-empty {
   padding: 4rem 1rem;
-  border-radius: 1.5rem;
+  margin: auto;
   text-align: center;
-  color: var(--muted-foreground);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-/* Below the hall. */
-.tr3-lower {
-  display: grid;
-  gap: 1rem;
-  width: 100%;
-  max-width: 46rem;
-  margin-inline: auto;
-}
-.tr3-card {
-  border-radius: 1.1rem;
-  border: 1px solid rgb(246 196 69 / 0.25);
-  background: linear-gradient(180deg, #1d0a19, #12060f);
-  padding: 1rem 1.1rem;
-  color: var(--tr3-ink);
-}
-.tr3-yours {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.9rem;
-  border-color: rgb(246 196 69 / 0.45);
-  background: linear-gradient(135deg, rgb(246 196 69 / 0.12), rgb(122 16 48 / 0.22)), #14070f;
-}
-.tr3-yours-icon {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  flex-shrink: 0;
-  border-radius: 0.8rem;
-  color: #2a1206;
-  background: linear-gradient(180deg, #fff1a8, #f6c445 50%, #b97a12);
-}
-.tr3-yours-amount {
-  margin-top: 0.15rem;
-  font-size: 1.6rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-.tr3-yours-amount > span:first-child {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #e8c77a;
-}
-.tr3-yours-rank {
-  margin-left: 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #e8c77a;
-}
-.tr3-yours-line {
-  margin-top: 0.2rem;
-  font-size: 0.875rem;
   color: var(--tr3-muted);
-}
-.tr3-yours-line strong {
-  color: var(--tr3-gold-soft);
-}
-.tr3-ledger-title {
-  width: 100%;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid rgb(246 196 69 / 0.18);
-}
-.tr3-ledger {
-  display: grid;
-}
-.tr3-row {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.6rem 0.3rem;
-  border-bottom: 1px solid rgb(246 196 69 / 0.08);
-}
-.tr3-row:last-child {
-  border-bottom: 0;
-}
-.tr3-row[data-you] {
-  border-radius: 0.7rem;
-  background: rgb(179 132 255 / 0.12);
-  box-shadow: inset 0 0 0 1px rgb(179 132 255 / 0.4);
-}
-.tr3-row-rank {
-  width: 2rem;
-  flex-shrink: 0;
-  text-align: right;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  color: #c9a560;
-}
-.tr3-row-bar {
-  display: block;
-  margin-top: 0.35rem;
-  height: 0.25rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(246 196 69 / 0.1);
-}
-.tr3-row-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #b97a12, #ffe08a);
-}
-.tr3-row-coins {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  flex-shrink: 0;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--tr3-gold-soft);
-}
-.tr3-gap {
-  text-align: center;
-  color: #c9a560;
-}
-.tr3-footnote {
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-}
-
-/* Small plaques on a narrow hall (the stage's width, whatever the window). */
-@container (max-width: 640px) {
-  .tr3-plaque {
-    max-width: 8.5rem;
-    padding: 0.3rem 0.5rem 0.4rem;
-  }
-  .tr3-plaque-name {
-    font-size: 0.75rem;
-  }
-  .tr3-plaque-coins {
-    font-size: 0.8rem;
-  }
-  .tr3-plaque[data-kind="king"] .tr3-plaque-name {
-    font-size: 0.9rem;
-  }
-  .tr3-plaque[data-kind="king"] .tr3-plaque-coins {
-    font-size: 1.05rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tr3-stage-loading::after {
-    animation: none;
+  .tr3-canvas {
+    transition: none;
   }
 }
