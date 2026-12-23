@@ -19,6 +19,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { artworkVariantSrc } from "@/lib/attachments";
+import { PAINTED_WIDTH, isPaintedFrame, paintedHeight, paintedSrc } from "@/lib/painted-frames";
 import { createFrameBaker } from "./artwork-card-3d";
 import { FILM, type Director, type FilmSlide } from "./collection-film-timeline";
 import { themeColors } from "./three-kit";
@@ -340,7 +341,29 @@ export function createFilm(
   const plane = new PlaneGeometry(1, 1);
   const fogDensity = 0.042;
 
-  // Frames are baked once up front (ornaments included), shared by every entry with the same frame and cover shape.
+  /** A painted frame's picture; clear until it has loaded. */
+  function pictureTexture(src: string) {
+    const clear = document.createElement("canvas");
+    clear.width = clear.height = 1;
+    const texture = new CanvasTexture(clear);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = maxAnisotropy;
+    const picture = new Image();
+    picture.decoding = "async";
+    picture.src = src;
+    void picture.decode().then(
+      () => {
+        // The size changes, so the texture is set up again from scratch.
+        texture.dispose();
+        (texture as Texture).image = picture;
+        texture.needsUpdate = true;
+      },
+      () => {}, // Without its picture the card simply has no frame.
+    );
+    return texture;
+  }
+
+  // Frames are prepared once up front (ornaments included), shared by every entry with the same frame and cover shape.
   const baker = createFrameBaker(accent, secondary);
   const bands = new Map<string, { texture: CanvasTexture; width: number; height: number } | null>();
   function bandFor(index: number) {
@@ -348,9 +371,11 @@ export function createFilm(
     if (frame === "none") return null;
     const key = `${frame}:${square}`;
     if (!bands.has(key)) {
-      const band = baker.bake(frame, square ? 1 : 2 / 3);
       let entry = null;
-      if (band) {
+      const band = isPaintedFrame(frame) ? null : baker.bake(frame, square ? 1 : 2 / 3);
+      if (isPaintedFrame(frame)) {
+        entry = { texture: pictureTexture(paintedSrc(frame, square)), width: PAINTED_WIDTH, height: paintedHeight(square) };
+      } else if (band) {
         const texture = new CanvasTexture(band.canvas);
         texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = maxAnisotropy;

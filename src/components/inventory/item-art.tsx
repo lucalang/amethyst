@@ -36,11 +36,11 @@ export function ItemArt({ item, profile, samples, large = false, eager = false }
     case "frame":
       return (
         <span className={cn("flex items-end justify-center", large ? "gap-5" : "")}>
-          <ArtworkFrame frame={item.id} className={large ? "w-[6.5rem] sm:w-[7.25rem]" : "w-[4.5rem]"}>
+          <ArtworkFrame frame={item.id} eager={eager} className={large ? "w-[6.5rem] sm:w-[7.25rem]" : "w-[4.5rem]"}>
             <SampleArt sample={samples.portrait} shape="portrait" />
           </ArtworkFrame>
           {large ? (
-            <ArtworkFrame frame={item.id} className="w-[7.75rem] sm:w-[8.75rem]">
+            <ArtworkFrame frame={item.id} eager={eager} className="w-[7.75rem] sm:w-[8.75rem]">
               <SampleArt sample={samples.square} shape="square" />
             </ArtworkFrame>
           ) : null}

@@ -123,6 +123,7 @@ export function EntryHeader({
         <div className="relative -mt-20 flex flex-col gap-4 pb-5 sm:-mt-24 md:-mt-32 md:flex-row md:items-end md:gap-7 lg:-mt-36 lg:gap-8">
           <ArtworkFrame
             frame={resolvedFrame}
+            fit="cover"
             className={cn(
               "enter enter-card shrink-0",
               entry.cover_shape === "square" ? "w-28 sm:w-32 md:w-40 lg:w-44" : "w-24 sm:w-28 md:w-36 lg:w-40",

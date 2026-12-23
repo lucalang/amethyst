@@ -110,7 +110,7 @@ export function ShowcaseGallery({
                   onClick={(event) => onView(item.id, event.currentTarget)}
                   className="showcase-art block w-full cursor-zoom-in rounded-lg"
                 >
-                  <ArtworkFrame frame={item.frame}>
+                  <ArtworkFrame frame={item.frame} fit="cover" className="showcase-art-frame">
                     <span className={cn("showcase-pic relative block overflow-hidden rounded-lg bg-surface", item.coverShape === "square" ? "aspect-square" : "aspect-[2/3]")}>
                       <MediaImage src={item.coverUrl} alt="" priority={index < 8} fallbackLabel={item.title} />
                     </span>

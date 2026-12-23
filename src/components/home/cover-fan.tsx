@@ -74,7 +74,7 @@ export function CoverFan({ items, preview = false, className }: { items: FanItem
               } as CSSProperties
             }
           >
-            <ArtworkFrame frame={card.frame} className="home-fan-card">
+            <ArtworkFrame frame={card.frame} fit="cover" className="home-fan-card">
               <span className="home-fan-art">
                 <MediaImage src={card.src} alt="" sizes="auto, (min-width: 1280px) 220px, (min-width: 1024px) 190px, (min-width: 640px) 160px, 140px" fallbackLabel={card.title} priority={!preview && index < 5} />
                 <span aria-hidden className="home-fan-shade" />

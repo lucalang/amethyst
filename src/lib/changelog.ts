@@ -51,6 +51,36 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-23-artwork-frames",
+    date: "2026-12-23",
+    title: "Artwork frames, remade",
+    intro: "56 of the 59 artwork frames are now sculpted pictures instead of simple drawings, everywhere you see them and in 3D. Two brand-new frames join the shop.",
+    icon: "image",
+    highlights: [
+      { kind: "improved", feature: "Every frame", text: "Carved wood, forged iron, sea glass, lace and more, each with its own shape. Only Holographic edge, Aurora trace and Celestial prism stay as they were." },
+      { kind: "improved", feature: "Anime frames", text: "Each one now shows things from its own story, from a neon city under the moon to a bridge over the koi river." },
+      { kind: "new", feature: "Soul Reaper and The Almighty", text: "Two new frames in the Cosmetics shop: a captain's coat with crossed blades, and living shadow full of eyes." },
+      { kind: "improved", feature: "In 3D", text: "In the artwork viewer the frames are solid: turn a cover and you see their depth from the side." },
+    ],
+    details: {
+      improved: [
+        {
+          title: "New artwork frames",
+          body: "You keep every frame you own, and your covers keep the frame you gave them. They simply look new.",
+          points: [
+            "Your covers keep their full size, or very nearly. Where flowers or tentacles hang below, the title moves down a little.",
+            "Search for a show to find its frames: type Devilman, Bleach or Tokyo Ghoul in any frame search. Each frame's description names its story too.",
+            "Portrait and square covers have their own version of every frame.",
+            "Frames with lights glow softly. With reduced or no animations they stay still.",
+            "The collection showcase film uses the new frames too.",
+          ],
+          where: "Settings → Artwork frames",
+          link: { href: "/settings/frames", label: "Choose your frame" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-23-case-opening",
     date: "2026-12-23",
     title: "Opening cases, rebuilt",

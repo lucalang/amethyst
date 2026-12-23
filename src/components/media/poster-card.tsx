@@ -83,7 +83,7 @@ export function PosterCard({
       <div className="scroll-fade">
         <div className="relative">
           <Link href={href} className="poster-link block rounded-lg" aria-label={label}>
-            <ArtworkFrame frame={frame} className="poster-art-frame">
+            <ArtworkFrame frame={frame} fit="cover" className="poster-art-frame">
               <div
                 className={cn(
                   "poster-frame relative overflow-hidden rounded-lg bg-surface",

@@ -71,9 +71,9 @@ export function StyledPosterCard(props: StyledCardProps) {
   );
 }
 
-function Cover({ entry, frame, priority, sizes, className, children }: StyledCardProps & { className?: string; children?: React.ReactNode }) {
+function Cover({ entry, frame, priority, sizes, tight, className, children }: StyledCardProps & { tight?: boolean; className?: string; children?: React.ReactNode }) {
   return (
-    <ArtworkFrame frame={frame} className="poster-art-frame">
+    <ArtworkFrame frame={frame} fit={tight ? "tile" : "cover"} className="poster-art-frame">
       <div
         className={cn(
           "poster-frame relative overflow-hidden bg-surface",
@@ -139,7 +139,7 @@ function Shelf(props: StyledCardProps) {
   return (
     <div className="shelf-panel flex min-w-0 items-stretch gap-3 rounded-xl border border-border bg-surface/55 p-2 pr-10">
       <div className="shelf-cover shrink-0">
-        <Cover {...props} className="rounded-md" />
+        <Cover {...props} tight className="rounded-md" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
         {display.title ? (
