@@ -67,6 +67,8 @@ const nextConfig: NextConfig = {
     return [
       // The Throne Room's model, textures and baked light: the folder is versioned, so its files never change.
       { source: "/throne-room/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // The rendered lootbox cases, versioned the same way.
+      { source: "/cases/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       {
         source: "/:path((?!api/image$).*)",
         headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }, ...shared],

@@ -798,6 +798,9 @@
   }
   .geo-rail-foot {
     display: grid;
+    /* Without these, both children land in the same cell. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "gems" "tools";
     gap: 1rem;
     margin-top: auto;
     padding: 1rem 0.35rem 0;

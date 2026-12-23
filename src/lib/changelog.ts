@@ -51,6 +51,37 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-23-case-opening",
+    date: "2026-12-23",
+    title: "Opening cases, rebuilt",
+    intro: "Cases now open full screen: hold the case until the clasp gives, then turn over your rewards card by card. Claiming is gone.",
+    icon: "box",
+    highlights: [
+      { kind: "new", feature: "Hold to open", text: "Press and hold the case until its lid springs open. The light inside hints at your best reward. A quick click, Enter or Space works too." },
+      { kind: "new", feature: "Reward cards", text: "Rewards rise out of the case face down, replacing the reel. Turn them one by one or reveal them all. Rare cards glow and tremble before you turn them." },
+      { kind: "improved", feature: "No more claiming", text: "Rewards are yours the moment a case opens, even if you close the page before looking at them." },
+      { kind: "improved", feature: "Reveals", text: "Rewards are shown large and in use, and rarer ones get a bigger moment. Duplicates burst into Coins that fly to your balance." },
+      { kind: "new", feature: "Release Case", text: "The Release Case has a new look everywhere: dark violet stone, gold fittings and an amethyst crest." },
+    ],
+    details: {
+      improved: [
+        {
+          title: "Opening many cases",
+          body: "Cases are still opened ten at a time, and each batch gets its own cards.",
+          points: [
+            "“Skip to results” opens the rest without the cards; “Stop here” keeps them in your Inventory.",
+            "The overview at the end lists everything you got, best first, with repeats counted together.",
+            "“Open again” starts over with the same amount.",
+            "Odds and duplicate refunds are behind the Odds button. The chances and refunds themselves haven’t changed.",
+            "With animations off, opening goes straight to the overview.",
+          ],
+          where: "Inventory → Cases",
+          link: { href: "/inventory?tab=cases", label: "Open your cases" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-22-throne-room",
     date: "2026-12-22",
     title: "A new Throne Room",
@@ -62,6 +93,7 @@ const RELEASES: readonly Release[] = [
       { kind: "new", feature: "The top 10 in the hall", text: "Everyone in the top 10 is there with their profile picture. Ranks 4 to 10 have their own banners with rank, name and coins." },
       { kind: "improved", feature: "Podium", text: "The top three have their rank, name and coins engraved on tablets. Framed portraits stand on the throne and on the silver and bronze plinths." },
       { kind: "improved", feature: "Treasure", text: "Mountains of gold with chests, crowns, swords and gems fill the hall. The piles on the second and third plinths follow each player's coins." },
+      { kind: "fixed", feature: "Admin Dashboard", text: "In the Flashy style, the gem picker no longer sits on top of the buttons in the sidebar." },
     ],
     details: {
       improved: [

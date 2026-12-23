@@ -8,14 +8,16 @@ import { RARITY_IDS } from "@/lib/rarities";
 /**
  * Lootboxes: cases bought with coins and opened for cosmetics. The database owns prices, drop tables,
  * quantities and results (`loot_cases`, `loot_case_rarities`, `loot_case_items`); this file describes how
- * cases look. A new case needs rows there and an entry in LOOT_CASES.
+ * cases look. A new case needs rows there and an entry in LOOT_CASES. `model` is its rendered case in public/cases:
+ * a still (.webp) and the opening movement (.bin). The folder is versioned, since its files are cached for good.
  */
-export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: string; glow: string }> = {
+export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: string; glow: string; model?: string }> = {
   release: {
     name: "Release Case",
     tagline: "The first case: frames, decorations, banners, profile frames, game cosmetics and three secret Vault rewards.",
     hue: "#8b5cf6",
     glow: "#f0abfc",
+    model: "/cases/v1/release",
   },
   observatory: {
     name: "Star Case",
@@ -36,7 +38,7 @@ export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: st
     glow: "#e9d3a4",
   },
 };
-export const lootCaseInfo = (id: string) => LOOT_CASES[id] ?? { name: "Case", tagline: "", hue: "#8b5cf6", glow: "#f0abfc" };
+export const lootCaseInfo = (id: string): (typeof LOOT_CASES)[string] => LOOT_CASES[id] ?? { name: "Case", tagline: "", hue: "#8b5cf6", glow: "#f0abfc" };
 /** Search text naming the case a case-only frame comes from ("Atelier Case atelier"), so searching a case finds its frames. */
 export const frameCaseSearchText = (frameId: string) => {
   const caseId = frameCaseId(frameId);
@@ -55,6 +57,13 @@ const rarity = z.enum(RARITY_IDS);
 const kind = z.string().transform((value): InventoryType | null => (INVENTORY_TYPES.includes(value as InventoryType) ? (value as InventoryType) : null));
 
 const resultSchema = z.object({ item: z.string(), kind, rarity, duplicate: z.boolean(), refund: z.number().int().nonnegative().default(0), luck: z.number().int().min(1).default(1) });
+export const claimSchema = z.object({
+  claimed: z.number().int(),
+  newItems: z.number().int(),
+  duplicates: z.number().int(),
+  refund: z.number().int(),
+  balance: z.number().int(),
+});
 export const openingSchema = z.object({
   id: z.string(),
   case: z.string(),
@@ -67,6 +76,8 @@ export const openingSchema = z.object({
   boost: boostSchema.optional(),
   /** The note sent along with a gifted pull (open responses only). */
   gift: giftSchema.nullish(),
+  /** What claiming the opening credited (open responses only); missing when the rewards are still pending. */
+  claim: claimSchema.optional(),
 });
 const tierSchema = z.object({
   rarity,
@@ -83,13 +94,6 @@ export const lootStateSchema = z.object({
   cases: z.array(caseSchema),
   pending: z.array(openingSchema),
   boost: boostSchema.default(NO_BOOST),
-});
-export const claimSchema = z.object({
-  claimed: z.number().int(),
-  newItems: z.number().int(),
-  duplicates: z.number().int(),
-  refund: z.number().int(),
-  balance: z.number().int(),
 });
 export const bulkStepSchema = claimSchema.omit({ claimed: true }).extend({
   opened: z.number().int(),

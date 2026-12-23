@@ -2,6 +2,7 @@
 
 import "./lootboxes.css";
 import type { CSSProperties } from "react";
+import Image from "next/image";
 import { ChevronRight, Lock } from "lucide-react";
 import { TYPE_LOOK } from "@/components/inventory/item-art";
 import { toInventoryItem, type InventoryItem, type InventoryType } from "@/lib/inventory";
@@ -23,10 +24,19 @@ export function RarityTag({ rarity, className }: { rarity: RarityId; className?:
   );
 }
 
-/** An original case illustration in the case's colors. */
+/** The case as an object: its rendered still, or a drawn case in its colors. */
 export function CaseArt({ id, size, float = false, className }: { id: string; size?: string; float?: boolean; className?: string }) {
+  const { model } = lootCaseInfo(id);
+  const style = { ...caseStyle(id), ...(size ? { "--lb-case-size": size } : {}) } as CSSProperties;
+  if (model) {
+    return (
+      <span aria-hidden className={cn("lb-case", className)} data-float={float || undefined} data-model style={style}>
+        <Image src={`${model}-s.webp`} alt="" width={480} height={480} unoptimized className="lb-case-still" />
+      </span>
+    );
+  }
   return (
-    <span aria-hidden className={cn("lb-case", className)} data-float={float || undefined} style={{ ...caseStyle(id), ...(size ? { "--lb-case-size": size } : {}) } as CSSProperties}>
+    <span aria-hidden className={cn("lb-case", className)} data-float={float || undefined} style={style}>
       <span className="lb-case-body">
         <span className="lb-case-band" />
         <span className="lb-case-gem" />

@@ -99,11 +99,14 @@ const SHARED: Voices = {
 };
 
 const GAME_VOICES: Record<string, Voices> = {
-  // Special pages keep one fixed sound whatever the sound pack. Cases: the lid, the reel and the item landing.
+  // Special pages keep one fixed sound whatever the sound pack. Cases: the strain, the lid, cards dealt and turned, a big reveal.
   cases: {
     crack: [phrase("case-open", 0.26)],
     tick: [layer("case-tick", 0.12)],
     reveal: [phrase("case-land", 0.24)],
+    erase: [layer("card-slide", 0.12)],
+    place: [layer("card-place", 0.22)],
+    coin: [layer("pop", 0.1, { rate: 0.8 })],
     claim: [layer("card-slide", 0.12), phrase("harp-up", 0.17, 0.04)],
   },
   // The Spin Wheel: a peg passing the flapper, then a harp phrase.

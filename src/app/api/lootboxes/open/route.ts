@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError, dbError, jsonResponse, parseJson, rejectCrossOrigin, requireApiUser } from "@/lib/http";
-import { OPEN_BATCH, openingSchema } from "@/lib/lootboxes";
+import { OPEN_BATCH, claimSchema, openingSchema } from "@/lib/lootboxes";
 
 const openSchema = z
   .object({
@@ -11,7 +11,11 @@ const openSchema = z
   })
   .strict();
 
-/** Open one batch: the database consumes the cases and rolls and stores every result before replying. */
+/**
+ * Open one batch: the database consumes the cases and rolls and stores every result, then the rewards are claimed
+ * right away, so they belong to the player before anything animates. If only the claim fails, the opening is
+ * returned without `claim` and stays saved as pending. Repeating a request opens and claims nothing twice.
+ */
 export async function POST(request: Request) {
   const rejected = rejectCrossOrigin(request);
   if (rejected) return rejected;
@@ -24,5 +28,7 @@ export async function POST(request: Request) {
   if (error) return dbError(error, "The cases couldn't be opened. None were used.");
   const opening = openingSchema.safeParse(data);
   if (!opening.success) return apiError(500, "server_error", "The opening couldn't be read. Reload to see your saved results.");
-  return jsonResponse(opening.data);
+  const claimed = await ctx.supabase.rpc("claim_loot_openings", { p_openings: [opening.data.id] });
+  const claim = claimed.error ? null : claimSchema.safeParse(claimed.data);
+  return jsonResponse(claim?.success ? { ...opening.data, claimed: true, claim: claim.data } : opening.data);
 }

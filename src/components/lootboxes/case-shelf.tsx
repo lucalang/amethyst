@@ -38,7 +38,7 @@ export function CaseShelf({ state, admin = false, profile, samples }: { state: L
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-amethyst/40 bg-amethyst/[0.08] px-4 py-3 text-sm">
           <Gift aria-hidden className="size-4 text-amethyst" />
           <span className="min-w-0 flex-1">
-            Rewards from {pendingCases} opened case{pendingCases === 1 ? "" : "s"} are saved and waiting to be claimed.
+            Rewards from {pendingCases} opened case{pendingCases === 1 ? "" : "s"} are saved and waiting for you.
           </span>
           <Button size="sm" onClick={() => setPlan({ kind: "resume", openings: pending })}>
             Reveal rewards
@@ -61,7 +61,7 @@ export function CaseShelf({ state, admin = false, profile, samples }: { state: L
                 <Button
                   size="sm"
                   disabled={pending.length > 0}
-                  title={pending.length ? "Claim your saved rewards first" : undefined}
+                  title={pending.length ? "Reveal your saved rewards first" : undefined}
                   onClick={() => setPlan({ kind: "new", caseId: lootCase.id })}
                   aria-label={`Open ${info.name}`}
                 >
