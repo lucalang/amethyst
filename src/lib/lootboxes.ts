@@ -8,37 +8,44 @@ import { RARITY_IDS } from "@/lib/rarities";
 /**
  * Lootboxes: cases bought with coins and opened for cosmetics. The database owns prices, drop tables,
  * quantities and results (`loot_cases`, `loot_case_rarities`, `loot_case_items`); this file describes how
- * cases look. A new case needs rows there and an entry in LOOT_CASES. `model` is its rendered case in public/cases:
+ * cases look (`trim` is the metal of its fittings). A new case needs rows there and an entry in LOOT_CASES. `model` is its rendered case in public/cases:
  * a still (.webp) and the opening movement (.bin). The folder is versioned, since its files are cached for good.
  */
-export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: string; glow: string; model?: string }> = {
+export const LOOT_CASES: Record<string, { name: string; tagline: string; hue: string; glow: string; trim: string; model?: string }> = {
   release: {
     name: "Release Case",
     tagline: "The first case: frames, decorations, banners, profile frames, game cosmetics and three secret Vault rewards.",
     hue: "#8b5cf6",
     glow: "#f0abfc",
-    model: "/cases/v1/release",
+    trim: "#bd9bff",
+    model: "/cases/v6/release",
   },
   observatory: {
     name: "Star Case",
     tagline: "Brass, starlight and orbit rings: ornamented frames, decorations, banners, profile frames, badges, titles and two app themes.",
     hue: "#c8922a",
     glow: "#9ecbff",
+    trim: "#f0bf5a",
+    model: "/cases/v6/observatory",
   },
   thornrose: {
     name: "Rose Case",
     tagline: "Roses, thorns and stained glass: ornamented frames, decorations, banners, profile frames, badges, titles and two app themes.",
     hue: "#9f1239",
     glow: "#fda4af",
+    trim: "#e3aeb2",
+    model: "/cases/v6/thornrose",
   },
   atelier: {
     name: "Atelier Case",
     tagline: "Artwork frames only: ten sculpted gallery frames in walnut, pewter, bronze, silver, giltwood, ebony, copper, ivory and blued steel.",
     hue: "#7a5a32",
     glow: "#e9d3a4",
+    trim: "#f0c96e",
+    model: "/cases/v6/atelier",
   },
 };
-export const lootCaseInfo = (id: string): (typeof LOOT_CASES)[string] => LOOT_CASES[id] ?? { name: "Case", tagline: "", hue: "#8b5cf6", glow: "#f0abfc" };
+export const lootCaseInfo = (id: string): (typeof LOOT_CASES)[string] => LOOT_CASES[id] ?? { name: "Case", tagline: "", hue: "#8b5cf6", glow: "#f0abfc", trim: "#bd9bff" };
 /** Search text naming the case a case-only frame comes from ("Atelier Case atelier"), so searching a case finds its frames. */
 export const frameCaseSearchText = (frameId: string) => {
   const caseId = frameCaseId(frameId);

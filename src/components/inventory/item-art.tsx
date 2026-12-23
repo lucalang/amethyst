@@ -11,6 +11,7 @@ import { ThemePreview } from "@/app/(vault)/settings/theme-settings";
 import { GAME_SHOPS } from "@/lib/game-cosmetics";
 import type { CollectibleItem, InventoryType } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
+import { GameThumb } from "./game-thumb";
 
 export type ArtProfile = { name: string | null; avatarUrl: string | null };
 export type ArtSamples = { portrait: FrameSample | null; square: FrameSample | null };
@@ -29,8 +30,8 @@ export const TYPE_LOOK: Record<InventoryType, { icon: LucideIcon; tone: string }
 export const toneOf = (item: CollectibleItem) => (item.type === "game" ? ARCADE_CABINETS[item.game].hue : TYPE_LOOK[item.type].tone);
 export const toneStyle = (tone: string, enter?: number) => ({ "--tone": tone, ...(enter === undefined ? {} : { "--enter-index": enter }) }) as CSSProperties;
 
-/** An item's artwork: frames on sample covers, decorations on the avatar, swatches, emblems and icons. */
-export function ItemArt({ item, profile, samples, large = false }: { item: CollectibleItem; profile: ArtProfile; samples: ArtSamples; large?: boolean }) {
+/** An item's artwork: frames on sample covers, decorations on the avatar, swatches, emblems and pictures from the games. `eager` loads those at once, for moving reels. */
+export function ItemArt({ item, profile, samples, large = false, eager = false }: { item: CollectibleItem; profile: ArtProfile; samples: ArtSamples; large?: boolean; eager?: boolean }) {
   switch (item.type) {
     case "frame":
       return (
@@ -85,10 +86,19 @@ export function ItemArt({ item, profile, samples, large = false }: { item: Colle
     case "game": {
       if (large) return null;
       const Icon = CATEGORY_ICONS[GAME_SHOPS[item.game].categories.find((category) => category.id === item.category)?.icon ?? "sparkles"];
-      return (
+      const icon = (
         <span className="grid size-16 place-items-center rounded-2xl border border-[color-mix(in_oklab,var(--tone)_50%,transparent)] bg-[color-mix(in_oklab,var(--tone)_16%,transparent)] text-(--tone) shadow-[0_14px_30px_-18px_var(--tone)]">
           <Icon aria-hidden className="size-7" />
         </span>
+      );
+      return (
+        <GameThumb
+          key={item.id}
+          id={item.id}
+          eager={eager}
+          fallback={icon}
+          className="size-24 rounded-xl border border-[color-mix(in_oklab,var(--tone)_45%,transparent)] object-cover shadow-[0_14px_30px_-18px_var(--tone)]"
+        />
       );
     }
   }

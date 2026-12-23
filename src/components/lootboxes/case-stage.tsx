@@ -14,11 +14,20 @@ export type StageMode = "ready" | "strain" | "open" | "rest";
 
 /** The last frame that still strains against the clasp; every later one belongs to the opening lid. */
 const STRAIN = 7;
-const HOLD_MS = 950;
-const TAP_MS = 700;
-const OPEN_MS = 1250;
+const HOLD_MS = 600;
+const TAP_MS = 360;
+const OPEN_MS = 780;
 /** Where the light leaves the case, as fractions of its picture. */
-const MOUTH = { x: 0.52, y: 0.62 };
+const MOUTH = { x: 0.52, y: 0.57 };
+
+/** Shiny spots on the closed case, as fractions of its picture. */
+const GLINTS = [
+  [0.52, 0.65],
+  [0.43, 0.32],
+  [0.82, 0.56],
+  [0.55, 0.34],
+  [0.22, 0.57],
+];
 
 type Movie = { frames: ImageBitmap[]; glow: ImageBitmap[] };
 
@@ -158,7 +167,6 @@ export function CaseStage({
     const sparks: Spark[] = [];
     const place = spring(0);
     let held = false;
-    let auto = false;
     let progress = 0;
     let committed = false;
     let ticks = 0;
@@ -167,6 +175,8 @@ export function CaseStage({
     let light = 0;
     let flash = 0;
     let clock = 0;
+    let knock = 0;
+    let calm = 0;
     let last = performance.now();
     let raf = 0;
 
@@ -177,13 +187,19 @@ export function CaseStage({
       release: () => {
         held = false;
       },
+      // A click needs no hold: the request goes out at once and the lid strains while it runs.
       tap: () => {
-        auto = true;
+        if (committed || live.current.mode !== "ready") return;
+        committed = true;
+        tick(0.4);
+        commit();
       },
     };
 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
+      // Behind the reels half the pictures are enough, which leaves the time to them.
+      if (live.current.mode === "rest" && place.value > 0.97 && now - last < 30) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       clock += dt;
@@ -202,40 +218,48 @@ export function CaseStage({
         // Opening again: the lid falls shut before the case can be held once more.
         frame = Math.max(STRAIN, frame - dt * 95);
         progress = 0.99;
-        committed = held = auto = openedFor = false;
+        committed = held = openedFor = false;
         if (frame === STRAIN) setSnapped(false);
       } else if (current === "ready") {
         const before = progress;
-        if (held || auto) progress = Math.min(1, progress + (dt * 1000) / (auto ? TAP_MS : HOLD_MS));
+        if (held) progress = Math.min(1, progress + (dt * 1000) / HOLD_MS);
         else progress = Math.max(0, progress - dt * 3);
         if (progress > before && Math.floor(progress * STRAIN) >= ticks && progress < 1) {
           ticks += 1;
           tick(progress);
         }
         if (progress === 0) ticks = 0;
-        frame = progress * STRAIN;
+        // Left alone, something inside knocks against the lid now and then.
+        const beat = (clock + 2.6) % 4.4;
+        knock = full && progress === 0 && beat < 0.55 ? Math.sin((beat / 0.55) * Math.PI) * Math.abs(Math.cos(beat * 17)) : 0;
+        frame = Math.max(progress, knock * 0.42) * STRAIN;
         if (progress >= 1 && !committed) {
           committed = true;
           commit();
         }
       } else if (current === "strain") {
-        progress = 1;
         if (frame > STRAIN) {
+          progress = 1;
           // The next batch: the lid falls shut first.
           frame = Math.max(STRAIN, frame - dt * 95);
           if (frame === STRAIN) setSnapped(false);
-        } else frame = STRAIN;
+        } else {
+          frame = Math.min(STRAIN, frame + (dt * 1000 * STRAIN) / TAP_MS);
+          progress = frame / STRAIN;
+        }
         openedFor = false;
       } else {
         const end = Math.max(STRAIN + 1, (movie.current?.frames.length ?? 0) - 1, 43);
-        if (current === "open" && !openedFor && frame <= STRAIN) {
+        // A quick answer still lets the lid finish straining.
+        if (current === "open" && !openedFor && frame < STRAIN) frame = Math.min(STRAIN, frame + (dt * 1000 * STRAIN) / TAP_MS);
+        else if (current === "open" && !openedFor && frame <= STRAIN) {
           openedFor = true;
           frame = STRAIN + 0.01;
           flash = 1;
           progress = 0;
           setSnapped(true);
           snap();
-          window.setTimeout(() => opened(), OPEN_MS * 0.86);
+          window.setTimeout(() => opened(), OPEN_MS * 0.58);
           const count = full ? 70 : 18;
           for (let i = 0; i < count; i++) {
             const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
@@ -247,7 +271,7 @@ export function CaseStage({
       }
 
       const isOpen = frame > STRAIN;
-      const wanted = isOpen ? (current === "rest" ? 0.62 : 1) : 0.75 * (frame / STRAIN) ** 2;
+      const wanted = isOpen ? (current === "rest" ? 0.62 : 1) : 0.75 * (frame / STRAIN) ** 1.5;
       light += (wanted - light) * Math.min(1, dt * (isOpen ? 7 : 12));
       flash = Math.max(0, flash - dt * 2.4);
       place.target = current === "rest" ? 1 : 0;
@@ -259,14 +283,18 @@ export function CaseStage({
         sprites = lightSprites(shade);
       }
 
-      // Where the case stands: in the middle, then low so the cards have the room.
-      const base = Math.min(w * 0.96, h * 0.66, 680);
-      const size = base * (1 - place.value * 0.3);
-      const rattle = full ? (current === "strain" && !isOpen ? 1 : progress ** 2) : 0;
+      // Where the case stands: in the middle, then lower so the reels have the room. The fan of rewards (case-fan.css) uses the same size.
+      const base = w < 700 ? Math.min(w, h * 0.52) : Math.min(w * 0.54, h * 0.62, 760);
+      const size = base * (1 - place.value * 0.12);
+      const rattle = full ? (current === "strain" && !isOpen ? 1 : Math.max(progress ** 2, knock * 0.7)) : 0;
+      // Resting, the case floats a little.
+      calm += ((current === "ready" && !isOpen && progress === 0 && full ? 1 : 0) - calm) * Math.min(1, dt * 6);
       const jx = Math.sin(clock * 71) * rattle * size * 0.0045;
-      const jy = Math.sin(clock * 93 + 1) * rattle * size * 0.0035 + (full && !rattle ? Math.sin(clock * 1.3) * size * 0.004 : 0);
+      const jy = Math.sin(clock * 93 + 1) * rattle * size * 0.0035;
       const cx = w / 2 + jx;
-      const cy = h * 0.47 + place.value * (h * 0.4) + jy - flash * size * 0.012;
+      const middle = h * 0.45 - base * 0.1;
+      const stand = middle + (h * 0.84 - middle) * place.value;
+      const cy = stand + jy - flash * size * 0.012 + Math.sin(clock * 1.5) * calm * size * 0.011;
       const left = cx - size / 2;
       const top = cy - size / 2;
       const mx = left + size * MOUTH.x;
@@ -274,25 +302,17 @@ export function CaseStage({
 
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, w, h);
+      ctx.imageSmoothingQuality = "high";
 
-      // The floor: the case's shadow, and its light spilling around it.
+      // The case's light spilling around it, and a pool of it on the floor.
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.16 + light * 0.4;
+      ctx.globalAlpha = light * 0.4;
       ctx.drawImage(sprites.dot, cx - size * 0.95, top + size * 0.42, size * 1.9, size * 0.95);
       ctx.globalAlpha = light * 0.5;
       ctx.drawImage(sprites.dot, mx - size * 0.9, my - size * 0.95, size * 1.8, size * 1.8);
       ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 0.8;
-      const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.45);
-      shadow.addColorStop(0, "rgb(0 0 0 / 0.9)");
-      shadow.addColorStop(0.6, "rgb(0 0 0 / 0.5)");
-      shadow.addColorStop(1, "rgb(0 0 0 / 0)");
-      ctx.save();
-      ctx.translate(cx, top + size * 0.885);
-      ctx.scale(1, 0.2);
-      ctx.fillStyle = shadow;
-      ctx.fillRect(-size / 2, -size / 2, size, size);
-      ctx.restore();
+      ctx.globalAlpha = 0.4;
+      ctx.drawImage(sprites.dot, cx - size * 0.62, stand + size * 0.3, size * 1.24, size * 0.16);
 
       const film = movie.current;
       ctx.globalAlpha = 1;
@@ -300,7 +320,7 @@ export function CaseStage({
         const at = Math.min(film.frames.length - 1, Math.round(frame));
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(Math.sin(clock * 57) * rattle * 0.006);
+        ctx.rotate(Math.sin(clock * 57) * rattle * 0.006 + Math.sin(clock * 0.95) * calm * 0.009);
         ctx.drawImage(film.frames[at], -size / 2, -size / 2, size, size);
         const inner = film.glow[at];
         if (inner && tintCtx && light > 0.01) {
@@ -311,7 +331,7 @@ export function CaseStage({
           tintCtx.fillStyle = painted;
           tintCtx.fillRect(0, 0, 480, 480);
           ctx.globalCompositeOperation = "lighter";
-          const strength = light * (1.7 + Math.sin(clock * 2.1) * 0.12) + flash;
+          const strength = light * (1 + Math.sin(clock * 2.1) * 0.08) + flash;
           for (let rest = strength; rest > 0; rest -= 1) {
             ctx.globalAlpha = Math.min(1, rest);
             ctx.drawImage(tint, -size / 2, -size / 2, size, size);
@@ -320,12 +340,28 @@ export function CaseStage({
         ctx.restore();
       }
       if (fallback.current) {
-        fallback.current.style.transform = `translate(-50%, -50%) translate(${cx - w / 2}px, ${cy - h / 2}px) scale(${size / base})`;
+        fallback.current.style.transform = `translate(-50%, -50%) translate(${cx - w / 2}px, ${cy + size * 0.1 - h / 2}px) scale(${size / base})`;
         fallback.current.style.setProperty("--lb-case-size", `${base * 0.6}px`);
       }
 
       // Shafts of light out of the open lid.
       ctx.globalCompositeOperation = "lighter";
+      if (film && calm > 0.05) {
+        // Glints wander over the gem, the crystals and the corners.
+        GLINTS.forEach(([gx, gy], i) => {
+          const at = (clock * 0.42 + i * 0.37) % GLINTS.length;
+          if (at > 1) return;
+          const power = Math.sin(at * Math.PI) ** 3 * calm;
+          const long = size * 0.13 * power;
+          const thin = size * 0.011;
+          const x = left + size * gx;
+          const y = top + size * gy;
+          ctx.globalAlpha = power;
+          ctx.drawImage(sprites.dot, x - long, y - thin, long * 2, thin * 2);
+          ctx.drawImage(sprites.dot, x - thin, y - long, thin * 2, long * 2);
+          ctx.drawImage(sprites.dot, x - long * 0.35, y - long * 0.35, long * 0.7, long * 0.7);
+        });
+      }
       if (isOpen) {
         for (let i = 0; i < 7; i++) {
           const lean = (i - 3) * 0.17 + Math.sin(clock * 0.35 + i * 2.1) * 0.05;
@@ -345,7 +381,7 @@ export function CaseStage({
       }
 
       // Sparks from the clasp, then slow dust in the light.
-      if (isOpen && light > 0.3 && Math.random() < dt * (full ? 14 : 3)) {
+      if ((isOpen && light > 0.3 && Math.random() < dt * (full ? 14 : 3)) || (calm > 0.5 && Math.random() < dt * 5)) {
         sparks.push({ x: (Math.random() - 0.5) * 0.62, y: (Math.random() - 0.5) * 0.08, vx: (Math.random() - 0.5) * 0.05, vy: -0.06 - Math.random() * 0.13, age: 0, life: 2.4 + Math.random() * 2.4, size: 0.004 + Math.random() * 0.007 });
       }
       for (let i = sparks.length - 1; i >= 0; i--) {

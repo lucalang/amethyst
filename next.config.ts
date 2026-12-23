@@ -69,6 +69,8 @@ const nextConfig: NextConfig = {
       { source: "/throne-room/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // The rendered lootbox cases, versioned the same way.
       { source: "/cases/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // Pictures of the game cosmetics, versioned the same way.
+      { source: "/cosmetics/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       {
         source: "/:path((?!api/image$).*)",
         headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }, ...shared],

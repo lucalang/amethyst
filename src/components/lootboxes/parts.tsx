@@ -11,7 +11,7 @@ import { RARITIES, RARITY_IDS, type RarityId } from "@/lib/rarities";
 import { cn } from "@/lib/utils";
 
 export const rarityStyle = (rarity: RarityId) => ({ "--rarity": RARITIES[rarity].color }) as CSSProperties;
-export const caseStyle = (id: string) => ({ "--case": lootCaseInfo(id).hue, "--case-glow": lootCaseInfo(id).glow }) as CSSProperties;
+export const caseStyle = (id: string) => ({ "--case": lootCaseInfo(id).hue, "--case-glow": lootCaseInfo(id).glow, "--case-trim": lootCaseInfo(id).trim }) as CSSProperties;
 
 /** A rolled or listed reward resolved through the cosmetic registries. */
 export const rewardItem = (result: Pick<LootResult, "item" | "rarity">): InventoryItem | null => toInventoryItem(result.item, "", result.rarity);

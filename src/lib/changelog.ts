@@ -54,22 +54,23 @@ const RELEASES: readonly Release[] = [
     id: "2026-12-23-case-opening",
     date: "2026-12-23",
     title: "Opening cases, rebuilt",
-    intro: "Cases now open full screen: hold the case until the clasp gives, then turn over your rewards card by card. Claiming is gone.",
+    intro: "Cases now open full screen: hold the case until the clasp gives, then watch the new reel come out of it. Claiming is gone.",
     icon: "box",
     highlights: [
-      { kind: "new", feature: "Hold to open", text: "Press and hold the case until its lid springs open. The light inside hints at your best reward. A quick click, Enter or Space works too." },
-      { kind: "new", feature: "Reward cards", text: "Rewards rise out of the case face down, replacing the reel. Turn them one by one or reveal them all. Rare cards glow and tremble before you turn them." },
+      { kind: "new", feature: "Hold to open", text: "Press and hold the case until its lid springs open, or just click it. The reel starts right after the lid lifts." },
+      { kind: "improved", feature: "The reel", text: "It now rises out of the open case and shows the real rewards as cards in their rarity's colour, between rails that match the case, with a burst of light on the result. Several cases spin in rows and stop one after another." },
       { kind: "improved", feature: "No more claiming", text: "Rewards are yours the moment a case opens, even if you close the page before looking at them." },
-      { kind: "improved", feature: "Reveals", text: "Rewards are shown large and in use, and rarer ones get a bigger moment. Duplicates burst into Coins that fly to your balance." },
-      { kind: "new", feature: "Release Case", text: "The Release Case has a new look everywhere: dark violet stone, gold fittings and an amethyst crest." },
+      { kind: "improved", feature: "Reveals", text: "Rewards are shown large and in use; when you open several, click one to make it bigger. Duplicates burst into Coins that fly to your balance." },
+      { kind: "new", feature: "Four new chests", text: "Release in amethyst, Star in blue enamel with an orrery, Rose with stained glass and Atelier with framed paintings. Before you open one, it floats and rattles in front of rewards it can hold." },
+      { kind: "improved", feature: "Game cosmetics", text: "Every game cosmetic now shows a picture of itself from its game, instead of one icon per category: in cases, your Inventory, the Index and the Season Pass." },
     ],
     details: {
       improved: [
         {
           title: "Opening many cases",
-          body: "Cases are still opened ten at a time, and each batch gets its own cards.",
+          body: "Cases are still opened ten at a time, and each batch gets its own reels.",
           points: [
-            "“Skip to results” opens the rest without the cards; “Stop here” keeps them in your Inventory.",
+            "“Skip to results” opens the rest without the reels; “Stop here” keeps them in your Inventory.",
             "The overview at the end lists everything you got, best first, with repeats counted together.",
             "“Open again” starts over with the same amount.",
             "Odds and duplicate refunds are behind the Odds button. The chances and refunds themselves haven’t changed.",

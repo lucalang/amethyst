@@ -1,7 +1,7 @@
 "use client";
 
 import "./case-opening.css";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FastForward, Loader2, PackageOpen, Percent, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
@@ -17,15 +17,17 @@ import { OPEN_BATCH, OPEN_PRESETS, lootCaseInfo, typeLabel, type LootCase, type 
 import { RARITIES, isCutsceneRarity, rarityRank, type CutsceneRarity } from "@/lib/rarities";
 import { CloverField, LuckBadge } from "./booster-parts";
 import { LUCK_NO_GUARANTEE } from "./booster-shop";
-import { CaseCards, RewardArt, Spotlight, flyCoins, pullName, pullTier } from "./case-cards";
+import { CaseFan } from "./case-fan";
+import { CaseReel, buildLane, type Lane } from "./case-reel";
+import { RewardArt, Spotlight, flyCoins, pullName, pullTier } from "./case-rewards";
 import { CaseStage, type StageHandle, type StageMode } from "./case-stage";
 import { CaseArt, DUPLICATE_NOTE, OddsList, RefundRateList, caseStyle, rarityStyle } from "./parts";
 import { PullCutscene } from "./pull-cutscene";
 
 export type OpenPlan = { kind: "new"; caseId: string } | { kind: "resume"; openings: LootOpening[] };
 
-/** ready → waiting (server) → lifting → cards, batch by batch; "fast" opens the rest unseen; "done" lists everything. */
-type Phase = "ready" | "waiting" | "lifting" | "cards" | "fast" | "done" | "error";
+/** ready → waiting (server) → lifting → reel (spins, then `landed`), batch by batch; "fast" opens the rest unseen; "done" lists everything. */
+type Phase = "ready" | "waiting" | "lifting" | "reel" | "fast" | "done" | "error";
 
 /** Openings one claim request takes. */
 const CLAIM_STEP = 50;
@@ -93,8 +95,8 @@ export function CaseOpening({
   const [left, setLeft] = useState(0);
   const [saved, setSaved] = useState(plan.kind === "resume" ? plan.openings : []);
   const [opening, setOpening] = useState<LootOpening | null>(null);
-  const [flipped, setFlipped] = useState<boolean[]>([]);
-  const [turning, setTurning] = useState(false);
+  const [lanes, setLanes] = useState<Lane[]>([]);
+  const [landed, setLanded] = useState(false);
   const [spot, setSpot] = useState<number | null>(null);
   const [history, setHistory] = useState<LootResult[]>([]);
   const [balance, setBalance] = useState<number | null>(null);
@@ -114,7 +116,8 @@ export function CaseOpening({
   const sceneDone = useRef<(() => void) | null>(null);
   const stage = useRef<StageHandle | null>(null);
   const pressedAt = useRef(0);
-  const cards = useRef<(HTMLButtonElement | null)[]>([]);
+  const landing = useRef(false);
+  const tiles = useRef<(HTMLButtonElement | null)[]>([]);
   const layer = useRef<HTMLDivElement>(null);
   const purse = useRef<HTMLSpanElement>(null);
 
@@ -129,13 +132,12 @@ export function CaseOpening({
   const caseId = opening?.case ?? (plan.kind === "new" ? plan.caseId : (plan.openings[0]?.case ?? "release"));
   const info = lootCaseInfo(caseId);
   const results = opening?.results ?? [];
-  const allUp = results.length > 0 && results.every((_, index) => flipped[index]);
   const single = results.length === 1;
   const waitingSaved = saved.reduce((sum, entry) => sum + entry.results.length, 0);
   const remaining = plan.kind === "new" ? left : waitingSaved;
   const batchLuck = Math.max(1, ...results.map((result) => result.luck));
-  // Refunds are credited already, but the balance keeps them back until their card is turned.
-  const hidden = phase === "done" ? 0 : results.reduce((sum, result, index) => sum + (result.duplicate && !flipped[index] ? result.refund : 0), 0) + saved.reduce((sum, entry) => sum + entry.results.reduce((part, result) => part + (result.duplicate ? result.refund : 0), 0), 0);
+  // Refunds are credited already, but the balance keeps them back until the reels have landed.
+  const hidden = phase === "done" ? 0 : (landed ? 0 : results.reduce((sum, result) => sum + (result.duplicate ? result.refund : 0), 0)) + saved.reduce((sum, entry) => sum + entry.results.reduce((part, result) => part + (result.duplicate ? result.refund : 0), 0), 0);
 
   const parsed = /^\d+$/.test(amount.trim()) ? Number(amount) : NaN;
   const amountError = !Number.isInteger(parsed) || parsed < 1 ? "Enter a whole number of cases." : parsed > owned ? `You have ${plural(owned, "case")}.` : null;
@@ -186,11 +188,13 @@ export function CaseOpening({
     setLeft(count);
     setPhase("waiting");
     try {
-      const [{ opening: next, balance: credited, saved: rest }] = await Promise.all([nextBatch(count), pause(history.length ? 900 : 350)]);
-      cards.current = [];
-      setFlipped(next.results.map(() => false));
+      const [{ opening: next, balance: credited, saved: rest }] = await Promise.all([nextBatch(count), pause(history.length ? 420 : 0)]);
+      tiles.current = [];
+      landing.current = false;
+      setLanded(false);
+      setLanes(next.results.map((result) => buildLane(result, cases.find((entry) => entry.id === next.case), next.results.length === 1)));
       setOpening(next);
-      // Together with the cards, so the balance never gives a refund away early.
+      // Together with the results, so the balance never gives a refund away early.
       setSaved(rest);
       if (credited !== null) setBalance(credited);
       setPhase("lifting");
@@ -202,7 +206,7 @@ export function CaseOpening({
     }
   }
 
-  /** Every remaining batch without its cards, straight to the overview. */
+  /** Every remaining batch without its reels, straight to the overview. */
   async function openRest(count: number) {
     if (busy.current) return;
     busy.current = true;
@@ -247,7 +251,7 @@ export function CaseOpening({
     setAmount(String(Math.min(Number.isInteger(parsed) && parsed > 0 ? parsed : 1, owned)));
     setHistory([]);
     setOpening(null);
-    setFlipped([]);
+    setLanded(false);
     setSpot(null);
     setLeft(0);
     setPhase("ready");
@@ -269,75 +273,50 @@ export function CaseOpening({
     resolve?.();
   }
 
-  function turnUp(index: number) {
-    const result = results[index];
-    setFlipped((current) => current.map((up, at) => up || at === index));
-    sound("place", 0.95 + Math.random() * 0.1);
-    if (result.duplicate && result.refund > 0) {
-      window.setTimeout(() => {
-        const from = cards.current[index]?.getBoundingClientRect();
-        const to = purse.current?.getBoundingClientRect();
-        if (!layer.current || !from || !to) return;
-        flyCoins(layer.current, from, to, result.refund);
-        sound("coin");
-      }, 480);
-    }
+  function reelStopped(index: number) {
+    const { rarity } = results[index];
+    if (single || pullTier(rarity) >= 1) sound("reveal", 0.85 + rarityRank(rarity) * 0.05);
+    else sound("place", 0.95 + Math.random() * 0.1);
   }
 
-  /** Turns one card; higher rarities stop everything for their scene and a closer look. */
-  async function turn(index: number, closer: boolean) {
-    const result = results[index];
-    await playScene(result);
+  /** The reels stopped (or were skipped): the best pull's scene, then the rewards, with a closer look at a great one. */
+  async function land() {
+    if (landing.current) return;
+    landing.current = true;
+    const top = results.indexOf(best(results));
+    await playScene(results[top]);
     if (!alive.current) return;
-    turnUp(index);
-    if (pullTier(result.rarity) >= 1) sound("reveal", 0.85 + rarityRank(result.rarity) * 0.05);
-    if (!closer) return;
-    await pause(pullTier(result.rarity) >= 2 ? 900 : 650);
-    if (alive.current) setSpot(index);
-  }
-
-  async function pick(index: number) {
-    if (turning) return;
-    if (flipped[index]) return setSpot(index);
-    setTurning(true);
-    await turn(index, single || pullTier(results[index].rarity) >= 2);
-    if (alive.current) setTurning(false);
-  }
-
-  /** Lowest first, so the best card is the last one to turn. */
-  async function revealAll() {
-    if (turning) return;
-    setTurning(true);
-    const order = results.map((_, index) => index).filter((index) => !flipped[index]).sort((a, b) => rarityRank(results[a].rarity) - rarityRank(results[b].rarity));
-    const last = order[order.length - 1];
-    for (const index of order) {
-      if (!alive.current) return;
-      if (index === last) {
-        await pause(pullTier(results[index].rarity) >= 1 ? 450 : 0);
-        await turn(index, pullTier(results[index].rarity) >= 2);
-      } else {
-        turnUp(index);
-        await pause(170);
-      }
-    }
-    if (alive.current) setTurning(false);
+    setLanded(true);
+    if (single || pullTier(results[top].rarity) >= 3) setSpot(top);
+    await pause(single ? 700 : 450);
+    const to = purse.current?.getBoundingClientRect();
+    if (!alive.current || !layer.current || !to) return;
+    const middle = new DOMRect(window.innerWidth / 2 - 20, window.innerHeight * 0.42, 40, 40);
+    let coins = false;
+    results.forEach((result, index) => {
+      if (!result.duplicate || result.refund <= 0 || !layer.current) return;
+      coins = true;
+      flyCoins(layer.current, tiles.current[index]?.getBoundingClientRect() ?? middle, to, result.refund);
+    });
+    if (coins) sound("coin");
   }
 
   function close(open: boolean) {
     if (open) return;
     if (balance !== null) window.dispatchEvent(new CustomEvent("archive:coins", { detail: balance }));
     if (phase === "waiting" || phase === "fast") toast.info("Everything already opened is in your Inventory.");
-    else if ((phase === "lifting" || phase === "cards") && !allUp) toast.info("All of these rewards are in your Inventory.");
+    else if ((phase === "lifting" || phase === "reel") && !landed) toast.info("All of these rewards are in your Inventory.");
     if (history.length || busy.current) router.refresh();
     onClose();
   }
 
   const onOpened = useCallback(() => {
-    setPhase((current) => (current === "lifting" ? "cards" : current));
+    // The strips hold a lot of artwork, so they are prepared without stopping the lid.
+    startTransition(() => setPhase((current) => (current === "lifting" ? "reel" : current)));
   }, []);
   useEffect(() => {
-    if (allUp) showGift(opening?.gift);
-  }, [allUp, opening]);
+    if (landed) showGift(opening?.gift);
+  }, [landed, opening]);
 
   // Holding strains the lid; a short click, Enter or Space plays the same movement on its own.
   const canOpen = plan.kind === "resume" || amountError === null;
@@ -355,20 +334,21 @@ export function CaseOpening({
   const onKey = (event: KeyboardEvent) => {
     if (spot === null || single) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      const step = event.key === "ArrowRight" ? 1 : -1;
-      for (let at = spot + step; at >= 0 && at < results.length; at += step) if (flipped[at]) return setSpot(at);
+      const next = spot + (event.key === "ArrowRight" ? 1 : -1);
+      if (next >= 0 && next < results.length) setSpot(next);
     }
   };
 
-  const mode: StageMode = phase === "ready" ? "ready" : phase === "lifting" ? "open" : phase === "cards" ? "rest" : "strain";
-  const light = opening && (phase === "lifting" || phase === "cards") ? RARITIES[spot !== null ? results[spot].rarity : best(results).rarity].color : null;
+  const mode: StageMode = phase === "ready" ? "ready" : phase === "lifting" ? "open" : phase === "reel" ? "rest" : "strain";
+  // The case shines in its own colour until the reels have landed, so it gives nothing away.
+  const light = opening && phase === "reel" && landed ? RARITIES[spot !== null ? results[spot].rarity : best(results).rarity].color : null;
   const onStage = phase !== "done" && phase !== "fast" && phase !== "error" && motion !== "off";
   const progress =
     phase === "ready"
       ? plan.kind === "new"
         ? `You have ${plural(owned, "case")}`
         : `${plural(waitingSaved, "reward")} waiting for you`
-      : phase === "cards" || phase === "lifting"
+      : phase === "reel" || phase === "lifting"
         ? remaining > 0
           ? `${plural(remaining, "case")} left to open`
           : ""
@@ -424,6 +404,7 @@ export function CaseOpening({
             <CloverField color={luckColor(batchLuck, boost.boosters)} />
           </div>
         ) : null}
+        {lootCase && (onStage || phase === "ready") ? <CaseFan lootCase={lootCase} inside={phase !== "ready"} profile={profile} samples={samples} /> : null}
         {onStage ? (
           <CaseStage
             caseId={caseId}
@@ -438,14 +419,14 @@ export function CaseOpening({
         ) : null}
 
         <header className="co-top">
-          <div className="min-w-0">
+          <div className={phase === "ready" ? "sr-only" : "min-w-0"}>
             <DialogTitle className="co-title">{phase === "done" ? "Your rewards" : info.name}</DialogTitle>
             <DialogDescription className="co-sub" aria-live="polite">
               {progress}
             </DialogDescription>
           </div>
           <div className="co-tools">
-            {phase === "ready" && boost.luck > 1 && plan.kind === "new" ? <LuckBadge luck={boost.luck} tiers={boost.boosters} /> : batchLuck > 1 && phase === "cards" ? <LuckBadge luck={batchLuck} tiers={boost.boosters} /> : null}
+            {phase === "ready" && boost.luck > 1 && plan.kind === "new" ? <LuckBadge luck={boost.luck} tiers={boost.boosters} /> : batchLuck > 1 && phase === "reel" ? <LuckBadge luck={batchLuck} tiers={boost.boosters} /> : null}
             {balance !== null ? (
               <span ref={purse} className="co-purse" aria-label="Coin balance">
                 <span aria-hidden className="co-coin-still" />
@@ -485,9 +466,13 @@ export function CaseOpening({
                 aria-label={plan.kind === "new" ? `Open ${plural(Number.isInteger(parsed) ? parsed : 1, "case")}` : "Reveal your saved rewards"}
               />
             )}
-            <div className="co-bottom">
+            <div className="co-bottom co-start">
+              <div className="co-heading" aria-hidden>
+                <p className="co-name">{plan.kind === "new" ? info.name : "Saved rewards"}</p>
+                <p className="co-stock">{progress}</p>
+              </div>
               {plan.kind === "new" ? (
-                <>
+                <div className="co-bar">
                   <div role="group" aria-label="How many to open" className="co-amounts">
                     {OPEN_PRESETS.filter((preset) => preset <= owned).map((preset) => (
                       <button key={preset} type="button" className="co-amount" aria-pressed={parsed === preset} onClick={() => setAmount(String(preset))}>
@@ -506,26 +491,28 @@ export function CaseOpening({
                       </label>
                     ) : null}
                   </div>
-                  <p className="co-hint" data-error={amountError ? true : undefined} aria-live="polite">
-                    {amountError ?? (motion === "off" ? (parsed > OPEN_BATCH ? `Opened ${OPEN_BATCH} at a time` : "") : `Press and hold the case to open ${parsed === 1 ? "it" : plural(parsed, "case")}`)}
-                  </p>
-                </>
-              ) : (
-                <p className="co-hint">{motion === "off" ? "Rewards from cases you opened earlier" : "Press and hold the case to reveal rewards from earlier openings"}</p>
-              )}
-              <div className="co-actions">
-                {motion === "off" ? (
-                  <button type="button" className="co-btn" data-main disabled={!canOpen} onClick={begin}>
+                  <button type="button" className="co-btn co-go" data-main disabled={!canOpen} onClick={() => (motion === "off" ? begin() : stage.current?.tap())}>
                     <PackageOpen aria-hidden />
-                    {plan.kind === "new" ? `Open ${plural(Number.isInteger(parsed) ? parsed : 1, "case")}` : "Show rewards"}
+                    Open {Number.isInteger(parsed) && parsed > 1 ? parsed.toLocaleString("en") : ""}
                   </button>
-                ) : plan.kind === "resume" ? (
-                  <button type="button" className="co-btn" onClick={() => void openRest(0)}>
-                    <FastForward aria-hidden />
-                    Skip to results
+                </div>
+              ) : (
+                <div className="co-actions">
+                  {motion !== "off" ? (
+                    <button type="button" className="co-btn" onClick={() => void openRest(0)}>
+                      <FastForward aria-hidden />
+                      Skip to results
+                    </button>
+                  ) : null}
+                  <button type="button" className="co-btn" data-main onClick={() => (motion === "off" ? begin() : stage.current?.tap())}>
+                    <PackageOpen aria-hidden />
+                    Show rewards
                   </button>
-                ) : null}
-              </div>
+                </div>
+              )}
+              <p className="co-hint" data-error={amountError && plan.kind === "new" ? true : undefined} aria-live="polite">
+                {plan.kind === "new" && amountError ? amountError : motion === "off" ? "" : "Or press and hold the case"}
+              </p>
             </div>
             {details && lootCase ? (
               <aside className="co-details" aria-label="Odds and refunds">
@@ -549,18 +536,21 @@ export function CaseOpening({
           </p>
         ) : null}
 
-        {phase === "cards" && opening ? (
+        {phase === "reel" && opening ? (
           <>
-            <CaseCards
+            <CaseReel
               key={opening.id}
+              lanes={lanes}
               results={results}
-              flipped={flipped}
-              locked={turning || spot !== null}
+              landed={landed}
+              locked={spot !== null}
               profile={profile}
               samples={samples}
-              onPick={(index) => void pick(index)}
-              onDealt={() => sound("erase", 0.92 + Math.random() * 0.16)}
-              refs={cards}
+              onTick={() => sound("tick")}
+              onStop={reelStopped}
+              onLanded={() => void land()}
+              onPick={setSpot}
+              refs={tiles}
             />
             {spot !== null ? <Spotlight key={spot} result={results[spot]} profile={profile} samples={samples} onClose={single ? undefined : () => setSpot(null)} /> : null}
             <div className="co-bottom co-over">
@@ -570,15 +560,12 @@ export function CaseOpening({
                   <button type="button" className="co-btn" data-main autoFocus onClick={() => setSpot(null)}>
                     Continue
                   </button>
-                ) : !allUp ? (
-                  single ? (
-                    <p className="co-hint">Turn the card over</p>
-                  ) : (
-                    <button type="button" className="co-btn" disabled={turning} onClick={() => void revealAll()}>
-                      Reveal all
-                    </button>
-                  )
-                ) : single && spot === null ? null : remaining > 0 ? (
+                ) : !landed ? (
+                  <button type="button" className="co-btn" onClick={() => void land()}>
+                    <FastForward aria-hidden />
+                    Skip
+                  </button>
+                ) : remaining > 0 ? (
                   <>
                     <button type="button" className="co-btn" onClick={() => setPhase("done")}>
                       Stop here
