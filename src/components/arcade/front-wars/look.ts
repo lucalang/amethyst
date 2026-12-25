@@ -636,8 +636,6 @@ export type ArtStyleDef = {
   nameFill: string;
   nameHalo: string;
   nameShadow: boolean;
-  /** Pieces cast a shadow on the board. */
-  shadows: boolean;
   /** Tints the ground and sea a map style produced (once per tile). */
   groundFilter?(out: Rgb, water: boolean, x: number, y: number): void;
   /** A territory tile: owner colour `c` over ground `g`; `edge` is a mask of EDGE_* (0 inside). */
@@ -646,8 +644,10 @@ export type ArtStyleDef = {
   castShadow: boolean;
   /** A per-pixel pass over the map image (gx, gy in map pixels). */
   pixel?(data: Uint8ClampedArray, i: number, gx: number, gy: number, kind: number, player: boolean): void;
-  /** Over the whole frame, after everything else. */
-  overlay?(ctx: Ctx, size: { width: number; height: number }, tick: number, motion: boolean): void;
+  /** What troop counts are written on: a dark chip by default, or a card in the style's own material. */
+  card?: { fill: string; ink: string; round: number; dash?: number[]; stand?: boolean };
+  /** Around the rim of the frame, after everything else. Painted once per screen size, so it can't move. */
+  glass?(ctx: Ctx, size: { width: number; height: number }): void;
 };
 
 const SANS = "ui-sans-serif, system-ui, sans-serif";
@@ -669,71 +669,19 @@ const COMMAND_DISPLAY: ArtStyleDef = {
   nameFill: "#fff",
   nameHalo: DARK,
   nameShadow: false,
-  shadows: false,
   castShadow: false,
   territory: defaultTerritory,
 };
 
-/** Cached screen textures (built once per page). */
-let grainCanvas: HTMLCanvasElement | null = null;
-let scanCanvas: HTMLCanvasElement | null = null;
-const patterns = new WeakMap<Ctx, Map<string, CanvasPattern | null>>();
 
-function texture(ctx: Ctx, key: "grain" | "scan") {
-  let byCtx = patterns.get(ctx);
-  if (!byCtx) {
-    byCtx = new Map();
-    patterns.set(ctx, byCtx);
-  }
-  if (byCtx.has(key)) return byCtx.get(key) ?? null;
-  let source: HTMLCanvasElement;
-  if (key === "grain") {
-    if (!grainCanvas) {
-      grainCanvas = document.createElement("canvas");
-      grainCanvas.width = grainCanvas.height = 128;
-      const g = grainCanvas.getContext("2d")!;
-      const image = g.createImageData(128, 128);
-      for (let i = 0; i < 128 * 128; i += 1) {
-        const v = 150 + hash2(i % 128, (i / 128) | 0, 91) * 105 + (valueNoise((i % 128) / 9, ((i / 128) | 0) / 9, 92) - 0.5) * 40;
-        image.data[i * 4] = v;
-        image.data[i * 4 + 1] = v * 0.96;
-        image.data[i * 4 + 2] = v * 0.88;
-        image.data[i * 4 + 3] = 255;
-      }
-      g.putImageData(image, 0, 0);
-    }
-    source = grainCanvas;
-  } else {
-    if (!scanCanvas) {
-      scanCanvas = document.createElement("canvas");
-      scanCanvas.width = 4;
-      scanCanvas.height = 3;
-      const g = scanCanvas.getContext("2d")!;
-      g.fillStyle = "rgb(0 0 0 / 0.55)";
-      g.fillRect(0, 2, 4, 1);
-    }
-    source = scanCanvas;
-  }
-  const pattern = ctx.createPattern(source, "repeat");
-  byCtx.set(key, pattern);
-  return pattern;
-}
-
-function vignette(ctx: Ctx, size: { width: number; height: number }, rgb: string, alpha: number) {
-  const { width, height } = size;
-  const gradient = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.hypot(width, height) * 0.62);
-  gradient.addColorStop(0, `rgb(${rgb} / 0)`);
-  gradient.addColorStop(1, `rgb(${rgb} / ${alpha})`);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
-}
+/** `glass` may only paint this share of the screen in from each side; the middle is never touched (or copied). */
+export const GLASS_RIM = 0.13;
 
 const DIORAMA: ArtStyleDef = {
   ...COMMAND_DISPLAY,
   id: "diorama",
   font: 'ui-rounded, "SF Pro Rounded", "Nunito", ui-sans-serif, system-ui, sans-serif',
   nameShadow: true,
-  shadows: true,
   castShadow: true,
   territory(out, c, g, edge, player) {
     if (edge && player) return defaultTerritory(out, c, g, edge, player);
@@ -741,9 +689,7 @@ const DIORAMA: ArtStyleDef = {
     if (edge) return put(out, c[0] * 0.58, c[1] * 0.58, c[2] * 0.58);
     put(out, (c[0] * 0.8 + g[0] * 0.2) * 1.05, (c[1] * 0.8 + g[1] * 0.2) * 1.05, (c[2] * 0.8 + g[2] * 0.2) * 1.05);
   },
-  overlay(ctx, size) {
-    vignette(ctx, size, "10 8 6", 0.42);
-  },
+  card: { fill: "#f4ead6", ink: "#33241a", round: 4, stand: true },
 };
 
 const WOODCUT: ArtStyleDef = {
@@ -756,7 +702,6 @@ const WOODCUT: ArtStyleDef = {
   nameFill: "#f6ecd2",
   nameHalo: "26 20 14",
   nameShadow: false,
-  shadows: false,
   castShadow: false,
   groundFilter(out, water) {
     // Three tones of ink on warm paper, keeping a little of the map style's colour.
@@ -780,18 +725,7 @@ const WOODCUT: ArtStyleDef = {
     data[i + 1] *= k;
     data[i + 2] *= k;
   },
-  overlay(ctx, size) {
-    const grain = texture(ctx, "grain");
-    if (grain) {
-      ctx.save();
-      ctx.globalCompositeOperation = "multiply";
-      ctx.globalAlpha = 0.28;
-      ctx.fillStyle = grain;
-      ctx.fillRect(0, 0, size.width, size.height);
-      ctx.restore();
-    }
-    vignette(ctx, size, "26 20 14", 0.35);
-  },
+  card: { fill: "#f6ecd2", ink: "#1c140e", round: 0 },
 };
 
 const PAPER: Rgb = [244, 238, 226];
@@ -806,7 +740,6 @@ const WATERCOLOUR: ArtStyleDef = {
   nameFill: "#2a241c",
   nameHalo: "244 238 226",
   nameShadow: false,
-  shadows: false,
   castShadow: false,
   groundFilter(out, water) {
     mixInto(out, out, PAPER, water ? 0.34 : 0.5);
@@ -818,18 +751,7 @@ const WATERCOLOUR: ArtStyleDef = {
     const bloom = 0.88 + valueNoise(x / 9, y / 9, 7) * 0.24;
     put(out, (c[0] * 0.6 + PAPER[0] * 0.4) * bloom, (c[1] * 0.6 + PAPER[1] * 0.4) * bloom, (c[2] * 0.6 + PAPER[2] * 0.4) * bloom);
   },
-  overlay(ctx, size) {
-    const grain = texture(ctx, "grain");
-    if (grain) {
-      ctx.save();
-      ctx.globalCompositeOperation = "multiply";
-      ctx.globalAlpha = 0.18;
-      ctx.fillStyle = grain;
-      ctx.fillRect(0, 0, size.width, size.height);
-      ctx.restore();
-    }
-    vignette(ctx, size, "120 96 60", 0.3);
-  },
+  card: { fill: "#fbf6ea", ink: "#2a241c", round: 3 },
 };
 
 const CONSOLE: ArtStyleDef = {
@@ -842,7 +764,6 @@ const CONSOLE: ArtStyleDef = {
   nameFill: "#c4ffe2",
   nameHalo: "0 12 8",
   nameShadow: false,
-  shadows: false,
   castShadow: false,
   groundFilter(out) {
     put(out, out[0] * 0.36, out[1] * 0.42 + 14, out[2] * 0.4 + 10);
@@ -861,49 +782,23 @@ const CONSOLE: ArtStyleDef = {
       data[i + 2] += 26;
     }
   },
-  overlay(ctx, size, tick, motion) {
-    const scan = texture(ctx, "scan");
-    if (scan) {
-      ctx.save();
-      ctx.globalAlpha = 0.32;
-      ctx.fillStyle = scan;
-      ctx.fillRect(0, 0, size.width, size.height);
-      ctx.restore();
+  card: { fill: "#04120d", ink: "#e6fff2", round: 0 },
+  glass(ctx, size) {
+    // The dark, curved rim of the tube.
+    const { width, height } = size;
+    const [x, y] = [width * GLASS_RIM, height * GLASS_RIM];
+    for (const [x0, y0, x1, y1] of [[0, 0, x, 0], [width, 0, width - x, 0], [0, 0, 0, y], [0, height, 0, height - y]]) {
+      const shade = ctx.createLinearGradient(x0, y0, x1, y1);
+      shade.addColorStop(0, "rgb(0 0 0 / 0.55)");
+      shade.addColorStop(0.45, "rgb(0 0 0 / 0.16)");
+      shade.addColorStop(1, "rgb(0 0 0 / 0)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), x1 === x0 ? width : x, y1 === y0 ? height : y);
     }
-    ctx.fillStyle = "rgb(60 255 160 / 0.035)";
-    ctx.fillRect(0, 0, size.width, size.height);
-    if (motion) {
-      // The slow refresh sweep rolling down the screen.
-      const y = ((tick * 4) % (size.height + 160)) - 80;
-      const band = ctx.createLinearGradient(0, y - 80, 0, y + 10);
-      band.addColorStop(0, "rgb(120 255 190 / 0)");
-      band.addColorStop(1, "rgb(120 255 190 / 0.07)");
-      ctx.fillStyle = band;
-      ctx.fillRect(0, y - 80, size.width, 90);
-    }
-    vignette(ctx, size, "0 0 0", 0.55);
   },
 };
 
 const LINEN: Rgb = [236, 226, 206];
-let linenCanvas: HTMLCanvasElement | null = null;
-
-/** A woven linen texture for the sampler (built once). */
-function linen(ctx: Ctx) {
-  if (!linenCanvas) {
-    linenCanvas = document.createElement("canvas");
-    linenCanvas.width = linenCanvas.height = 8;
-    const g = linenCanvas.getContext("2d")!;
-    g.fillStyle = "rgb(236 226 206)";
-    g.fillRect(0, 0, 8, 8);
-    g.fillStyle = "rgb(200 186 160)";
-    for (let i = 0; i < 8; i += 2) {
-      g.fillRect(i, 0, 1, 8);
-      g.fillRect(0, i, 8, 1);
-    }
-  }
-  return ctx.createPattern(linenCanvas, "repeat");
-}
 
 const SAMPLER: ArtStyleDef = {
   id: "sampler",
@@ -915,7 +810,6 @@ const SAMPLER: ArtStyleDef = {
   nameFill: "#5a1f2e",
   nameHalo: "236 226 206",
   nameShadow: false,
-  shadows: false,
   castShadow: false,
   groundFilter(out, water) {
     // Thread colours softened toward the linen ground.
@@ -938,25 +832,7 @@ const SAMPLER: ArtStyleDef = {
     data[i + 1] = Math.min(255, data[i + 1] * k);
     data[i + 2] = Math.min(255, data[i + 2] * k);
   },
-  overlay(ctx, size) {
-    const weave = linen(ctx);
-    if (weave) {
-      ctx.save();
-      ctx.globalCompositeOperation = "multiply";
-      ctx.globalAlpha = 0.18;
-      ctx.fillStyle = weave;
-      ctx.fillRect(0, 0, size.width, size.height);
-      ctx.restore();
-    }
-    // A stitched border round the hoop of the screen.
-    ctx.save();
-    ctx.strokeStyle = "rgb(140 40 60 / 0.55)";
-    ctx.lineWidth = 3;
-    ctx.setLineDash([7, 5]);
-    ctx.strokeRect(10, 10, size.width - 20, size.height - 20);
-    ctx.restore();
-    vignette(ctx, size, "120 90 60", 0.3);
-  },
+  card: { fill: "#f3ead6", ink: "#4a1a28", round: 3, dash: [3.5, 2] },
 };
 
 export const ART_STYLES: Record<string, ArtStyleDef> = { diorama: DIORAMA, woodcut: WOODCUT, watercolour: WATERCOLOUR, console: CONSOLE, sampler: SAMPLER };
@@ -1065,12 +941,6 @@ export type BuildingSkinDef = { id: string; draw(ctx: Ctx, b: BuildingDraw): voi
 
 /** The plain marker (also every rival's), in the art style's paper and ink. */
 export function drawPlainBuilding(ctx: Ctx, { code, x, y, g, color, style }: BuildingDraw) {
-  if (style.shadows) {
-    ctx.fillStyle = "rgb(0 0 0 / 0.32)";
-    ctx.beginPath();
-    ctx.ellipse(x + g * 0.16, y + g * 0.5, g * 0.55, g * 0.16, 0, 0, TAU);
-    ctx.fill();
-  }
   ctx.lineWidth = 1.5;
   ctx.lineJoin = "round";
   ctx.strokeStyle = `rgb(${style.ink} / 0.85)`;

@@ -52,6 +52,11 @@ export function ArcadeCover({ game, className }: { game: ArcadeGameId; className
   );
 }
 
+/** The standard 2048 tiles from 2 to 2048: fill and number (as in arcade-games.css). */
+const TILE_COLORS_2048: [string, string][] = [
+  ["#f4ecdc", "#2a1c40"], ["#ffd9a0", "#5a2408"], ["#ffb02e", "#5b1f00"], ["#ff7a1f", "#4a1500"], ["#f0401f", "#fff0e0"], ["#c9133f", "#ffd9d2"],
+  ["#ff7fb0", "#5d0733"], ["#1fa37a", "#04261b"], ["#17b6c9", "#04343f"], ["#2456e6", "#dfe9ff"], ["#8a3df0", "#ffe37a"],
+];
 const TILE_2048: [number, number, number][] = [
   [0, 0, 2],
   [1, 0, 4],
@@ -202,30 +207,16 @@ const PREVIEWS: Record<ArcadeGameId, ReactNode> = {
   ),
   "2048": (
     <g transform="translate(46 8)">
-      <rect width="68" height="84" rx="5" className="fill-foreground/[0.06]" />
+      <rect width="68" height="84" rx="4" fill="#2a1c40" />
       {Array.from({ length: 16 }, (_, cell) => (
-        <rect key={cell} x={4 + (cell % 4) * 16} y={4 + Math.floor(cell / 4) * 20} width="12" height="16" rx="2" className="fill-foreground/[0.05]" />
+        <rect key={cell} x={4 + (cell % 4) * 16} y={4 + Math.floor(cell / 4) * 20} width="12" height="16" rx="1.4" fill="#392853" />
       ))}
       {TILE_2048.map(([col, row, value]) => {
-        const faint = value <= 4;
+        const [fill, ink] = TILE_COLORS_2048[Math.log2(value) - 1];
         return (
           <g key={`${col}-${row}`} transform={`translate(${4 + col * 16} ${4 + row * 20})`}>
-            <rect
-              width="12"
-              height="16"
-              rx="2"
-              className={cn(value >= 128 ? "fill-rose" : "fill-amethyst", faint && "stroke-amethyst")}
-              fillOpacity={faint ? (value === 2 ? 0.2 : 0.38) : 1}
-              strokeWidth={faint ? 0.6 : 0}
-            />
-            <text
-              x="6"
-              y="10.5"
-              textAnchor="middle"
-              fontSize={value >= 1000 ? 3.6 : value >= 100 ? 4.4 : 5.5}
-              fontWeight="700"
-              className={faint ? "fill-foreground" : value >= 128 ? "fill-rose-foreground" : "fill-amethyst-foreground"}
-            >
+            <rect width="12" height="16" rx="1.4" fill={fill} />
+            <text x="6" y="12.4" textAnchor="middle" fontSize="12.5" fontWeight="900" textLength={value < 10 ? 7.6 : 10} lengthAdjust="spacingAndGlyphs" fill={ink}>
               {value}
             </text>
           </g>

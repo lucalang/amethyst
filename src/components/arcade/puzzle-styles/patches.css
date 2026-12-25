@@ -1,0 +1,319 @@
+/*
+ * Art styles made only for Patches. `data-lot` (0-9, from the clue) picks the crop or veneer, so a patch keeps
+ * its look while others come and go. The textures (made by ~/tools/patches-styles/textures.mjs) are clear where
+ * the patch color shows. Defaults sit in :where() so equipped fills, papers and badges win over them.
+ */
+
+/* ---- Farmland: fields seen from the air ---- */
+:where([data-look-style="pixel"]) .patches-board:not(i) {
+  --ink-rgb: 74 58 30;
+  --foreground: #2a2413;
+  background: #d2bd8c url("/cosmetics/patches/farm-earth.webp") 0 0 / 46cqi;
+}
+[data-look-style="pixel"] .patches-board {
+  border-radius: 0.3rem;
+}
+/* A grass verge and a dry-stone edge around the farm. */
+[data-look-style="pixel"] .patches-board:not(.puzzle-board-solved) {
+  box-shadow:
+    0 0 0 5px #7f8c4a,
+    0 0 0 7px #56632f,
+    0 14px 26px -12px rgb(40 36 14 / 0.6);
+}
+[data-look-style="pixel"] .patches-board.puzzle-board-solved {
+  box-shadow:
+    0 0 0 5px #7f8c4a,
+    0 0 0 8px rgb(var(--accent-rgb)),
+    0 0 28px rgb(var(--accent-rgb) / 0.45);
+}
+[data-look-style="pixel"] .patches-cell {
+  border: 1px dashed rgb(var(--ink-rgb) / 0.3);
+}
+/* The border is the dirt track; two fields side by side share one. */
+[data-look-style="pixel"] .patches-board .patch[data-lot] {
+  scale: 1;
+  border: clamp(2px, 0.65cqi, 4px) solid #c3a673;
+  border-radius: 0;
+  background-color: color-mix(in oklab, var(--patch) 78%, #7a7a34);
+  background-clip: border-box;
+  box-shadow: none;
+}
+:where([data-look-style="pixel"]:not([data-look-fill])) .patches-board .patch[data-lot]:not(.patch-bad) {
+  background-image: none;
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-position: 0 0;
+  background-size: 34cqi;
+  background-origin: border-box;
+  border: 5.2cqi solid transparent;
+  border-image: url("/cosmetics/patches/farm-hedge-0.webp") 38.46% / 5.2cqi / 0 round;
+}
+[data-look-style="pixel"] .patches-board .patch:is([data-lot="1"], [data-lot="4"], [data-lot="7"])::before {
+  border-image-source: url("/cosmetics/patches/farm-hedge-1.webp");
+}
+[data-look-style="pixel"] .patches-board .patch:is([data-lot="2"], [data-lot="5"], [data-lot="8"])::before {
+  border-image-source: url("/cosmetics/patches/farm-hedge-2.webp");
+}
+/* A few taller trees standing in the hedge, with their shadows on the crop. */
+[data-look-style="pixel"] .patches-board .patch[data-lot]:not(.patch-bad, .patch-preview)::after {
+  --tree: url("/cosmetics/patches/farm-tree.webp");
+  inset: -0.9cqi;
+  border: 0;
+  border-radius: 0;
+  background:
+    var(--tree) 0 0 / 7.6cqi no-repeat,
+    var(--tree) 100% 64% / 6.4cqi no-repeat;
+  opacity: 1;
+}
+[data-look-style="pixel"] .patches-board .patch:is([data-lot="1"], [data-lot="4"], [data-lot="7"]):not(.patch-bad, .patch-preview)::after {
+  background:
+    var(--tree) 100% 0 / 7cqi no-repeat,
+    var(--tree) 28% 100% / 6cqi no-repeat;
+}
+[data-look-style="pixel"] .patches-board .patch:is([data-lot="2"], [data-lot="5"], [data-lot="8"]):not(.patch-bad, .patch-preview)::after {
+  background:
+    var(--tree) 0 100% / 7.4cqi no-repeat,
+    var(--tree) 62% 0 / 6cqi no-repeat,
+    var(--tree) 74% 0 / 4.8cqi no-repeat;
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="0"]::before {
+  background-image: url("/cosmetics/patches/farm-0.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="1"]::before {
+  background-image: url("/cosmetics/patches/farm-1.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="2"]::before {
+  background-image: url("/cosmetics/patches/farm-2.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="3"]::before {
+  background-image: url("/cosmetics/patches/farm-3.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="4"]::before {
+  background-image: url("/cosmetics/patches/farm-4.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="5"]::before {
+  background-image: url("/cosmetics/patches/farm-5.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="6"]::before {
+  background-image: url("/cosmetics/patches/farm-6.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="7"]::before {
+  background-image: url("/cosmetics/patches/farm-7.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="8"]::before {
+  background-image: url("/cosmetics/patches/farm-8.webp");
+}
+[data-look-style="pixel"] .patches-board .patch[data-lot="9"]::before {
+  background-image: url("/cosmetics/patches/farm-9.webp");
+}
+/* Clue: an enamel field sign. */
+:where([data-look-style="pixel"]:not([data-look-badge])) .patches-board .patches-clue:not(i) {
+  width: min(84%, 12cqi);
+  gap: 0.05rem;
+  aspect-ratio: 1;
+  border-radius: 0.35rem;
+  background: linear-gradient(#fffdf2, #f1ead2);
+  color: #26301a;
+  box-shadow:
+    inset 0 0 0 1.5px #4d5f2c,
+    0 2px 4px rgb(30 26 8 / 0.5);
+}
+:where([data-look-style="pixel"]:not([data-look-badge])) .patches-board .patches-clue-done:not(i) {
+  background: linear-gradient(#f2f8dc, #dcebb6);
+}
+
+/* ---- Marquetry: dyed veneers inlaid edge to edge ---- */
+:where([data-look-style="glass"]) .patches-board:not(i) {
+  --ink-rgb: 78 52 28;
+  --foreground: #2b1a0e;
+  background: #ecd9b2 url("/cosmetics/patches/wood-board.webp") 0 0 / 60cqi;
+}
+[data-look-style="glass"] .patches-board {
+  border-radius: 0;
+  /* Under the frame, so no light shows through its mitres. */
+  box-shadow: 0 0 0 10px #3e2617;
+}
+/* Walnut frame with mitred corners, outside the grid so the cells keep their size. */
+[data-look-style="glass"] .patches-board::before {
+  content: "";
+  position: absolute;
+  inset: -11px;
+  border: 11px solid #5a3824;
+  border-image: url("/cosmetics/patches/wood-frame.webp") 10% / 11px / 0 stretch;
+  box-shadow: 0 14px 26px -12px rgb(40 20 8 / 0.7);
+  pointer-events: none;
+}
+[data-look-style="glass"] .patches-board.puzzle-board-solved {
+  box-shadow:
+    0 0 0 10px #3e2617,
+    0 0 0 14px rgb(var(--accent-rgb) / 0.85),
+    0 0 34px 12px rgb(var(--accent-rgb) / 0.4);
+}
+[data-look-style="glass"] .patches-cell {
+  border: 0.5px solid rgb(var(--ink-rgb) / 0.2);
+}
+[data-look-style="glass"] .patches-board .patch[data-lot] {
+  scale: 1;
+  border-radius: 0;
+  background-color: color-mix(in oklab, var(--patch) 74%, #b07c48);
+  box-shadow: none;
+}
+:where([data-look-style="glass"]:not([data-look-fill])) .patches-board .patch[data-lot]:not(.patch-bad) {
+  background-image: none;
+}
+[data-look-style="glass"] .patches-board .patch[data-lot]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: 52cqi;
+}
+/* Ebony and boxwood stringing, and the soft sheen of a satin polish. */
+[data-look-style="glass"] .patches-board .patch[data-lot]:not(.patch-bad, .patch-preview)::after {
+  inset: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--sheen, 115deg), rgb(255 246 224 / 0.02) 12%, rgb(255 246 224 / 0.24) 42%, rgb(255 246 224 / 0.04) 66%, rgb(40 18 4 / 0.12));
+  box-shadow:
+    inset 0 0 0 max(1px, 0.24cqi) #24140b,
+    inset 0 0 0 max(2.5px, 0.72cqi) #f0dcae,
+    inset 0 0 0 max(3.5px, 0.94cqi) #24140b;
+  opacity: 1;
+}
+[data-look-style="glass"] .patches-board .patch:is([data-lot="1"], [data-lot="6"], [data-lot="9"]) {
+  --sheen: 172deg;
+}
+[data-look-style="glass"] .patches-board .patch:is([data-lot="2"], [data-lot="5"], [data-lot="7"]) {
+  --sheen: 98deg;
+}
+[data-look-style="glass"] .patches-board .patch:is([data-lot="4"], [data-lot="8"]) {
+  --sheen: 140deg;
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="0"]::before {
+  background-image: url("/cosmetics/patches/wood-0.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="1"]::before {
+  background-image: url("/cosmetics/patches/wood-1.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="2"]::before {
+  background-image: url("/cosmetics/patches/wood-2.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="3"]::before {
+  background-image: url("/cosmetics/patches/wood-3.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="4"]::before {
+  background-image: url("/cosmetics/patches/wood-4.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="5"]::before {
+  background-image: url("/cosmetics/patches/wood-5.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="6"]::before {
+  background-image: url("/cosmetics/patches/wood-6.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="7"]::before {
+  background-image: url("/cosmetics/patches/wood-7.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="8"]::before {
+  background-image: url("/cosmetics/patches/wood-8.webp");
+}
+[data-look-style="glass"] .patches-board .patch[data-lot="9"]::before {
+  background-image: url("/cosmetics/patches/wood-9.webp");
+}
+/* Clue: a holly roundel with an ebony ring. */
+:where([data-look-style="glass"]:not([data-look-badge])) .patches-board .patches-clue:not(i) {
+  width: min(86%, 12.4cqi);
+  gap: 0.05rem;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: #fbf3df;
+  color: #2b1a0e;
+  box-shadow:
+    inset 0 0 0 1.5px #2b1a0e,
+    0 0 0 1.5px #d9b36a,
+    0 0 0 2.25px #2b1a0e;
+}
+:where([data-look-style="glass"]:not([data-look-badge])) .patches-board .patches-clue-done:not(i) {
+  background: #f6e3b4;
+}
+
+/* Small cells: the shape icon moves closer, so number and icon stay inside the sign. */
+:where([data-look-style="pixel"], [data-look-style="glass"]):where(:not([data-look-badge])) .patches-board .patches-clue svg {
+  margin-top: 0;
+}
+
+/* ---- Both: states drawn over busy ground, so they carry a light line and a dark one ---- */
+[data-look-style="pixel"] .patches-board .patch:not([data-lot]),
+[data-look-style="glass"] .patches-board .patch:not([data-lot]) {
+  border-radius: 0.2rem;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-bad {
+  background:
+    repeating-linear-gradient(135deg, rgb(var(--rose-rgb) / 0.78) 0 6px, rgb(255 238 232 / 0.86) 6px 12px);
+  box-shadow:
+    inset 0 0 0 3px #b3203c,
+    inset 0 0 0 4.5px #fff;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-preview {
+  background: rgb(255 255 255 / 0.5);
+  box-shadow:
+    inset 0 0 0 3px #26463c,
+    0 0 0 1.5px #fff;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-preview-ok {
+  background: rgb(120 235 165 / 0.6);
+  box-shadow:
+    inset 0 0 0 3px #0c7a40,
+    0 0 0 1.5px #fff,
+    0 0 14px rgb(52 199 120 / 0.6);
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-preview-bad {
+  background: rgb(255 170 175 / 0.6);
+  box-shadow:
+    inset 0 0 0 3px #b3203c,
+    0 0 0 1.5px #fff;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-hint {
+  background: rgb(255 255 255 / 0.22);
+  box-shadow:
+    inset 0 0 0 3px rgb(var(--accent-rgb)),
+    inset 0 0 0 5px #fff;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-hint-removed {
+  background: rgb(255 255 255 / 0.3);
+  box-shadow: inset 0 0 0 2.5px #b3203c;
+  outline-color: #b3203c;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-size {
+  z-index: 2;
+  align-self: end;
+  translate: 0 60%;
+  background: #1d1a14;
+  color: #fff;
+}
+/* No layer of its own, so the size label can sit above the clue signs; it hangs on the lower edge to keep them free. */
+:is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board .patch-preview {
+  scale: none;
+}
+/* These badges are light whatever the paper says, so their ink stays dark. */
+:is([data-look-style="pixel"], [data-look-style="glass"]):is([data-look-badge="bubbles"], [data-look-badge="tags"], [data-look-badge="stamps"], [data-look-badge="tiles"], [data-look-badge="hexes"]) .patches-clue {
+  color: #1d2a20;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"])[data-look-badge="stamps"] .patches-clue {
+  background: rgb(255 255 255 / 0.85);
+  border-color: #1d2a20;
+}
+/* The shared wave ends at the default's smaller patch; these patches fill their cells. */
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-look-style="pixel"], [data-look-style="glass"]) .patches-board.patches-fx.patches-solved .patch {
+    animation-name: patch-wave-flush;
+  }
+}
+@keyframes patch-wave-flush {
+  40% {
+    scale: 1.03;
+    filter: brightness(1.12);
+  }
+}

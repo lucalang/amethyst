@@ -105,6 +105,37 @@ export function tableAttributes(look: WhoAmILook) {
   return attributes;
 }
 
+/**
+ * The inks art styles draw portraits with, as filters styles.css points at: a contour round the figure, for comics
+ * with the color laid down in flat steps.
+ */
+export function StyleInks({ kind }: { kind: WhoAmILook["style"] }) {
+  if (kind !== "comic-panel" && kind !== "art-nouveau" && kind !== "illuminated") return null;
+  const comic = kind === "comic-panel";
+  return (
+    <svg aria-hidden width="0" height="0" className="absolute">
+      <filter id={`wai-ink-${kind}`} x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius={comic ? 1.7 : kind === "art-nouveau" ? 1.3 : 0.8} result="wide" />
+        <feFlood floodColor={comic ? "#0d0d10" : kind === "art-nouveau" ? "#33291c" : "#3a1f12"} />
+        <feComposite in2="wide" operator="in" result="contour" />
+        <feComponentTransfer in="SourceGraphic" result="flat">
+          {comic ? (
+            <>
+              <feFuncR type="discrete" tableValues="0.04 0.2 0.36 0.52 0.68 0.84 1" />
+              <feFuncG type="discrete" tableValues="0.04 0.2 0.36 0.52 0.68 0.84 1" />
+              <feFuncB type="discrete" tableValues="0.04 0.2 0.36 0.52 0.68 0.84 1" />
+            </>
+          ) : null}
+        </feComponentTransfer>
+        <feMerge>
+          <feMergeNode in="contour" />
+          <feMergeNode in="flat" />
+        </feMerge>
+      </filter>
+    </svg>
+  );
+}
+
 /* ---------------------------------------------------------------------------------------------
  * Table backdrops: scenery behind the panels (which are translucent, so it shows through).
  * ------------------------------------------------------------------------------------------- */

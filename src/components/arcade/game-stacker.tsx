@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { dailyDate, dailyVariant, seedFrom, seededRandom } from "@/lib/arcade-daily";
 import { STACKER_CLASSIC } from "@/lib/arcade";
 import type { MotionLevel } from "@/lib/preferences";
-import { mix, observeCanvas, startLoop, withAlpha, type CanvasSize } from "./engine";
-import { drawBlock, drawPerfect, drawScenery, pedestalColor, perfectDuration, sceneryInk, stackerTheme, type StackerTheme } from "./stacker-look";
+import { observeCanvas, startLoop, withAlpha, type CanvasSize } from "./engine";
+import { chunkStart, drawBlock, drawPedestal, drawPerfect, drawScenery, drawTower, perfectDuration, prepareStacker, sceneryInk, snapToPixels, stackerTheme, type BlockSpec, type StackerTheme } from "./stacker-look";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameOverlay, GameShell, Stat, sendAchievementEvent, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import { useArcadeRun } from "./coin-reward";
@@ -19,7 +19,8 @@ import type { SoundName } from "./sound";
 const BOX = 100;
 /** Height of one slab. */
 const SLAB = 14;
-const PEDESTAL = 700;
+/** Nothing of the pedestal, or of the street around it, reaches higher than this. */
+const PEDESTAL_TOP = 180;
 /** The slider ping-pongs this far either side of the tower's center. */
 const RANGE = 130;
 /** Same tolerance for every mode: a drop this close to the block below lands flush. */
@@ -90,6 +91,7 @@ function createStacker(canvas: HTMLCanvasElement, hooks: Hooks, initialMode: Mod
   let prevCam = 0;
   let zoom = 1;
   let prevZoom = 1;
+  let drawnSlabs = 0;
 
   const setPhase = (next: Phase) => {
     phase = next;
@@ -235,30 +237,6 @@ function createStacker(canvas: HTMLCanvasElement, hooks: Hooks, initialMode: Mod
 
   // ---- Drawing -----------------------------------------------------------------------------
 
-  function face(points: [number, number, number][], fill: string) {
-    if (!ctx) return;
-    ctx.beginPath();
-    points.forEach(([x, y, z], i) => {
-      const sx = (x - z) * ISO;
-      const sy = (x + z) * 0.5 - y;
-      if (i) ctx.lineTo(sx, sy);
-      else ctx.moveTo(sx, sy);
-    });
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-
-  function box(cx: number, cz: number, w: number, d: number, y0: number, y1: number, color: string) {
-    const x0 = cx - w / 2;
-    const x1 = cx + w / 2;
-    const z0 = cz - d / 2;
-    const z1 = cz + d / 2;
-    face([[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], mix(color, "#000000", 0.12));
-    face([[x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [x1, y0, z0]], mix(color, "#000000", 0.32));
-    face([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], mix(color, "#ffffff", 0.2));
-  }
-
   function outline(cx: number, cz: number, w: number, d: number, y: number) {
     if (!ctx) return;
     const pts: [number, number][] = [
@@ -289,6 +267,8 @@ function createStacker(canvas: HTMLCanvasElement, hooks: Hooks, initialMode: Mod
     const { effects, theme } = hooks.live();
     const now = performance.now();
     const { width: cw, height: ch, dpr } = size;
+    /** Runs what moves on pedestal and blocks; 0 holds it still. */
+    const clock = effects === "off" ? 0 : now;
     const camera = prevCam + (cam - prevCam) * alpha;
     const scale = Math.min(cw / VIEW_W, ch / VIEW_H) * (prevZoom + (zoom - prevZoom) * alpha);
     const anchor = ch * 0.44;
@@ -301,6 +281,10 @@ function createStacker(canvas: HTMLCanvasElement, hooks: Hooks, initialMode: Mod
     ctx.scale(scale, scale);
     ctx.translate(0, camera);
     ctx.lineJoin = "round";
+    if (theme.world || theme.style) {
+      snapToPixels(ctx);
+      prepareStacker(theme, cw, ch, dpr);
+    }
 
     const below = top();
     const depth = below.cx + below.cz;
@@ -312,26 +296,25 @@ function createStacker(canvas: HTMLCanvasElement, hooks: Hooks, initialMode: Mod
     // Pieces falling away behind the tower go first, those in front last.
     for (const piece of debris) if (piece.cx + piece.cz < depth) drawDebris(piece, theme, scale);
 
-    // A soft floor shadow, then the pedestal and the tower bottom-up.
-    if (visible(0)) {
-      ctx.fillStyle = withAlpha("#000000", 0.18);
-      ctx.beginPath();
-      ctx.ellipse(0, 70, 150, 60, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    box(0, 0, BOX, BOX, -PEDESTAL, 0, pedestalColor(theme));
-    for (let i = 1; i < tower.length; i++) {
+    // The pedestal with its floor shadow, then the tower bottom-up.
+    if (anchor + (camera - PEDESTAL_TOP) * scale < ch) drawPedestal(ctx, theme, visible(0), clock);
+    let lowest = 1;
+    while (lowest < tower.length - 1 && !visible(lowest * SLAB)) lowest++;
+    const slabs: BlockSpec[] = [];
+    for (let i = Math.max(1, theme.world || theme.style ? chunkStart(lowest) : lowest); i < tower.length; i++) {
       const block = tower[i];
       const y1 = block.level * SLAB;
-      if (!visible(y1)) continue;
       const flash = block.perfect && effects !== "off" ? Math.max(0, 1 - (now - block.at) / 260) * 0.75 : 0;
-      drawBlock(ctx, theme, { cx: block.cx, cz: block.cz, w: block.w, d: block.d, y0: y1 - SLAB, y1, level: block.level, flash, alpha: 1, top: i === tower.length - 1 }, scale);
+      slabs.push({ cx: block.cx, cz: block.cz, w: block.w, d: block.d, y0: y1 - SLAB, y1, level: block.level, flash, alpha: 1, top: i === tower.length - 1 });
     }
+    drawTower(ctx, theme, slabs, scale, clock);
 
-    // The top edge of the tower reads better with a thin highlight.
-    ctx.lineWidth = 1.2 / scale;
-    ctx.strokeStyle = withAlpha("#ffffff", 0.22);
-    outline(below.cx, below.cz, below.w, below.d, below.level * SLAB);
+    // The top edge of the tower reads better with a thin highlight; art styles draw that edge their own way.
+    if (!theme.style) {
+      ctx.lineWidth = 1.2 / scale;
+      ctx.strokeStyle = withAlpha("#ffffff", 0.22);
+      outline(below.cx, below.cz, below.w, below.d, below.level * SLAB);
+    }
 
     const duration = perfectDuration(theme);
     for (const ring of rings) {
@@ -341,10 +324,13 @@ function createStacker(canvas: HTMLCanvasElement, hooks: Hooks, initialMode: Mod
       drawPerfect(ctx, theme, ring, t, effects === "full", scale);
     }
 
-    if (phase !== "over") {
+    // Painted slabs share the work of a drop over two frames: first the slab that was cut, then the new one.
+    const justLanded = (theme.world || theme.style) && tower.length === drawnSlabs + 1 && tower.length > 2;
+    drawnSlabs = tower.length;
+    if (phase !== "over" && !justLanded) {
       const { cx, cz } = moverAt(gameNow());
       const level = tower.length;
-      drawBlock(ctx, theme, { cx, cz, w: below.w, d: below.d, y0: (level - 1) * SLAB, y1: level * SLAB, level, flash: 0, alpha: 1, top: true }, scale);
+      drawBlock(ctx, theme, { cx, cz, w: below.w, d: below.d, y0: (level - 1) * SLAB, y1: level * SLAB, level, flash: 0, alpha: 1, top: true }, scale, clock);
     }
 
     for (const piece of debris) if (piece.cx + piece.cz >= depth) drawDebris(piece, theme, scale);

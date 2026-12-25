@@ -14,6 +14,10 @@ import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameOverlay, GameShell, Stat, focusQuietly, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import { lookAttributes, PuzzleCelebration, type Celebration } from "./puzzle-looks";
 import "./minigames.css";
+import "./puzzle-styles/zip.css";
+import "./puzzle-styles/patches.css";
+import "./puzzle-styles/tango.css";
+import "./puzzle-styles/queens.css";
 
 /** Levels: an endless ladder of generated puzzles. Daily: today's shared puzzle, scored by solve speed. */
 export type PuzzleMode = "levels" | "daily";

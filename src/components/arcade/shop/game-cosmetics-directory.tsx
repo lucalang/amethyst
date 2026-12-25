@@ -19,7 +19,7 @@ export function GameCosmeticsDirectory({ owned, compact = false }: { owned: Part
   const games = SHOP_GAMES.filter((game) => {
     if (!match) return true;
     const shop = GAME_SHOPS[game];
-    return match(shop.title, shop.blurb, ...shop.categories.flatMap((category) => [category.label, ...category.items.map((item) => item.name)]));
+    return match(shop.title, shop.blurb, ...(shop.sets ?? []).map((set) => set.name), ...shop.categories.flatMap((category) => [category.label, ...category.items.map((item) => item.name)]));
   });
 
   return (

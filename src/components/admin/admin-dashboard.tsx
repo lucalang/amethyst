@@ -16,6 +16,7 @@ import { gemStyle, type AdminGemId } from "@/lib/admin-gems";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { ADMIN_DASHBOARD_STYLES, type AdminDashboardStyle, type Settings } from "@/lib/preferences";
 import { DASHBOARD_CONTAINER, dashboardSchema, type AdminDashboardState, type AdminRole, type DashboardAccount, type Override, type OverrideStatus } from "@/lib/admin-dashboard";
+import { catalogMatcher } from "@/lib/catalog-search";
 import { describeItem, inventoryItemLabel } from "@/lib/inventory";
 import { lootCaseInfo } from "@/lib/lootboxes";
 import { GAMBLING_GAMES, GAME_INFO, MAX_SAFE, OVERRIDE_GAMES, nextText, outcomeText, ruleInputs, ruleSchema, type GamblingGame, type OverrideRule, type PlinkoSpot, type RuleInput } from "@/lib/overrides";
@@ -728,9 +729,9 @@ function LootOverridePanel({ state, ask, target }: { state: AdminDashboardState;
   const pool: CaseItem[] = box?.items ?? [];
   const item = pool.find((entry) => entry.id === itemId);
   const rarities = [...new Set(pool.map((entry) => entry.rarity))];
-  const term = query.trim().toLowerCase();
+  const match = catalogMatcher(query);
   const shown = pool.filter(
-    (entry) => (rarity === "all" || entry.rarity === rarity) && (!term || itemName(entry.id).toLowerCase().includes(term) || itemType(entry.id).toLowerCase().includes(term)),
+    (entry) => (rarity === "all" || entry.rarity === rarity) && (match?.(itemName(entry.id), itemType(entry.id), describeItem(entry.id)?.description) ?? true),
   );
 
   function pickCase(id: string) {

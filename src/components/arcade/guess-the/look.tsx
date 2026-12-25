@@ -4,10 +4,11 @@ import type { CSSProperties, ReactNode } from "react";
 import type { GameLook } from "@/lib/game-cosmetics";
 import { lookAttributes } from "../puzzle-looks";
 import "./cosmetics.css";
+import "./styles.css";
 
 /**
  * Guess The ...'s cosmetics, shared by every mode. Scenes and art styles are CSS keyed on the `data-look-<category>`
- * attributes each mode spreads on its root (see cosmetics.css); this file holds the markup of the one-shot effects:
+ * attributes each mode spreads on its root (see cosmetics.css and styles.css); this file holds the markup of the one-shot effects:
  * the guess effect (when a guess is locked in), the reveal effect (when the real answer arrives) and the result
  * celebration. Effects are overlays that never take pointer events, are hidden with effects off or reduced motion,
  * and never change a flag, chart, size, price, answer or score.

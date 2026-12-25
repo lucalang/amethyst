@@ -191,6 +191,7 @@ function PatchesPlay({ session }: { session: PuzzleSession<PatchesPuzzle> }) {
               <span
                 key={`${patch.r}-${patch.c}-${patch.h}-${patch.w}`}
                 className={cn("patch", !valid && "patch-bad")}
+                data-lot={valid ? clue % 10 : undefined}
                 style={{ left: pct(patch.c), top: pct(patch.r), width: pct(patch.w), height: pct(patch.h), "--patch-i": index, ...(color ? { "--patch": color } : {}) } as CSSProperties}
               />
             );

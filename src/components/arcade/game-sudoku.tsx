@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Eraser, Lightbulb, Loader2, Pause, PencilLine, Play, Undo2, LayoutGrid } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { CalendarDays, Check, Eraser, Lightbulb, Loader2, Pause, PencilLine, Play, Undo2, LayoutGrid } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -31,6 +31,9 @@ import { cn } from "@/lib/utils";
 import { CoinReward, type CoinState } from "./coin-reward";
 import { EndScreen } from "./end-screen";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
+import { SOLVED_MS, SudokuFinish, finishedUnits } from "./sudoku-finish";
+import { SudokuPencil } from "./sudoku-pencil";
+import "./sudoku-board.css";
 import { GameOverlay, GameShell, Stat, sendAchievementEvent, useArcade, useAway, useGameKeys } from "./game-shell";
 
 type Slot = SudokuSave["slot"];
@@ -178,6 +181,11 @@ export default function GameSudoku({
   const warned = useRef(false);
   const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const startedGame = useRef<string | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const marksRef = useRef<SVGSVGElement>(null);
+  const touch = useRef<SudokuFinish | null>(null);
+  // The finished board shows for a moment before the result covers it.
+  const [admiring, setAdmiring] = useState(false);
 
   useEffect(() => {
     latest.current = { game, entries, notes };
@@ -186,6 +194,31 @@ export default function GameSudoku({
   const unfinished = game !== null && !game.completed;
   const running = view === "board" && unfinished && !paused && !finishing;
   const isDaily = game?.slot === "daily";
+
+  useEffect(() => {
+    if (!admiring) return;
+    const id = window.setTimeout(() => setAdmiring(false), SOLVED_MS);
+    return () => window.clearTimeout(id);
+  }, [admiring]);
+
+  useEffect(() => () => touch.current?.clear(), [game?.id, view]);
+
+  /** Plays the finishing touch once the number just written is on the board. */
+  function finishTouch(cell: number, nextEntries: string, solved: boolean) {
+    if (!game || effects === "off") return;
+    const digits = (at: number) => digitAt(game.puzzle, nextEntries, at);
+    const units = finishedUnits(cell, side, region, digits);
+    if (!units.length) return;
+    if (solved) setAdmiring(true);
+    else play("chip", 1.35);
+    requestAnimationFrame(() => {
+      if (!boardRef.current || !marksRef.current) return;
+      touch.current ??= new SudokuFinish();
+      touch.current.attach(boardRef.current, marksRef.current, side, region, digits);
+      if (solved) touch.current.solved(look.finish, effects);
+      else touch.current.unit(units, cell, look.finish, effects);
+    });
+  }
 
   useEffect(() => {
     if (!running || !game || startedGame.current === game.id) return;
@@ -345,16 +378,19 @@ export default function GameSudoku({
 
   const editable = running && game !== null && !hinting;
 
-  function commit(nextEntries: string, nextNotes: number[]) {
+  function commit(nextEntries: string, nextNotes: number[], written?: number) {
     setHistory((past) => [...past.slice(-(HISTORY_LIMIT - 1)), { entries, notes }]);
     setEntries(nextEntries);
     setNotes(nextNotes);
     dirty.current = true;
+    let solved = false;
     if (game && [...game.puzzle].every((clue, cell) => clue !== "0" || nextEntries[cell] !== "0")) {
       const filled = (cell: number) => digitAt(game.puzzle, nextEntries, cell);
       const valid = Array.from({ length: cells }, (_, cell) => cell).every((cell) => PEERS[cell].every((peer) => filled(peer) !== filled(cell)));
+      solved = valid;
       if (valid) void finish(nextEntries, nextNotes);
     }
+    if (written !== undefined) finishTouch(written, nextEntries, solved);
   }
 
   /** Writes a digit into a cell and clears it from the notes of the cell and its peers. */
@@ -384,7 +420,7 @@ export default function GameSudoku({
     }
     const { nextEntries, nextNotes } = place(cell, digit);
     play("tap", 0.9 + digit / 30);
-    commit(nextEntries, nextNotes);
+    commit(nextEntries, nextNotes, cell);
   }
 
   function erase() {
@@ -429,7 +465,7 @@ export default function GameSudoku({
       setStored((current) => ({ ...current, [sudokuSlotKey(game.slot, game.size)]: { ...game, hints } }));
       const { nextEntries, nextNotes } = place(cell, response.digit);
       play("chip", 1.2);
-      commit(nextEntries, nextNotes);
+      commit(nextEntries, nextNotes, cell);
     } catch (error) {
       dirty.current = true;
       if (error instanceof ApiError && error.status === 409) {
@@ -787,7 +823,9 @@ export default function GameSudoku({
             <div className={cn("relative w-full min-w-0", game.size === "xxl" ? "md:max-w-[48rem]" : "md:max-w-[36rem]")}>
             <div className={cn("sdk-viewport w-full min-w-0", game.size === "xxl" && "sdk-viewport-xxl")}>
             <div className={cn("arcade-stage [--stage-h:min(64dvh,36rem)] [--stage-ratio:1] md:mx-0", game.size === "xxl" && "sdk-stage-xxl")}>
+              <SudokuPencil />
               <div
+                ref={boardRef}
                 role="group"
                 aria-label={isDaily ? "Daily Sudoku" : `${SUDOKU_CONFIG[game.size].label} ${SUDOKU_LABELS[game.difficulty]} Sudoku`}
                 className="sdk absolute inset-0 grid touch-manipulation overflow-hidden select-none"
@@ -806,7 +844,9 @@ export default function GameSudoku({
                   const row = rowOf(cell);
                   const col = colOf(cell);
                   const isSelected = cell === selected;
-                  const peer = !isSelected && (row === rowOf(selected) || col === colOf(selected) || boxOf(cell) === boxOf(selected));
+                  const across = Math.abs(col - colOf(selected));
+                  const down = Math.abs(row - rowOf(selected));
+                  const peer = isSelected ? undefined : down === 0 ? "row" : across === 0 ? "col" : boxOf(cell) === boxOf(selected) ? "box" : undefined;
                   const same = !isSelected && digit !== 0 && digit === selectedDigit;
                   const conflict = conflicts.has(cell);
                   const marks = notes[cell];
@@ -831,13 +871,14 @@ export default function GameSudoku({
                       data-br={row % region}
                       data-alt={(Math.floor(row / region) + Math.floor(col / region)) % 2 || undefined}
                       data-given={clue || undefined}
-                      data-peer={peer || undefined}
+                      data-peer={peer}
+                      style={peer ? ({ "--d": ((Math.max(across, down) * 8) / (side - 1)).toFixed(1) } as CSSProperties) : undefined}
                       data-same={same || undefined}
                       data-bad={conflict || undefined}
                       data-sel={isSelected || undefined}
                     >
                       {hidden ? null : digit ? (
-                        sudokuSymbol(digit)
+                        <span key={digit} className="sdk-digit">{sudokuSymbol(digit)}</span>
                       ) : markList.length ? (
                         <span aria-hidden className="sdk-notes grid size-full p-[0.4cqi]" style={{ gridTemplateColumns: `repeat(${region}, 1fr)`, gridTemplateRows: `repeat(${region}, 1fr)` }}>
                           {DIGITS.map((d) => (
@@ -850,6 +891,7 @@ export default function GameSudoku({
                     </button>
                   );
                 })}
+                <svg ref={marksRef} aria-hidden className="sdk-marks" />
               </div>
             </div>
             </div>
@@ -857,7 +899,7 @@ export default function GameSudoku({
                 <GameOverlay title="Paused" actions={<Button size="sm" onClick={resume} autoFocus>Resume</Button>}>
                   {wager ? "The board is hidden, but the match clock keeps running." : `The timer is stopped at ${formatDuration(elapsed / 1000)}.`}
                 </GameOverlay>
-              ) : game.completed && result ? (
+              ) : game.completed && result && !admiring ? (
                 <EndScreen
                   title="Solved!"
                   score={result.seconds}
@@ -902,7 +944,7 @@ export default function GameSudoku({
                       )}
                     >
                       <span className={cn("text-lg leading-none font-semibold md:text-2xl", noteMode && "text-base text-muted-foreground md:text-lg")}>{sudokuSymbol(digit)}</span>
-                      <span className="mt-0.5 text-[0.6rem] leading-none text-muted-foreground tabular-nums">{Math.max(0, left)}</span>
+                      <span className="mt-0.5 grid h-2.5 place-items-center text-[0.6rem] leading-none text-muted-foreground tabular-nums">{left <= 0 ? <Check aria-hidden className="size-2.5" /> : left}</span>
                     </button>
                   );
                 })}

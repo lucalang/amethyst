@@ -5,6 +5,8 @@ import { mix, random, withAlpha } from "./engine";
  * Fruit Slice cosmetics. Everything here is drawing only: radii, hitboxes, launches and scoring
  * live in the game and never read the theme.
  *
+ * Styles with a technique of their own (see fruit-styles) redraw all of this; here are the plain look and the linocut.
+ *
  * Layering: the art style decides how things are rendered (shading, outlines, washes, pixels);
  * the skin decides the fruit's surface on top of that; the background, blade and juice are drawn
  * in their own layers and also pick up the style's outline or wash treatment.
@@ -15,12 +17,11 @@ export type FruitStyle = "smooth" | "cartoon" | "pixel" | "watercolor" | "linocu
 export type FruitTheme = { key: string; blade: string; skin: string; background: string; juice: string; style: FruitStyle };
 
 const STYLES: FruitStyle[] = ["cartoon", "pixel", "watercolor", "linocut", "neon"];
-const NEON_DARK = "#0b0716";
 const PRINT_PAPER = "#f1e7d0";
 const INK = "#1d1426";
 const BOMB_RADIUS = 28;
 /** World px per pixel-art pixel. */
-export const PIXEL_UNIT = 3;
+export const PIXEL_UNIT = 2.5;
 
 export function fruitTheme(look: GameLook): FruitTheme {
   const style = STYLES.includes(look.style as FruitStyle) ? (look.style as FruitStyle) : "smooth";
@@ -116,27 +117,6 @@ function leafColor(skin: string) {
 
 /** The fruit's body with the style's shading, before the skin decoration. */
 function paintBody(c: CanvasRenderingContext2D, r: number, base: string, style: FruitStyle, seed: number) {
-  if (style === "watercolor") {
-    const washes: [number, number, number, number][] = [
-      [-0.05, -0.04, 1.02, 0.42],
-      [0.06, 0.05, 0.96, 0.42],
-      [0, 0, 0.9, 0.5],
-    ];
-    for (const [dx, dy, k, a] of washes) {
-      c.fillStyle = withAlpha(base, a);
-      wobblyCircle(c, dx * r, dy * r, r * k, seed + k * 5);
-      c.fill();
-    }
-    return;
-  }
-  if (style === "neon") {
-    // A dark glass bulb; the glowing tube comes with the outline.
-    c.fillStyle = mix(base, NEON_DARK, 0.8);
-    c.beginPath();
-    c.arc(0, 0, r, 0, Math.PI * 2);
-    c.fill();
-    return;
-  }
   c.fillStyle = base;
   c.beginPath();
   c.arc(0, 0, r, 0, Math.PI * 2);
@@ -145,29 +125,14 @@ function paintBody(c: CanvasRenderingContext2D, r: number, base: string, style: 
     gouges(c, r, base, seed);
     return;
   }
-  if (style === "smooth") {
-    c.fillStyle = withAlpha("#000000", 0.16);
-    c.beginPath();
-    c.arc(r * 0.18, r * 0.22, r * 0.82, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = base;
-    c.beginPath();
-    c.arc(-r * 0.06, -r * 0.06, r * 0.8, 0, Math.PI * 2);
-    c.fill();
-    return;
-  }
-  // Cartoon and pixel: a hard-edged shadow crescent.
-  c.save();
+  c.fillStyle = withAlpha("#000000", 0.16);
   c.beginPath();
-  c.arc(0, 0, r, 0, Math.PI * 2);
-  c.clip();
-  c.fillStyle = mix(base, "#000000", style === "pixel" ? 0.3 : 0.22);
-  c.fillRect(-r, -r, r * 2, r * 2);
+  c.arc(r * 0.18, r * 0.22, r * 0.82, 0, Math.PI * 2);
+  c.fill();
   c.fillStyle = base;
   c.beginPath();
-  c.arc(-r * 0.12, -r * 0.12, r * 0.94, 0, Math.PI * 2);
+  c.arc(-r * 0.06, -r * 0.06, r * 0.8, 0, Math.PI * 2);
   c.fill();
-  c.restore();
 }
 
 /** Linocut: curved gouge marks, dark on the shadow side and bare paper on the lit side. */
@@ -196,38 +161,6 @@ function gouges(c: CanvasRenderingContext2D, r: number, base: string, seed: numb
 
 function paintHighlight(c: CanvasRenderingContext2D, r: number, style: FruitStyle) {
   if (style === "linocut") return;
-  if (style === "neon") {
-    c.strokeStyle = withAlpha("#ffffff", 0.75);
-    c.lineWidth = Math.max(1.5, r * 0.06);
-    c.lineCap = "round";
-    c.beginPath();
-    c.arc(0, 0, r * 0.68, Math.PI * 1.1, Math.PI * 1.45);
-    c.stroke();
-    return;
-  }
-  if (style === "pixel") {
-    c.fillStyle = withAlpha("#ffffff", 0.8);
-    c.fillRect(-r * 0.55, -r * 0.55, r * 0.24, r * 0.24);
-    c.fillRect(-r * 0.28, -r * 0.62, r * 0.12, r * 0.12);
-    return;
-  }
-  if (style === "cartoon") {
-    c.fillStyle = "#ffffff";
-    c.beginPath();
-    c.ellipse(-r * 0.38, -r * 0.4, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.arc(-r * 0.12, -r * 0.58, r * 0.06, 0, Math.PI * 2);
-    c.fill();
-    return;
-  }
-  if (style === "watercolor") {
-    // Paper left showing through the paint.
-    c.fillStyle = withAlpha("#fffaf0", 0.45);
-    wobblyCircle(c, -r * 0.36, -r * 0.38, r * 0.2, r, 0.12);
-    c.fill();
-    return;
-  }
   c.fillStyle = withAlpha("#ffffff", 0.4);
   c.beginPath();
   c.ellipse(-r * 0.35, -r * 0.4, r * 0.28, r * 0.16, -0.6, 0, Math.PI * 2);
@@ -235,43 +168,10 @@ function paintHighlight(c: CanvasRenderingContext2D, r: number, style: FruitStyl
 }
 
 function paintOutline(c: CanvasRenderingContext2D, r: number, base: string, style: FruitStyle, seed: number) {
-  if (style === "cartoon") {
-    c.strokeStyle = INK;
-    c.lineWidth = Math.max(2.5, r * 0.1);
-    c.beginPath();
-    c.arc(0, 0, r, 0, Math.PI * 2);
-    c.stroke();
-  } else if (style === "pixel") {
-    c.strokeStyle = mix(base, "#000000", 0.6);
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(0, 0, r - 1, 0, Math.PI * 2);
-    c.stroke();
-  } else if (style === "linocut") {
+  if (style === "linocut") {
     c.strokeStyle = INK;
     c.lineWidth = Math.max(3, r * 0.12);
     wobblyCircle(c, 0, 0, r * 0.97, seed + 4, 0.035);
-    c.stroke();
-  } else if (style === "neon") {
-    c.save();
-    c.shadowColor = base;
-    c.shadowBlur = r * 0.45;
-    c.strokeStyle = mix(base, "#ffffff", 0.15);
-    c.lineWidth = Math.max(2.5, r * 0.11);
-    c.beginPath();
-    c.arc(0, 0, r * 0.94, 0, Math.PI * 2);
-    c.stroke();
-    c.restore();
-    c.strokeStyle = withAlpha("#ffffff", 0.7);
-    c.lineWidth = Math.max(1, r * 0.035);
-    c.beginPath();
-    c.arc(0, 0, r * 0.94, 0, Math.PI * 2);
-    c.stroke();
-  } else if (style === "watercolor") {
-    // Pigment pooling at the edge of the wash.
-    c.strokeStyle = withAlpha(mix(base, "#000000", 0.25), 0.4);
-    c.lineWidth = r * 0.07;
-    wobblyCircle(c, 0, 0, r * 0.97, seed + 2);
     c.stroke();
   }
 }
@@ -507,30 +407,18 @@ function paintLeaf(c: CanvasRenderingContext2D, r: number, skin: string, style: 
   const color = leafColor(skin);
   c.strokeStyle = skin === "golden" ? "#a67c1a" : "#5a3b22";
   c.lineWidth = 3;
-  c.lineCap = style === "pixel" ? "square" : "round";
+  c.lineCap = "round";
   c.beginPath();
   c.moveTo(0, -r * 0.82);
   c.lineTo(r * 0.06, -r * 1.12);
   c.stroke();
-  c.fillStyle = style === "watercolor" ? withAlpha(color, 0.7) : color;
+  c.fillStyle = color;
   c.beginPath();
   c.ellipse(r * 0.25, -r * 1.02, r * 0.32, r * 0.13, -0.5, 0, Math.PI * 2);
   c.fill();
-  if (style === "cartoon" || style === "linocut") {
+  if (style === "linocut") {
     c.strokeStyle = INK;
     c.lineWidth = Math.max(2, r * 0.07);
-    c.stroke();
-  } else if (style === "neon") {
-    c.save();
-    c.shadowColor = color;
-    c.shadowBlur = r * 0.3;
-    c.strokeStyle = mix(color, "#ffffff", 0.3);
-    c.lineWidth = Math.max(1.5, r * 0.05);
-    c.stroke();
-    c.restore();
-  } else if (style === "pixel") {
-    c.strokeStyle = mix(color, "#000000", 0.5);
-    c.lineWidth = 2;
     c.stroke();
   }
   if (skin === "plush") {
@@ -551,7 +439,7 @@ function paintFruit(c: CanvasRenderingContext2D, kind: FruitKind, theme: FruitTh
   const seed = kind.radius + kind.skin.charCodeAt(2);
   paintBody(c, r, base, theme.style, seed);
   paintSkin(c, kind, theme.skin, r, base);
-  if (theme.skin !== "faces" || theme.style !== "pixel") paintHighlight(c, r, theme.style);
+  paintHighlight(c, r, theme.style);
   paintOutline(c, r, base, theme.style, seed);
   if (kind.leaf) paintLeaf(c, r, theme.skin, theme.style);
 }
@@ -567,10 +455,10 @@ function paintHalf(c: CanvasRenderingContext2D, kind: FruitKind, theme: FruitThe
     c.arc(0, 0, r * k, 0, Math.PI);
     c.closePath();
   };
-  c.fillStyle = style === "watercolor" ? withAlpha(base, 0.75) : style === "neon" ? mix(base, NEON_DARK, 0.8) : base;
+  c.fillStyle = base;
   semi(1);
   c.fill();
-  c.fillStyle = style === "watercolor" ? withAlpha(flesh, 0.8) : style === "neon" ? mix(flesh, NEON_DARK, 0.7) : flesh;
+  c.fillStyle = flesh;
   semi(0.84);
   c.fill();
   if (style === "linocut") {
@@ -587,14 +475,6 @@ function paintHalf(c: CanvasRenderingContext2D, kind: FruitKind, theme: FruitThe
     }
     c.restore();
   }
-  if (style === "cartoon" || style === "pixel") {
-    c.fillStyle = withAlpha(mix(flesh, "#000000", 0.4), 0.3);
-    c.beginPath();
-    c.arc(0, 0, r * 0.84, Math.PI * 0.15, Math.PI * 0.85);
-    c.arc(0, -r * 0.1, r * 0.8, Math.PI * 0.85, Math.PI * 0.15, true);
-    c.closePath();
-    c.fill();
-  }
   if (theme.skin === "cosmic") {
     c.fillStyle = "#ffffff";
     for (let i = 0; i < 6; i += 1) {
@@ -610,31 +490,10 @@ function paintHalf(c: CanvasRenderingContext2D, kind: FruitKind, theme: FruitThe
     c.ellipse((i - 1.5) * r * 0.22, r * 0.38, r * 0.035, r * 0.06, 0, 0, Math.PI * 2);
     c.fill();
   }
-  if (style === "cartoon" || style === "linocut") {
+  if (style === "linocut") {
     c.strokeStyle = INK;
     c.lineWidth = Math.max(2.5, r * (style === "linocut" ? 0.12 : 0.1));
     semi(1);
-    c.stroke();
-  } else if (style === "neon") {
-    c.save();
-    c.shadowBlur = r * 0.4;
-    for (const [k, color] of [[0.98, base], [0.82, flesh]] as const) {
-      c.shadowColor = color;
-      c.strokeStyle = mix(color, "#ffffff", 0.15);
-      c.lineWidth = Math.max(2, r * 0.09);
-      semi(k);
-      c.stroke();
-    }
-    c.restore();
-  } else if (style === "pixel") {
-    c.strokeStyle = mix(base, "#000000", 0.6);
-    c.lineWidth = 3;
-    semi(0.98);
-    c.stroke();
-  } else if (style === "watercolor") {
-    c.strokeStyle = withAlpha(mix(base, "#000000", 0.25), 0.4);
-    c.lineWidth = r * 0.06;
-    semi(0.98);
     c.stroke();
   }
   c.strokeStyle = withAlpha("#ffffff", theme.skin === "plush" ? 0.9 : 0.45);
@@ -673,51 +532,24 @@ export function drawBomb(c: CanvasRenderingContext2D, theme: FruitTheme, now: nu
     c.fill();
   }
   c.fillStyle = "#231c2b";
-  if (style === "watercolor") {
-    wobblyCircle(c, 0, 0, r, 3, 0.03);
-    c.fill();
-    c.fillStyle = withAlpha("#3a2e48", 0.6);
-    wobblyCircle(c, -r * 0.12, -r * 0.12, r * 0.7, 7, 0.06);
-    c.fill();
-  } else {
-    c.beginPath();
-    c.arc(0, 0, r, 0, Math.PI * 2);
-    c.fill();
-  }
-  if (style === "cartoon") {
-    c.fillStyle = withAlpha("#ffffff", 0.8);
-    c.beginPath();
-    c.ellipse(-r * 0.42, -r * 0.42, r * 0.2, r * 0.1, -0.7, 0, Math.PI * 2);
-    c.fill();
-  } else if (style === "pixel") {
-    c.fillStyle = withAlpha("#ffffff", 0.5);
-    c.fillRect(-r * 0.6, -r * 0.6, r * 0.2, r * 0.2);
-  }
+  c.beginPath();
+  c.arc(0, 0, r, 0, Math.PI * 2);
+  c.fill();
   c.strokeStyle = "#ff4d4d";
   c.lineWidth = 3;
   c.beginPath();
   c.arc(0, 0, r, 0, Math.PI * 2);
   c.stroke();
-  if (style === "cartoon" || style === "linocut") {
+  if (style === "linocut") {
     c.strokeStyle = INK;
     c.lineWidth = style === "linocut" ? 4 : 3;
     c.beginPath();
     c.arc(0, 0, r + 3, 0, Math.PI * 2);
     c.stroke();
-  } else if (style === "neon") {
-    c.save();
-    c.shadowColor = "#ff3b3b";
-    c.shadowBlur = 14;
-    c.strokeStyle = "#ff6b6b";
-    c.lineWidth = 2.5;
-    c.beginPath();
-    c.arc(0, 0, r + 2, 0, Math.PI * 2);
-    c.stroke();
-    c.restore();
   }
   c.strokeStyle = "#ff6b6b";
   c.lineWidth = 5;
-  c.lineCap = style === "pixel" ? "square" : "round";
+  c.lineCap = "round";
   c.beginPath();
   c.moveTo(-9, -9);
   c.lineTo(9, 9);
@@ -726,11 +558,6 @@ export function drawBomb(c: CanvasRenderingContext2D, theme: FruitTheme, now: nu
   c.stroke();
   c.fillStyle = "#5b4e66";
   c.fillRect(-6, -r - 6, 12, 8);
-  if (style === "cartoon") {
-    c.strokeStyle = INK;
-    c.lineWidth = 2;
-    c.strokeRect(-6, -r - 6, 12, 8);
-  }
   c.strokeStyle = "#c9b48a";
   c.lineWidth = 2.5;
   c.beginPath();
@@ -756,7 +583,7 @@ const lanterns = (w: number) => {
   });
 };
 
-function paintBackdrop(c: CanvasRenderingContext2D, theme: FruitTheme, w: number, h: number) {
+export function paintBackdrop(c: CanvasRenderingContext2D, theme: FruitTheme, w: number, h: number) {
   switch (theme.background) {
     case "picnic": {
       c.fillStyle = "#f6eedd";
@@ -1086,20 +913,7 @@ function paintBackdrop(c: CanvasRenderingContext2D, theme: FruitTheme, w: number
     }
   }
 
-  if (theme.style === "cartoon") {
-    // Comic halftone and a bold frame.
-    c.fillStyle = withAlpha(INK, 0.08);
-    for (let y = 0, row = 0; y < h; y += 14, row += 1) {
-      for (let x = row % 2 ? 7 : 0; x < w; x += 14) {
-        c.beginPath();
-        c.arc(x, y, 1.6, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-    c.strokeStyle = withAlpha(INK, 0.7);
-    c.lineWidth = 8;
-    c.strokeRect(0, 0, w, h);
-  } else if (theme.style === "linocut") {
+  if (theme.style === "linocut") {
     // Printed on cream paper: the colors knock back, gouge texture and a heavy inked border.
     c.fillStyle = withAlpha(PRINT_PAPER, 0.45);
     c.fillRect(0, 0, w, h);
@@ -1116,44 +930,6 @@ function paintBackdrop(c: CanvasRenderingContext2D, theme: FruitTheme, w: number
     c.strokeStyle = INK;
     c.lineWidth = 10;
     c.strokeRect(0, 0, w, h);
-  } else if (theme.style === "neon") {
-    // Lights down: the room goes dark so every glowing tube reads.
-    c.fillStyle = withAlpha(NEON_DARK, 0.8);
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = withAlpha("#7a4bff", 0.12);
-    c.lineWidth = 1;
-    c.beginPath();
-    for (let x = 0; x <= w; x += 40) {
-      c.moveTo(x, 0);
-      c.lineTo(x, h);
-    }
-    for (let y = 0; y <= h; y += 40) {
-      c.moveTo(0, y);
-      c.lineTo(w, y);
-    }
-    c.stroke();
-  } else if (theme.style === "watercolor") {
-    c.fillStyle = withAlpha("#f5ecd7", 0.16);
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 16; i += 1) {
-      const x = rand(i, 11) * w;
-      const y = rand(i, 12) * h;
-      const r = 50 + rand(i, 13) * 110;
-      const wash = c.createRadialGradient(x, y, 0, x, y, r);
-      wash.addColorStop(0, withAlpha("#ffffff", 0.09));
-      wash.addColorStop(1, withAlpha("#ffffff", 0));
-      c.fillStyle = wash;
-      c.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    for (let i = 0; i < 700; i += 1) {
-      c.fillStyle = withAlpha(i % 2 ? "#ffffff" : "#5a4630", 0.06);
-      c.fillRect(rand(i, 14) * w, rand(i, 15) * h, 1.5, 1.5);
-    }
-    const edge = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-    edge.addColorStop(0, withAlpha("#fbf4e4", 0));
-    edge.addColorStop(1, withAlpha("#fbf4e4", 0.35));
-    c.fillStyle = edge;
-    c.fillRect(0, 0, w, h);
   }
 }
 
@@ -1269,7 +1045,7 @@ export function drawBackdropMotion(c: CanvasRenderingContext2D, theme: FruitThem
 // Blades: the swipe trail. Points are oldest first, with timestamps.
 // ---------------------------------------------------------------------------------------------
 
-type TrailPoint = { x: number; y: number; t: number };
+export type TrailPoint = { x: number; y: number; t: number };
 
 function ribbonPath(c: CanvasRenderingContext2D, pts: TrailPoint[], now: number, ms: number, maxW: number) {
   const n = pts.length;
@@ -1304,31 +1080,8 @@ function corePath(c: CanvasRenderingContext2D, pts: TrailPoint[]) {
 }
 
 function ribbon(c: CanvasRenderingContext2D, pts: TrailPoint[], now: number, ms: number, maxW: number, color: string, alpha: number, style: FruitStyle) {
-  if (style === "watercolor") {
-    // Two soft, offset washes instead of one crisp ribbon.
-    c.save();
-    c.translate(1.5, 1);
-    ribbonPath(c, pts, now, ms, maxW * 1.25);
-    c.fillStyle = withAlpha(color, alpha * 0.45);
-    c.fill();
-    c.restore();
-    ribbonPath(c, pts, now, ms, maxW);
-    c.fillStyle = withAlpha(color, alpha * 0.6);
-    c.fill();
-    return;
-  }
-  if (style === "neon") {
-    c.save();
-    c.shadowColor = color;
-    c.shadowBlur = 12;
-    ribbonPath(c, pts, now, ms, maxW);
-    c.fillStyle = withAlpha(color, Math.min(1, alpha + 0.3));
-    c.fill();
-    c.restore();
-    return;
-  }
   ribbonPath(c, pts, now, ms, maxW);
-  if (style === "cartoon" || style === "linocut") {
+  if (style === "linocut") {
     c.strokeStyle = INK;
     c.lineWidth = style === "linocut" ? 3.5 : 2.5;
     c.lineJoin = "round";
@@ -1375,7 +1128,7 @@ export function drawBlade(c: CanvasRenderingContext2D, pts: TrailPoint[], now: n
       break;
     }
     case "ink-brush": {
-      ribbon(c, pts, now, ms, 8, "#15121c", 0.88, style === "cartoon" ? "smooth" : style);
+      ribbon(c, pts, now, ms, 8, "#15121c", 0.88, style);
       c.fillStyle = withAlpha("#15121c", 0.7);
       for (let i = 0; i < n; i += 2) {
         const f = fadeOf(i);
@@ -1432,18 +1185,8 @@ export function drawBlade(c: CanvasRenderingContext2D, pts: TrailPoint[], now: n
     }
     case "rainbow": {
       c.lineCap = "round";
-      if (style === "cartoon") {
-        c.strokeStyle = INK;
-        for (let i = 1; i < n; i += 1) {
-          c.lineWidth = 4 + 8 * fadeOf(i) * (i / (n - 1));
-          c.beginPath();
-          c.moveTo(pts[i - 1].x, pts[i - 1].y);
-          c.lineTo(pts[i].x, pts[i].y);
-          c.stroke();
-        }
-      }
       for (let i = 1; i < n; i += 1) {
-        c.strokeStyle = `hsla(${(now / 4 + i * 16) % 360}, 90%, 62%, ${style === "watercolor" ? 0.55 : 0.85})`;
+        c.strokeStyle = `hsla(${(now / 4 + i * 16) % 360}, 90%, 62%, 0.85)`;
         c.lineWidth = 2 + 8 * fadeOf(i) * (i / (n - 1));
         c.beginPath();
         c.moveTo(pts[i - 1].x, pts[i - 1].y);
@@ -1473,14 +1216,9 @@ export function drawBlade(c: CanvasRenderingContext2D, pts: TrailPoint[], now: n
       c.lineJoin = "miter";
       c.lineCap = "round";
       bolt(12, 0);
-      c.strokeStyle = withAlpha("#7df9ff", style === "watercolor" ? 0.2 : 0.3);
+      c.strokeStyle = withAlpha("#7df9ff", 0.3);
       c.lineWidth = 8;
       c.stroke();
-      if (style === "cartoon") {
-        c.strokeStyle = INK;
-        c.lineWidth = 5;
-        c.stroke();
-      }
       c.strokeStyle = "#bff9ff";
       c.lineWidth = 2.6;
       c.stroke();
@@ -1669,12 +1407,11 @@ export function juiceBurst(theme: FruitTheme, x: number, y: number, kind: FruitK
   return out;
 }
 
-export function drawJuice(c: CanvasRenderingContext2D, particles: JuiceParticle[], theme: FruitTheme) {
-  const soft = theme.style === "watercolor";
+export function drawJuice(c: CanvasRenderingContext2D, particles: JuiceParticle[]) {
   for (const p of particles) {
     const life = Math.max(0, p.life);
-    const alpha = life * (soft ? 0.6 : 0.8);
-    const s = p.size * (soft ? 1.3 : 1);
+    const alpha = life * 0.8;
+    const s = p.size;
     switch (p.shape) {
       case "glitter": {
         c.save();
@@ -1823,8 +1560,7 @@ export function makeSplat(theme: FruitTheme, x: number, y: number, kind: FruitKi
 }
 
 /** Splats stay faint and short-lived so they never hide what's flying. */
-export function drawSplats(c: CanvasRenderingContext2D, splats: JuiceSplat[], theme: FruitTheme) {
-  const style = theme.style;
+export function drawSplats(c: CanvasRenderingContext2D, splats: JuiceSplat[]) {
   for (const s of splats) {
     for (const blob of s.blobs) {
       const x = s.x + blob.dx;
@@ -1902,23 +1638,10 @@ export function drawSplats(c: CanvasRenderingContext2D, splats: JuiceSplat[], th
           break;
         default: {
           const alpha = (s.shape === "ink" ? 0.26 : 0.16) * s.life;
-          if (style === "watercolor") {
-            const g = c.createRadialGradient(x, y, 0, x, y, blob.r * 1.3);
-            g.addColorStop(0, withAlpha(s.color, alpha * 1.4));
-            g.addColorStop(1, withAlpha(s.color, 0));
-            c.fillStyle = g;
-            c.fillRect(x - blob.r * 1.3, y - blob.r * 1.3, blob.r * 2.6, blob.r * 2.6);
-          } else {
-            c.fillStyle = withAlpha(s.color, alpha);
-            c.beginPath();
-            c.arc(x, y, blob.r, 0, Math.PI * 2);
-            c.fill();
-            if (style === "cartoon") {
-              c.strokeStyle = withAlpha(INK, 0.2 * s.life);
-              c.lineWidth = 2;
-              c.stroke();
-            }
-          }
+          c.fillStyle = withAlpha(s.color, alpha);
+          c.beginPath();
+          c.arc(x, y, blob.r, 0, Math.PI * 2);
+          c.fill();
           if (s.shape === "ink") {
             c.fillStyle = withAlpha(s.color, alpha);
             c.beginPath();

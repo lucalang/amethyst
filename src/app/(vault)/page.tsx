@@ -45,8 +45,8 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Home" };
 
 const INNER = "mx-auto w-full max-w-[88rem] px-4 md:px-6";
-const POSTER_GRID = "grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6";
-const PINNED_GRID = "grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5";
+const POSTER_GRID = "cover-grid grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6";
+const PINNED_GRID = "cover-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5";
 // Column widths of the two grids above (eager images cannot use `sizes=auto`).
 const POSTER_SIZES = "auto, (min-width: 1408px) 210px, (min-width: 1024px) 16vw, (min-width: 768px) 23vw, (min-width: 640px) 31vw, 46vw";
 const PINNED_SIZES = "auto, (min-width: 1408px) 260px, (min-width: 1280px) 19vw, (min-width: 768px) 23vw, (min-width: 640px) 31vw, 46vw";

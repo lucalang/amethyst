@@ -2,11 +2,16 @@
 
 import type { SnakeFruit, SnakeFruitChoice } from "@/lib/snake";
 import { mix, withAlpha } from "./engine";
+import { COURT_INK, castShadow, courtShade, paintCourtBrick } from "./snake-court";
+import { BOOK_INK, boldShade, bookShade } from "./snake-finish";
+import { stoneShape } from "./snake-mosaic";
+import { neonPool, neonStroke } from "./snake-neon";
+import { pixelFruit, pixelPiece } from "./snake-pixel-art";
 
 /**
- * Hand-drawn cartoon artwork for Snake. Every piece shares one recipe so they read as a set:
- * a flat base color, a cel-shaded crescent toward the lower right, a soft highlight toward the
- * upper left and a confident dark ink outline. Painters work in a 100-unit box centred on 0,0.
+ * Snake's fruit and objects. Every piece shares one recipe so they read as a set: evening light
+ * from the upper left, dusk toward the lower right, a highlight, a thin line and a cast shadow
+ * (snake-court.ts). Painters work in a 100-unit box centred on 0,0.
  */
 
 type Ctx = CanvasRenderingContext2D;
@@ -36,13 +41,14 @@ export const FRUIT_COLORS: Record<SnakeFruit, string> = {
 export const PAIR_HUES = ["#f5b700", "#2f9bff", "#ff5fa2", "#4fcf6a", "#a77bff", "#ff8a3d"];
 
 /**
- * Purchasable art styles re-render every piece through `cel` and `ink`: pixel (blocky, flat,
- * hard highlights; the engine also renders at low resolution), hand-drawn (paper fills, hatched
+ * Purchasable art styles re-render every piece through `cel` and `ink`: hand-drawn (paper fills, hatched
  * shading, doubled graphite lines), clay (soft gradient volume, no ink) and neon (dark fills with
  * glowing outlines) and mosaic (flat stone tesserae with grout lines and a few shaded stones).
- * Sprites are cached per style.
+ * Pixel has sprites of its own (snake-pixel-art.ts). Sprites are cached per style.
  */
-export type SnakeArtStyle = "cartoon" | "pixel" | "hand-drawn" | "clay" | "neon" | "mosaic";
+export type SnakeArtStyle = "cartoon" | "bold" | "storybook" | "pixel" | "hand-drawn" | "clay" | "neon" | "mosaic";
+/** Styles that share the standard look's shapes and only draw them another way. */
+export const isPainted = (style: SnakeArtStyle) => style === "cartoon" || style === "bold" || style === "storybook";
 let artStyle: SnakeArtStyle = "cartoon";
 export const PAPER = "#fbf6e9";
 export const GRAPHITE = "#3b3442";
@@ -53,20 +59,28 @@ export const GROUT = "#3b342c";
 export function setSnakeArtStyle(style: SnakeArtStyle) {
   artStyle = style;
 }
+export const snakeArtStyle = () => artStyle;
 
 const deviceScale = (ctx: Ctx) => {
   const m = ctx.getTransform();
   return Math.hypot(m.a, m.b) || 1;
 };
 
-/** Fill a shape cel-shaded: shade color, the base shifted up-left on top, then a highlight and the ink line. */
+/** Fill a shape with the art style's own shading and line. */
 function cel(ctx: Ctx, shape: () => void, base: string, shade: string, { line = 5, shift = 6, gloss = true } = {}) {
   if (artStyle === "neon") {
+    // Dark smoked glass inside, lit from the tube that runs round it.
+    if (line >= 5) neonPool(ctx, base, 80, 0.32);
     shape();
-    ctx.fillStyle = mix(base, NEON_DARK, 0.74);
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 50);
+    g.addColorStop(0, mix(base, NEON_DARK, 0.82));
+    g.addColorStop(1, mix(base, NEON_DARK, 0.52));
+    ctx.fillStyle = g;
     ctx.fill();
     shape();
-    ink(ctx, Math.max(3, line * 0.8), base);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    neonStroke(ctx, Math.max(3.6, line * 1.15), base, deviceScale(ctx), line >= 5);
     return;
   }
   if (artStyle === "clay") {
@@ -112,119 +126,24 @@ function cel(ctx: Ctx, shape: () => void, base: string, shade: string, { line = 
     return;
   }
   if (artStyle === "mosaic") {
-    // Flat stones in offset courses; a few take the shade color so the shape still reads as round.
-    shape();
-    ctx.fillStyle = base;
-    ctx.fill();
-    ctx.save();
-    shape();
-    ctx.clip();
-    const t = 11;
-    for (let y = -6; y < 6; y += 1)
-      for (let x = -6; x < 6; x += 1) {
-        const ox = x * t + (y % 2 ? t / 2 : 0);
-        const lit = ox + y * t < -t * 2;
-        const v = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-        if (!lit && ox + y * t > t * 1.5) ctx.fillStyle = shade;
-        else if (v % 5 === 0) ctx.fillStyle = mix(base, "#ffffff", 0.25);
-        else continue;
-        ctx.fillRect(ox, y * t, t, t);
-      }
-    ctx.beginPath();
-    for (let y = -6; y <= 6; y += 1) {
-      ctx.moveTo(-70, y * t);
-      ctx.lineTo(70, y * t);
-      for (let x = -6; x <= 6; x += 1) {
-        const ox = x * t + (y % 2 ? t / 2 : 0);
-        ctx.moveTo(ox, y * t);
-        ctx.lineTo(ox, (y + 1) * t);
-      }
-    }
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = withAlpha(GROUT, 0.6);
-    ctx.stroke();
-    ctx.restore();
+    stoneShape(ctx, shape, base, shade);
     if (line <= 0) return;
     shape();
     ink(ctx, line);
     return;
   }
-  if (artStyle === "pixel") {
-    shape();
-    ctx.fillStyle = shade;
-    ctx.fill();
-    ctx.save();
-    shape();
-    ctx.clip();
-    // Bounce light: a lighter band along the shaded edge, left showing by the shifted base.
-    shape();
-    ctx.lineWidth = shift * 1.3;
-    ctx.strokeStyle = mix(shade, "#ffffff", 0.28);
-    ctx.stroke();
-    ctx.translate(-shift * 1.6, -shift * 1.6);
-    shape();
-    ctx.fillStyle = base;
-    ctx.fill();
-    ctx.restore();
-    if (gloss) {
-      ctx.save();
-      shape();
-      ctx.clip();
-      ctx.fillStyle = "rgb(255 255 255 / 0.6)";
-      ctx.fillRect(-24, -24, 10, 10);
-      ctx.fillRect(-14, -30, 8, 6);
-      ctx.restore();
-    }
-    if (line <= 0) return;
-    shape();
-    ink(ctx, line);
-    return;
-  }
-  shape();
-  ctx.fillStyle = shade;
-  ctx.fill();
-  ctx.save();
-  shape();
-  ctx.clip();
-  // Bounce light along the shaded edge: the shifted base hides it everywhere else.
-  shape();
-  ctx.lineWidth = shift * 1.1;
-  ctx.strokeStyle = mix(shade, "#ffffff", 0.3);
-  ctx.stroke();
-  ctx.translate(-shift, -shift);
-  shape();
-  // The lit side turns gently from a brighter top-left into the base color.
-  const lit = ctx.createRadialGradient(-22, -24, 2, -6, -6, 46);
-  lit.addColorStop(0, mix(base, "#ffffff", 0.16));
-  lit.addColorStop(1, base);
-  ctx.fillStyle = lit;
-  ctx.fill();
-  ctx.restore();
-  if (gloss) {
-    ctx.save();
-    shape();
-    ctx.clip();
-    ctx.beginPath();
-    ctx.ellipse(-16, -16, 9, 15, 0.7, 0, Math.PI * 2);
-    ctx.fillStyle = "rgb(255 255 255 / 0.42)";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(-4, -27, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = "rgb(255 255 255 / 0.6)";
-    ctx.fill();
-    ctx.restore();
-  }
-  if (line <= 0) return;
-  shape();
-  ink(ctx, line);
+  if (artStyle === "bold") return boldShade(ctx, shape, base, shade, shift, gloss);
+  ctx.lineJoin = "round";
+  if (artStyle === "storybook") return bookShade(ctx, shape, base, shade, line, shift, gloss);
+  courtShade(ctx, shape, base, shade, line, shift, gloss);
 }
 
 function ink(ctx: Ctx, width = 5, color = INK) {
-  const pixel = artStyle === "pixel";
-  ctx.lineJoin = pixel ? "miter" : "round";
-  ctx.lineCap = pixel ? "square" : "round";
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   if (artStyle === "neon") {
     const bright = color === INK ? "#f1ecff" : color;
+    if (width >= 5) return neonStroke(ctx, width, bright, deviceScale(ctx), false);
     ctx.save();
     ctx.shadowColor = withAlpha(bright, 0.9);
     ctx.shadowBlur = 10 * deviceScale(ctx);
@@ -259,8 +178,9 @@ function ink(ctx: Ctx, width = 5, color = INK) {
     ctx.restore();
     return;
   }
-  ctx.lineWidth = width;
-  ctx.strokeStyle = color;
+  const [thick, tone] = artStyle === "storybook" ? [1.1, BOOK_INK] : artStyle === "bold" ? [0.55, "#2a1650"] : [0.6, COURT_INK];
+  ctx.lineWidth = color === INK ? width * thick : width;
+  ctx.strokeStyle = color === INK ? tone : color;
   ctx.stroke();
 }
 
@@ -656,6 +576,9 @@ function paintFruit(ctx: Ctx, fruit: SnakeFruit, x: number, y: number, size: num
 const sprites = new Map<string, HTMLCanvasElement>();
 const SPRITE_PAD = 1.7;
 
+/** Pieces inside another piece, and pictures in the menus, throw no shadow. */
+let indoors = 0;
+
 function stamp(ctx: Ctx, key: string, x: number, y: number, size: number, body: (c: Ctx, px: number) => void) {
   if (size < 1) return;
   const m = ctx.getTransform();
@@ -668,39 +591,53 @@ function stamp(ctx: Ctx, key: string, x: number, y: number, size: number, body: 
     const c = sprite.getContext("2d");
     if (!c) return;
     c.translate(sprite.width / 2, sprite.height / 2);
+    indoors += 1;
     body(c, px);
+    indoors -= 1;
     if (sprites.size > 600) sprites.clear();
     sprites.set(id, sprite);
   }
   const d = (sprite.width / px) * size;
+  if (isPainted(artStyle) && !indoors) castShadow(ctx, sprite, id, x, y, d);
   ctx.drawImage(sprite, x - d / 2, y - d / 2, d, d);
 }
 
 /** Paint a fruit `size` pixels across, centred on (x, y). */
 export function drawFruit(ctx: Ctx, fruit: SnakeFruit, x: number, y: number, size: number) {
+  if (artStyle === "pixel") return pixelFruit(ctx, fruit, x, y, size);
   const detail = size >= 22;
   stamp(ctx, `${fruit}${detail ? "+" : ""}`, x, y, size, (c, px) => paintFruit(c, fruit, 0, 0, px, detail));
 }
 
 export function drawPoison(ctx: Ctx, x: number, y: number, size: number) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "poison", x, y, size / 13.76);
   stamp(ctx, "poison", x, y, size, (c, px) => paintPoison(c, 0, 0, px));
 }
 
 export function drawKey(ctx: Ctx, x: number, y: number, size: number, hue: string) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "key", x, y, size / 14.72, hue);
   stamp(ctx, `key${hue}`, x, y, size, (c, px) => paintKey(c, 0, 0, px, hue));
 }
 
 export function drawLockBox(ctx: Ctx, x: number, y: number, size: number, fruit: SnakeFruit, hue: string) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "lock", x, y, size / 15.36, hue, fruit);
   stamp(ctx, `lock${fruit}${hue}`, x, y, size, (c, px) => paintLockBox(c, 0, 0, px, fruit, hue));
 }
 
 export function drawCrate(ctx: Ctx, x: number, y: number, size: number, fruit: SnakeFruit, hue: string) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "crate", x, y, size / 15.04, hue, fruit);
   stamp(ctx, `crate${fruit}${hue}`, x, y, size, (c, px) => paintCrate(c, 0, 0, px, fruit, hue));
 }
 
 /** A fruit, or a small heap of three for Fruit Salad. */
 export function drawFruitChoice(ctx: Ctx, choice: SnakeFruitChoice, x: number, y: number, size: number) {
-  if (choice !== "salad") return drawFruit(ctx, choice, x, y, size);
+  indoors += 1;
+  if (choice !== "salad") drawFruit(ctx, choice, x, y, size);
+  else drawSalad(ctx, x, y, size);
+  indoors -= 1;
+}
+
+function drawSalad(ctx: Ctx, x: number, y: number, size: number) {
   drawFruit(ctx, "banana", x - size * 0.17, y - size * 0.14, size * 0.6);
   drawFruit(ctx, "kiwi", x + size * 0.2, y - size * 0.12, size * 0.5);
   drawFruit(ctx, "strawberry", x + size * 0.02, y + size * 0.16, size * 0.58);
@@ -846,6 +783,7 @@ function paintCrate(ctx: Ctx, x: number, y: number, size: number, fruit: SnakeFr
 
 /** The pad a crate must be pushed onto. */
 export function drawTarget(ctx: Ctx, x: number, y: number, size: number, hue: string, pulse: number) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "target", x, y, 1, pulse > 0.6 ? mix(hue, "#ffffff", 0.35) : hue);
   paint(ctx, x, y, size, () => {
     ctx.beginPath();
     ctx.arc(0, 0, 38 + pulse * 4, 0, Math.PI * 2);
@@ -873,6 +811,7 @@ export function drawTarget(ctx: Ctx, x: number, y: number, size: number, hue: st
 
 /** A swirling portal; linked portals share a color. `spin` turns the swirl. */
 export function drawPortal(ctx: Ctx, x: number, y: number, size: number, hue: string, spin: number) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "portal", x, y, size / 15.2, `${hue}@${((Math.floor((spin / ((Math.PI * 2) / 3)) * 8) % 8) + 8) % 8}`);
   paint(ctx, x, y, size, () => {
     ctx.beginPath();
     ctx.ellipse(0, 0, 44, 44, 0, 0, Math.PI * 2);
@@ -902,6 +841,7 @@ export function drawPortal(ctx: Ctx, x: number, y: number, size: number, hue: st
 
 /** A rounded boulder (Obstacles). */
 export function drawStone(ctx: Ctx, x: number, y: number, size: number, seed: number) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "stone", x, y, size / 15.68, String(seed % 3));
   paint(ctx, x, y, size, () => {
     const wob = (k: number) => 40 + Math.sin(seed * 1.7 + k * 2.3) * 4;
     const shape = () => {
@@ -927,6 +867,8 @@ export function drawStone(ctx: Ctx, x: number, y: number, size: number, seed: nu
 
 /** A red brick block (Wall). */
 export function drawBrick(ctx: Ctx, x: number, y: number, size: number) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "brick", x, y, size / 15.36);
+  if (isPainted(artStyle)) return paintCourtBrick(ctx, x, y, size, artStyle === "storybook" ? BOOK_INK : undefined);
   paint(ctx, x, y, size, () => {
     const shape = () => {
       ctx.beginPath();
@@ -954,6 +896,7 @@ export function drawBrick(ctx: Ctx, x: number, y: number, size: number) {
 
 /** A carved stone snake segment (Statue). */
 export function drawStatue(ctx: Ctx, x: number, y: number, size: number) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "statue", x, y, size / 15.36);
   paint(ctx, x, y, size, () => {
     const shape = () => {
       ctx.beginPath();
@@ -973,6 +916,7 @@ export function drawStatue(ctx: Ctx, x: number, y: number, size: number) {
 
 /** A Dimension crystal; inactive layers show only a dashed ghost of it. */
 export function drawCrystal(ctx: Ctx, x: number, y: number, size: number, hue: string, active: boolean) {
+  if (artStyle === "pixel") return pixelPiece(ctx, active ? "crystal" : "ghost", x, y, 1, hue);
   paint(ctx, x, y, size, () => {
     const shape = () => {
       ctx.beginPath();
@@ -1005,6 +949,7 @@ export function drawCrystal(ctx: Ctx, x: number, y: number, size: number, hue: s
 
 /** A landmine with a blinking light; `blink` is 0–1. */
 export function drawMine(ctx: Ctx, x: number, y: number, size: number, blink: number) {
+  if (artStyle === "pixel") return pixelPiece(ctx, "mine", x, y, size / 12.8, blink > 0.5 ? "on" : "off");
   paint(ctx, x, y, size, () => {
     ctx.beginPath();
     for (let k = 0; k < 8; k += 1) {

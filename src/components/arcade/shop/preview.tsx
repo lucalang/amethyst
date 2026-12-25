@@ -5,31 +5,24 @@ import type { GameLook, ShopGame } from "@/lib/game-cosmetics";
 import type { MotionLevel } from "@/lib/preferences";
 import type { SnakeFruit } from "@/lib/snake";
 import { cn } from "@/lib/utils";
-import { fitWorld, mix, observeCanvas, withAlpha, type CanvasSize } from "../engine";
-import { drawEatEffect, eatLife, paintGround, paintRim, paintSnakeBody, paintSnakeHead, snakeColors, snakeTheme, type Point, type SnakePath, type SnakeTheme } from "../snake-look";
-import { FRUIT_COLORS, drawFruit as drawSnakeFruit, setSnakeArtStyle } from "../snake-art";
-import { HEIGHT as FLUTTER_H, PIPE_W, WIDTH as FLUTTER_W, applyFlutterStyle, drawCharacter, drawGround, drawObstacle, drawSky, drawTrail, flutterTheme, type FlutterTheme } from "../flutter-look";
-import {
-  PIXEL_UNIT,
-  drawBackdrop,
-  drawBackdropMotion,
-  drawBlade,
-  drawBomb,
-  drawFruit,
-  drawHalf,
-  drawJuice,
-  drawSplats,
-  fruitTheme,
-  juiceBurst,
-  makeSplat,
-  type FruitKind,
-  type FruitTheme,
-  type JuiceParticle,
-  type JuiceSplat,
-} from "../fruit-look";
-import { drawBlock, drawPerfect, drawScenery, pedestalColor, perfectDuration, stackerTheme, type StackerTheme } from "../stacker-look";
+import { fitWorld, observeCanvas, withAlpha, type CanvasSize } from "../engine";
+import { boardPad, drawEatEffect, eatLife, paintGround, paintRim, paintSnakeBody, paintSnakeHead, snakeColors, snakeTheme, type Point, type SnakePath, type SnakeTheme } from "../snake-look";
+import { FRUIT_COLORS, drawFruit as drawSnakeFruit, isPainted, setSnakeArtStyle } from "../snake-art";
+import { dotScreen, pixelShade } from "../snake-pixel";
+import { DOTS } from "../snake-pixel-art";
+import { GAP as FLUTTER_GAP, HEIGHT as FLUTTER_H, PIPE_W, WIDTH as FLUTTER_W, flutterTheme, type FlutterTheme } from "../flutter-base";
+import { drawCharacter } from "../flutter-birds";
+import { drawFront, drawGround, drawSky } from "../flutter-scape";
+import { drawObstacle } from "../flutter-skins";
+import { flutterScene, holdAir } from "../flutter-styles";
+import { drawTrail } from "../flutter-trails";
+import { PIXEL_UNIT, fruitTheme, juiceBurst, makeSplat, type FruitKind, type FruitTheme, type JuiceParticle, type JuiceSplat } from "../fruit-look";
+import { drawBackdrop, drawBackdropMotion, drawBlade, drawBomb, drawFruit, drawHalf, drawJuice, drawSplats } from "../fruit-styles";
+import { drawBlock, drawPedestal, drawPerfect, drawScenery, drawTower, perfectDuration, snapToPixels, stackerTheme, type StackerTheme } from "../stacker-look";
+import { blit } from "../canvas-blit";
 import { drawGemBody, drawGlimmer, drawShadeBody, drawSpark, gemChaseTheme, paintMaze, type GemChaseTheme } from "../gem-chase-look";
-import { applyArtStyle, blasterTheme, drawBossBody, drawLaser, drawShipBody, flameColor, glow, paintNebula, type BlasterTheme } from "../space-blaster-look";
+import type { GemScene } from "../gem-chase-figures";
+import { blasterTheme, drawBossBody, drawLaser, drawShipBody, flameColor, glow, paintNebula, type BlasterTheme } from "../space-blaster-look";
 import { botSkins, drawArena, drawCaptureFlash, drawLabel, drawLands, drawPiece, drawScraps, drawTrail as drawPaperTrail, maskPath, paperTrailsTheme, scrapBurst, stepScraps, territoryPath, type PaperTrailsTheme, type Scrap } from "../paper-trails/look";
 import { frontWarsTheme } from "../front-wars/look";
 import { createFrontWarsShowcase } from "../front-wars/showcase";
@@ -39,10 +32,22 @@ import { SumbreakPreview } from "../sumbreak/preview";
 import { WhoAmIPreview } from "../who-am-i/preview";
 import { GuessThePreview } from "../guess-the/preview";
 import { CELEBRATIONS, PuzzleCelebration, QueensCrown, QueensDefs, TangoSymbol, ZipMarker, lookAttributes, patchColors, queensRegionColors, zipTrail, type Celebration } from "../puzzle-looks";
+import { ZipArtGround, ZipArtSeat, ZipArtTrail, zipHasArt } from "../puzzle-styles/zip-art";
 import "../minigames.css";
+import "../puzzle-styles/zip.css";
+import "../puzzle-styles/patches.css";
+import "../puzzle-styles/tango.css";
+import { TangoDefs } from "../puzzle-styles/tango-defs";
+import "../puzzle-styles/queens.css";
+import { QueensScene } from "../puzzle-styles/queens-scene";
 // The 2048 board (.g2048) and the shared stage are styled here; previews also show outside game pages
 // (shop, Inventory, Index), where the game shell that normally loads this file isn't on the page.
 import "../arcade-games.css";
+import { SudokuFinish, finishedUnits } from "../sudoku-finish";
+import { SudokuPencil } from "../sudoku-pencil";
+import "../sudoku-board.css";
+import { Feel2048, powerOf } from "../feel-2048";
+import { TileFace, tileProps } from "../tile-face-2048";
 
 /**
  * Shop previews: a small, looping scene of each game drawn with the real renderers, so what you
@@ -137,7 +142,8 @@ function createSnakeScene(theme: SnakeTheme, effects: MotionLevel): Painter {
   const start = performance.now();
   let ground: HTMLCanvasElement | null = null;
   let groundKey = "";
-  let low: HTMLCanvasElement | null = null;
+  let dots: ReturnType<typeof dotScreen> | null = null;
+  const fitCell = ({ width, height }: CanvasSize) => Math.min(width / (SNAKE_COLS + 2 * boardPad(theme)), height / (SNAKE_ROWS + 2 * boardPad(theme))) * 0.94;
   let tick = -1;
   let fruitAt = 0;
   let fruitKind = 0;
@@ -197,7 +203,7 @@ function createSnakeScene(theme: SnakeTheme, effects: MotionLevel): Painter {
     const { width, height, dpr } = size;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const cell = Math.min(width / SNAKE_COLS, height / SNAKE_ROWS) * 0.94;
+    const cell = theme.style === "pixel" ? DOTS : fitCell(size);
     const bw = cell * SNAKE_COLS;
     const bh = cell * SNAKE_ROWS;
     const ox = (width - bw) / 2;
@@ -231,11 +237,14 @@ function createSnakeScene(theme: SnakeTheme, effects: MotionLevel): Painter {
     const fx = cx(fruit.x);
     const fy = cy(fruit.y);
     const bob = full ? Math.sin(now / 320) * 0.035 : 0;
-    ctx.fillStyle = "rgb(60 40 10 / 0.18)";
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + cell * 0.38, cell * 0.27, cell * 0.07, 0, 0, Math.PI * 2);
-    ctx.fill();
-    drawSnakeFruit(ctx, kind, fx, fy, cell * 0.9 * (1 + bob));
+    if (theme.style === "pixel") pixelShade(ctx, fx, fy);
+    else if (!isPainted(theme.style)) {
+      ctx.fillStyle = "rgb(60 40 10 / 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(fx, fy + cell * 0.38, cell * 0.27, cell * 0.07, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawSnakeFruit(ctx, kind, fx, fy, cell * (isPainted(theme.style) ? 1.06 : 0.9) * (1 + bob));
 
     // The snake, built the same way as in the game.
     const px = (p: Point) => ({ x: ox + (p.x + 0.5) * cell, y: oy + (p.y + 0.5) * cell });
@@ -301,6 +310,7 @@ function createSnakeScene(theme: SnakeTheme, effects: MotionLevel): Painter {
       worried: false,
       now,
       moving,
+      prey: [{ x: fx, y: fy }],
     });
 
     if (moving) {
@@ -313,30 +323,19 @@ function createSnakeScene(theme: SnakeTheme, effects: MotionLevel): Painter {
       drawEatEffect(ctx, theme.effect, cx(spot.x), cy(spot.y), cell, 0.3, FRUIT_COLORS.apple, false, 3, 0.85);
     }
 
-    paintRim(ctx, theme, ox, oy, bw, bh, corner, cell, false, null);
+    paintRim(ctx, theme, ox, oy, bw, bh, corner, cell, false, null, full ? now : 0);
   }
 
   return (screen, size, now) => {
     setSnakeArtStyle(theme.style);
     if (theme.style !== "pixel") return render(screen, size.dpr, size, now);
-    // Pixel art: draw at a coarse resolution, then scale up without smoothing.
-    const { width, height, dpr } = size;
-    const unit = Math.max(1.5, Math.min(width, height) / SNAKE_ROWS / 10);
-    low ??= document.createElement("canvas");
-    const pw = Math.ceil(width / unit);
-    const ph = Math.ceil(height / unit);
-    if (low.width !== pw || low.height !== ph) {
-      low.width = pw;
-      low.height = ph;
-    }
-    const lc = low.getContext("2d");
-    if (!lc) return;
-    lc.imageSmoothingEnabled = false;
-    render(lc, 1 / unit, size, now);
-    screen.setTransform(1, 0, 0, 1, 0, 0);
-    screen.imageSmoothingEnabled = false;
-    screen.drawImage(low, 0, 0, pw * unit * dpr, ph * unit * dpr);
-    screen.imageSmoothingEnabled = true;
+    // Pixel art: drawn on a small screen of 16 dots to a cell, then enlarged with hard edges, as in the game.
+    const [w, h] = [(SNAKE_COLS + 2) * DOTS, (SNAKE_ROWS + 2) * DOTS];
+    dots ??= dotScreen();
+    dots.resize(w, h);
+    render(dots.ctx, 1, { width: w, height: h, dpr: 1 }, now);
+    const k = (fitCell(size) * size.dpr) / DOTS;
+    dots.show(screen, (size.width * size.dpr - w * k) / 2, (size.height * size.dpr - h * k) / 2, w * k, h * k);
   };
 }
 
@@ -368,50 +367,60 @@ function createFlutterScene(theme: FlutterTheme, effects: MotionLevel, focus: st
     ctx.rect(0, FLUTTER_TOP, FLUTTER_W, viewH);
     ctx.clip();
 
-    drawSky(ctx, theme, offset, now, animate);
+    const scene = flutterScene(theme);
+    // The art style's pen, drawing the same parts as in the game.
+    const c = scene?.begin?.(ctx) ?? ctx;
+    const drawFlyer = scene?.flyer ?? drawCharacter;
+    (scene?.sky ?? drawSky)(c, theme, offset, now, animate);
     const first = Math.floor((offset - 330 - PIPE_W) / FLUTTER_SPACING);
     for (let k = first; k < first + 5; k += 1) {
       const x = 330 + k * FLUTTER_SPACING - offset;
       if (x < -PIPE_W || x > FLUTTER_W + PIPE_W) continue;
       const gapY = 385 + FLUTTER_GAPS[((k % 4) + 4) % 4];
-      ctx.save();
-      ctx.translate(x - PIPE_W / 2, 0);
-      drawObstacle(ctx, theme, gapY, Math.round(gapY), now, animate);
-      ctx.restore();
+      c.save();
+      c.translate(x - PIPE_W / 2, 0);
+      if (scene) scene.pillars(c, theme, gapY, Math.round(gapY), FLUTTER_GAP, now, animate, 0);
+      else drawObstacle(ctx, theme, gapY, Math.round(gapY), now, animate);
+      c.restore();
     }
-    drawGround(ctx, theme, offset);
+    (scene?.ground ?? drawGround)(c, theme, offset, now, animate, 0);
 
     // Newest first, like the game's trail; shown subtly when motion is off so it can still be judged.
-    const points = Array.from({ length: 26 }, (_, i) => ({ x: FLUTTER_BIRD_X - 6 - i * 2.6, y: birdY(ms - i * 16.7) }));
-    drawTrail(ctx, theme, points, now, effects !== "full");
+    const points = Array.from({ length: 52 }, (_, i) => ({ x: FLUTTER_BIRD_X - 6 - i * 2.6, y: birdY(ms - i * 16.7), s: offset - i * 2.6 }));
+    (scene?.trail ?? drawTrail)(c, theme, points, now, effects !== "full");
 
     const y = birdY(ms);
-    const wing = animate ? Math.sin(Math.min(1, (ms % 640) / 220) * Math.PI) * 0.9 : 0.4;
-    ctx.save();
-    ctx.translate(FLUTTER_BIRD_X, y);
-    ctx.rotate(Math.cos(ms / 430) * 0.28);
-    drawCharacter(ctx, theme, wing, false, now, animate);
-    ctx.restore();
+    const beat = (ms % 640) / 640;
+    const wing = animate ? Math.cos(Math.min(1, beat * 1.6) * Math.PI * 2) * -0.9 : -0.4;
+    c.save();
+    c.translate(FLUTTER_BIRD_X, y);
+    c.rotate(Math.cos(ms / 430) * 0.28);
+    c.scale(1.18, 1.18);
+    drawFlyer(c, theme, wing, false, now, animate);
+    c.restore();
 
     // A close-up of the character when that's what is being chosen.
     if (focus === "character") {
       const r = 58;
       const bx = FLUTTER_W - r - 18;
       const by = FLUTTER_TOP + r + 18;
-      ctx.beginPath();
-      ctx.arc(bx, by, r, 0, Math.PI * 2);
-      ctx.fillStyle = withAlpha("#ffffff", 0.82);
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = withAlpha("#1d2433", 0.35);
-      ctx.stroke();
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.scale(2.3, 2.3);
-      drawCharacter(ctx, theme, wing, false, now, animate);
-      ctx.restore();
+      holdAir(c);
+      c.beginPath();
+      c.arc(bx, by, r, 0, Math.PI * 2);
+      c.fillStyle = withAlpha("#ffffff", 0.82);
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = withAlpha("#1d2433", 0.35);
+      c.stroke();
+      c.save();
+      c.translate(bx, by);
+      c.scale(2.3, 2.3);
+      drawFlyer(c, theme, wing, false, now, animate);
+      c.restore();
     }
-    applyFlutterStyle(ctx, theme, 0, FLUTTER_TOP, FLUTTER_W, viewH, now, animate);
+    if (scene) scene.front(c, theme, now, animate, effects === "full", undefined, offset);
+    else drawFront(ctx, theme, offset, now, animate, effects === "full");
+    scene?.end?.(ctx);
     ctx.restore();
   };
 }
@@ -566,7 +575,7 @@ function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
 
     drawBackdrop(ctx, theme, FRUIT_W, FRUIT_H, scale);
     if (animate) drawBackdropMotion(ctx, theme, FRUIT_W, FRUIT_H, now);
-    drawSplats(ctx, splats, theme);
+    drawSplats(ctx, splats, theme, scale);
     for (const h of halves) {
       ctx.save();
       ctx.translate(h.x, h.y);
@@ -574,14 +583,14 @@ function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
       drawHalf(ctx, h.kind, h.side, theme, scale);
       ctx.restore();
     }
-    drawJuice(ctx, particles, theme);
+    drawJuice(ctx, particles, theme, scale);
     for (const f of flyers) {
       ctx.save();
       ctx.translate(f.x, f.y);
       if (f.kind) {
         ctx.rotate(f.angle);
         drawFruit(ctx, f.kind, theme, scale);
-      } else drawBomb(ctx, theme, now, animate);
+      } else drawBomb(ctx, theme, now, animate, scale);
       ctx.restore();
     }
     const blade = animate ? trail : Array.from({ length: 9 }, (_, i) => ({ x: 300 + i * 32, y: 270 + i * 15, t: now - (8 - i) * 12 }));
@@ -601,8 +610,6 @@ function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
 // ---------------------------------------------------------------------------------------------
 
 const SLAB = 14;
-const BOX = 100;
-const ISO = Math.cos(Math.PI / 6);
 const STACK_PERIOD = 2600;
 const STACK_LAND = 700;
 const TOWER = [
@@ -618,21 +625,9 @@ function createStackerScene(theme: StackerTheme, effects: MotionLevel): Painter 
   const full = effects === "full";
   const start = performance.now();
 
-  function face(ctx: CanvasRenderingContext2D, points: [number, number, number][], fill: string) {
-    ctx.beginPath();
-    points.forEach(([x, y, z], i) => {
-      const sx = (x - z) * ISO;
-      const sy = (x + z) * 0.5 - y;
-      if (i) ctx.lineTo(sx, sy);
-      else ctx.moveTo(sx, sy);
-    });
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-
   return (ctx, size, now) => {
     const { width: cw, height: ch } = size;
+    const clock = animate ? now : 0;
     const top = TOWER[TOWER.length - 1];
     const level = TOWER.length + 1;
     const camera = TOWER.length * SLAB;
@@ -647,26 +642,17 @@ function createStackerScene(theme: StackerTheme, effects: MotionLevel): Painter 
     ctx.scale(scale, scale);
     ctx.translate(0, camera);
     ctx.lineJoin = "round";
+    if (theme.world || theme.style) snapToPixels(ctx);
 
-    ctx.fillStyle = withAlpha("#000000", 0.18);
-    ctx.beginPath();
-    ctx.ellipse(0, 70, 150, 60, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const pedestal = pedestalColor(theme);
-    const h = BOX / 2;
-    face(ctx, [[-h, 0, h], [h, 0, h], [h, -700, h], [-h, -700, h]], mix(pedestal, "#000000", 0.12));
-    face(ctx, [[h, 0, -h], [h, 0, h], [h, -700, h], [h, -700, -h]], mix(pedestal, "#000000", 0.32));
-    face(ctx, [[-h, 0, -h], [h, 0, -h], [h, 0, h], [-h, 0, h]], mix(pedestal, "#ffffff", 0.2));
+    drawPedestal(ctx, theme, true, clock);
 
-    TOWER.forEach((block, i) => {
-      const y1 = (i + 1) * SLAB;
-      drawBlock(ctx, theme, { ...block, y0: y1 - SLAB, y1, level: i + 1, flash: 0, alpha: 1, top: !landed && i === TOWER.length - 1 }, scale);
-    });
+    const slabs = TOWER.map((block, i) => ({ ...block, y0: i * SLAB, y1: (i + 1) * SLAB, level: i + 1, flash: 0, alpha: 1, top: !landed && i === TOWER.length - 1 }));
+    drawTower(ctx, theme, slabs, scale, clock);
 
     // The sliding block eases in from the side and lands exactly on top.
     const slide = landed ? 0 : -130 * (1 - easeOut(phase / STACK_LAND));
     const flash = landed && animate ? Math.max(0, 1 - (now - landedAt) / 260) * 0.75 : 0;
-    drawBlock(ctx, theme, { cx: top.cx + slide, cz: top.cz, w: top.w, d: top.d, y0: (level - 1) * SLAB, y1: level * SLAB, level, flash, alpha: 1, top: true }, scale);
+    drawBlock(ctx, theme, { cx: top.cx + slide, cz: top.cz, w: top.w, d: top.d, y0: (level - 1) * SLAB, y1: level * SLAB, level, flash, alpha: 1, top: true }, scale, clock);
 
     if (landed) {
       const duration = perfectDuration(theme);
@@ -685,26 +671,38 @@ function createStackerScene(theme: StackerTheme, effects: MotionLevel): Painter 
 // 2048 and Sudoku: the real boards in miniature, styled by the same CSS as the games.
 // ---------------------------------------------------------------------------------------------
 
-const tileStep = (value: number) => Math.min(12, Math.log2(value));
-const fontScale = (value: number) => {
-  const digits = String(value).length;
-  return digits <= 2 ? 0.46 : digits === 3 ? 0.38 : digits === 4 ? 0.3 : 0.24;
-};
 const BOARD_2048 = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 0, 2, 0, 4];
 const MERGE_SPOTS = [2, 6, 10];
 
-function Preview2048({ look, effects }: { look: GameLook; effects: MotionLevel }) {
+/** `fixed` holds one merge spot (used by picture scripts). */
+export function ShopPreview2048({ look, effects, fixed }: { look: GameLook; effects: MotionLevel; fixed?: number }) {
   const [beat, setBeat] = useState(0);
   useEffect(() => {
-    if (effects === "off") return;
+    if (effects === "off" || fixed !== undefined) return;
     const id = window.setInterval(() => setBeat((b) => b + 1), 1700);
     return () => window.clearInterval(id);
-  }, [effects]);
-  const spot = effects === "off" ? -1 : MERGE_SPOTS[beat % MERGE_SPOTS.length];
+  }, [effects, fixed]);
+  const spot = effects === "off" ? -1 : fixed !== undefined ? fixed : MERGE_SPOTS[beat % MERGE_SPOTS.length];
+  const boardRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Merges throw their pieces on a canvas, as in the game.
+  useEffect(() => {
+    if (effects !== "full" || spot < 0 || !boardRef.current || !canvasRef.current) return;
+    const feel = new Feel2048(boardRef.current, canvasRef.current);
+    const id = window.setTimeout(() => {
+      const tile = feel.tile(spot);
+      if (tile) feel.burst(tile, powerOf(BOARD_2048[spot]), 1, look.merge);
+    }, 100);
+    return () => {
+      window.clearTimeout(id);
+      feel.clear();
+    };
+  }, [beat, effects, look.merge, spot]);
 
   return (
     <div className="arcade-stage [--stage-h:min(20rem,50dvh)]">
       <div
+        ref={boardRef}
         role="img"
         aria-label="2048 board preview"
         className="g2048"
@@ -724,14 +722,16 @@ function Preview2048({ look, effects }: { look: GameLook; effects: MotionLevel }
             <div
               key={i === spot ? `merge-${beat}` : i}
               aria-hidden
-              data-step={tileStep(value)}
+              data-id={i}
+              {...tileProps(value)}
               className={cn("g2048-tile", i === spot && "is-merged", i === spot && value >= 128 && "is-big")}
-              style={{ "--r": Math.floor(i / 4), "--c": i % 4, "--fs": fontScale(value) } as CSSProperties}
+              style={{ ...tileProps(value).style, "--r": Math.floor(i / 4), "--c": i % 4 } as CSSProperties}
             >
-              <span className="g2048-face">{value}</span>
+              <TileFace value={value} />
             </div>
           ) : null,
         )}
+        <canvas ref={canvasRef} aria-hidden className="g2048-canvas" />
       </div>
     </div>
   );
@@ -752,16 +752,51 @@ const SDK_CELLS: SdkCell[] = Array.from({ length: 81 }, (_, i) => {
 const SDK_BAD = new Set([79, 80]);
 const SDK_DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-function PreviewSudoku({ look, effects }: { look: GameLook; effects: MotionLevel }) {
+/** Cells whose number finishes something, taken in turn: a box, a row, a column. */
+const SDK_FINISH = [
+  { cell: 40, kind: "box" },
+  { cell: 31, kind: "row" },
+  { cell: 39, kind: "col" },
+] as const;
+const SDK_FILLED = new Set([3, 4, 5].flatMap((i) => Array.from({ length: 9 }, (_, j) => (i < 5 ? [i * 9 + j, j * 9 + i] : [i * 9 + 3 + (j % 3)])).flat()));
+
+function PreviewSudoku({ look, effects, finish }: { look: GameLook; effects: MotionLevel; finish: boolean }) {
   const [selected, setSelected] = useState(40);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const marksRef = useRef<SVGSVGElement>(null);
+  const touchLook = look.finish;
+  // Rows, columns and boxes finish over and over while finishing touches are being browsed.
+  useEffect(() => {
+    if (!finish || effects === "off") return;
+    const touch = new SudokuFinish();
+    let turn = 0;
+    const next = () => {
+      if (!boardRef.current || !marksRef.current) return;
+      const { cell, kind } = SDK_FINISH[turn++ % SDK_FINISH.length];
+      const digit = (at: number) => Number(SDK_SOLUTION[at]);
+      touch.attach(boardRef.current, marksRef.current, 9, 3, digit);
+      touch.unit(finishedUnits(cell, 9, 3, digit).filter((unit) => unit.kind === kind), cell, touchLook, effects);
+    };
+    const first = window.setTimeout(next, 350);
+    const id = window.setInterval(next, 2100);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+      touch.clear();
+    };
+  }, [finish, effects, touchLook]);
+  const cells = finish ? SDK_CELLS.map((cell, i) => (SDK_FILLED.has(i) ? { digit: Number(SDK_SOLUTION[i]), given: cell.given, notes: [] } : cell)) : SDK_CELLS;
   const row = (i: number) => Math.floor(i / 9);
   const col = (i: number) => i % 9;
   const box = (i: number) => Math.floor(row(i) / 3) * 3 + Math.floor(col(i) / 3);
-  const selectedDigit = SDK_CELLS[selected].digit;
+  const selectedDigit = cells[selected].digit;
 
   return (
-    <div className="arcade-stage [--stage-h:min(20rem,50dvh)]">
+    // The game always plays on its own light paper, whatever the site theme is.
+    <div data-game-skin="sudoku" className="arcade-stage rounded-xl [--stage-h:min(20rem,50dvh)]" style={{ background: "var(--background)" }}>
+      <SudokuPencil />
       <div
+        ref={boardRef}
         role="group"
         aria-label="Sudoku board preview. Pick a cell to see the highlights."
         className="sdk absolute inset-0 grid grid-cols-9 grid-rows-9 overflow-hidden select-none"
@@ -772,11 +807,13 @@ function PreviewSudoku({ look, effects }: { look: GameLook; effects: MotionLevel
         data-highlight={look.highlight}
         data-style={look.style}
       >
-        {SDK_CELLS.map((cell, i) => {
+        {cells.map((cell, i) => {
           const r = row(i);
           const c = col(i);
           const isSelected = i === selected;
-          const peer = !isSelected && (r === row(selected) || c === col(selected) || box(i) === box(selected));
+          const across = Math.abs(c - col(selected));
+          const down = Math.abs(r - row(selected));
+          const peer = isSelected ? undefined : down === 0 ? "row" : across === 0 ? "col" : box(i) === box(selected) ? "box" : undefined;
           const same = !isSelected && cell.digit !== 0 && cell.digit === selectedDigit;
           return (
             <button
@@ -795,13 +832,14 @@ function PreviewSudoku({ look, effects }: { look: GameLook; effects: MotionLevel
               data-br={r % 3}
               data-alt={(Math.floor(r / 3) + Math.floor(c / 3)) % 2 || undefined}
               data-given={cell.given || undefined}
-              data-peer={peer || undefined}
+              data-peer={peer}
+              style={peer ? ({ "--d": Math.max(across, down) } as CSSProperties) : undefined}
               data-same={same || undefined}
               data-bad={SDK_BAD.has(i) || undefined}
               data-sel={isSelected || undefined}
             >
               {cell.digit ? (
-                cell.digit
+                <span className="sdk-digit">{cell.digit}</span>
               ) : cell.notes.length ? (
                 <span aria-hidden className="sdk-notes grid size-full grid-cols-3 grid-rows-3 p-[0.4cqi]">
                   {SDK_DIGITS.map((d) => (
@@ -814,6 +852,7 @@ function PreviewSudoku({ look, effects }: { look: GameLook; effects: MotionLevel
             </button>
           );
         })}
+        <svg ref={marksRef} aria-hidden className="sdk-marks" />
       </div>
     </div>
   );
@@ -829,6 +868,40 @@ const GEM_ROWS = GEM_MAZE.length;
 const GEM_LAP = 2600;
 const gemSolid = (x: number, y: number) => (GEM_MAZE[y]?.[x] ?? "#") === "#";
 
+/** World units per tile that the worlds are drawn in. */
+const WORLD_TILE = 24;
+
+/** The same lap for an art style or a world, which draw the whole scene themselves. */
+function drawSceneLap(ctx: CanvasRenderingContext2D, theme: GemChaseTheme, scene: GemScene, maze: HTMLCanvasElement, t: number, now: number, animate: boolean) {
+  const at = (x: number, y: number) => ({ x: (x + 0.5) * WORLD_TILE, y: (y + 0.5) * WORLD_TILE });
+  const gemX = 1 + t * 8;
+  const grid = GEM_MAZE.map((row, y) => row.map((c, x) => (c !== "." || (y === 1 && x <= gemX) ? c.replace(".", "_") : y === 1 && x === 9 ? "o" : c)));
+  const shades = theme.shades.map((color, id) => ({ id, ...at(1 + ((((8 - t * 8 + id * 2) % 8) + 8) % 8), 5), r: WORLD_TILE * 0.42, color, dir: "left" as const, frightened: false, flashing: false }));
+  const gem = { ...at(gemX, 1), r: WORLD_TILE * 0.42, dir: "right" as const, open: animate ? 0.12 + Math.abs(Math.sin(now / 90)) * 0.45 : 0.4, moving: animate, colors: theme.gem };
+  const setting = { grid, tile: WORLD_TILE, gem, shades, accent: theme.accent };
+  if (scene.under) scene.under(ctx, setting, maze, now, animate);
+  else blit(ctx, maze, 0, 0, GEM_COLS * WORLD_TILE, GEM_ROWS * WORLD_TILE);
+  grid.forEach((row, y) =>
+    row.forEach((c, x) => {
+      if (c === "." || c === "o") scene[c === "." ? "glimmer" : "prism"](ctx, at(x, y).x, at(x, y).y, now, animate);
+    }),
+  );
+  for (const shade of shades) scene.shade(ctx, shade, now, animate);
+  scene.gem(ctx, gem, now, animate);
+  scene.over?.(ctx, setting, now, animate);
+  const colors = theme.collect.colors ?? [theme.maze.glimmer];
+  const spark = scene.spark ?? drawSpark;
+  for (let x = 1; x <= 9 && animate; x += 1) {
+    const age = (gemX - x) / 1.6;
+    if (age < 0 || age >= 1) continue;
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + x;
+      const d = WORLD_TILE * (0.15 + easeOut(age) * 0.7);
+      spark(ctx, theme.collect.shape, at(x, 1).x + Math.cos(a) * d, at(x, 1).y + Math.sin(a) * d, WORLD_TILE * 0.09, colors[i % colors.length], age, a);
+    }
+  }
+}
+
 function createGemChaseScene(theme: GemChaseTheme, effects: MotionLevel): Painter {
   const animate = effects !== "off";
   const start = performance.now();
@@ -843,29 +916,40 @@ function createGemChaseScene(theme: GemChaseTheme, effects: MotionLevel): Painte
     const key = `${cw}x${ch}@${dpr}`;
     if (!maze || mazeKey !== key) {
       maze = document.createElement("canvas");
-      maze.width = Math.ceil(cw * dpr);
-      maze.height = Math.ceil(ch * dpr);
+      // An art style or world gets just the maze, dot for dot; the default look is painted on the whole card.
+      maze.width = theme.scene ? Math.round(tile * GEM_COLS * dpr) : Math.ceil(cw * dpr);
+      maze.height = theme.scene ? Math.round(tile * GEM_ROWS * dpr) : Math.ceil(ch * dpr);
       const g = maze.getContext("2d");
       if (g) {
         g.scale(dpr, dpr);
-        g.translate(ox, oy);
-        g.scale(tile / 20, tile / 20);
-        paintMaze(g, GEM_MAZE, 20, theme.maze, theme.maze.wall, gemSolid, theme.style);
+        if (!theme.scene) g.translate(ox, oy);
+        const unit = theme.scene ? WORLD_TILE : 20;
+        g.scale(tile / unit, tile / unit);
+        if (theme.scene) theme.scene.paint(g, GEM_MAZE, WORLD_TILE, theme.accent);
+        else paintMaze(g, GEM_MAZE, 20, theme.maze, theme.maze.wall, gemSolid);
       }
       mazeKey = key;
     }
     ctx.fillStyle = theme.maze.background;
     ctx.fillRect(0, 0, cw, ch);
-    ctx.drawImage(maze, 0, 0, cw, ch);
+    if (!theme.scene) ctx.drawImage(maze, 0, 0, cw, ch);
 
     const t = animate ? ((now - start) % GEM_LAP) / GEM_LAP : 0.45;
     const gemX = 1 + t * 8;
+    if (theme.scene) {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(tile / WORLD_TILE, tile / WORLD_TILE);
+      drawSceneLap(ctx, theme, theme.scene, maze, t, now, animate);
+      ctx.restore();
+      return;
+    }
     const at = (x: number, y: number) => ({ x: ox + (x + 0.5) * tile, y: oy + (y + 0.5) * tile });
     GEM_MAZE.forEach((row, y) =>
       row.forEach((c, x) => {
         if (c !== "." || (y === 1 && x <= gemX)) return;
         const p = at(x, y);
-        drawGlimmer(ctx, p.x, p.y, tile * 0.12, theme.maze.glimmer, theme.style);
+        drawGlimmer(ctx, p.x, p.y, tile * 0.12, theme.maze.glimmer);
       }),
     );
 
@@ -879,7 +963,7 @@ function createGemChaseScene(theme: GemChaseTheme, effects: MotionLevel): Painte
       for (let i = 0; i < 8; i += 1) {
         const a = (i / 8) * Math.PI * 2 + x;
         const d = tile * (0.15 + easeOut(age) * 0.7);
-        drawSpark(ctx, theme.collect.shape, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, tile * 0.09, colors[i % colors.length], age, a, theme.style);
+        drawSpark(ctx, theme.collect.shape, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, tile * 0.09, colors[i % colors.length], age, a);
       }
     }
     ctx.globalCompositeOperation = "source-over";
@@ -894,7 +978,7 @@ function createGemChaseScene(theme: GemChaseTheme, effects: MotionLevel): Painte
       const x = 1 + ((((8 - t * 8 + i * 2) % 8) + 8) % 8);
       const p = at(x, 5);
       const r = tile * 0.36;
-      drawShadeBody(ctx, p.x, p.y, r, color, animate ? Math.sin(now / 120 + i) * r * 0.12 : 0, animate, theme.style, theme.shadeKind);
+      drawShadeBody(ctx, p.x, p.y, r, color, animate ? Math.sin(now / 120 + i) * r * 0.12 : 0, animate, theme.shadeKind);
       for (const side of [-1, 1]) {
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
@@ -925,8 +1009,50 @@ function createBlasterScene(theme: BlasterTheme, effects: MotionLevel): Painter 
   let nebulaKey = "";
   const shipX = (time: number) => BLAST_W / 2 + Math.sin(time / 700) * 70;
 
-  return (ctx, size, now) => {
+  return (screen, size, now) => {
+    let ctx = screen;
     const { width: cw, height: ch } = size;
+    const world = theme.world;
+    if (world) {
+      const s = Math.min(cw / BLAST_W, ch / BLAST_H);
+      const [left, top] = [(cw / s - BLAST_W) / 2, (ch / s - BLAST_H) / 2];
+      const time = animate ? now - start : 900;
+      const tier = theme.weapon.tiers[Math.floor(time / 2400) % 3];
+      const placed = (x: number, y: number, scale: number, paint: () => void) => {
+        ctx.save();
+        ctx.translate(left + x, top + y);
+        ctx.scale(scale, scale);
+        paint();
+        ctx.restore();
+      };
+      ctx.save();
+      ctx.scale(s, s);
+      ctx = world.begin?.(screen) ?? screen;
+      world.back(ctx, cw / s, ch / s, time * 0.08, theme.accent, now, animate);
+      placed(BLAST_W / 2, 66, 0.62, () => world.boss(ctx, theme.sector.core, false, now));
+      placed(BLAST_W * 0.14, 128, 0.62, () => world.rock(ctx, { r: 28, angle: time / 1400, molten: false, seed: 0.3 }, false, now));
+      placed(BLAST_W * 0.86, 132, 0.8, () => world.raider(ctx, false, now));
+      for (let k = 0; k < BLAST_FLIGHT / BLAST_SHOT; k += 1) {
+        const fired = time - ((time % BLAST_SHOT) + k * BLAST_SHOT);
+        placed(shipX(fired), 222 - ((time - fired) / BLAST_FLIGHT) * 150, 1, () => world.shot(ctx, tier, theme.weapon.core, theme.weapon.length, false));
+      }
+      placed(BLAST_W * 0.72, 176, 1, () => world.enemyShot(ctx, 4.5, "#ff6b6b", now));
+      // Styles draw the exhaust their own way as well.
+      const flame = flameColor(theme.trail, false, now);
+      const { extra, sparks } = theme.trail;
+      for (let i = 1; world.particle && i < 6; i += 1) {
+        const x = left + shipX(time - i * 45);
+        const base = { x, y: top + 256 + i * 9, vx: 0, vy: 160, max: 1, life: 1 - i / 7, angle: i };
+        for (const side of [-6, 6]) world.particle(ctx, { ...base, x: x + side, kind: "glow", size: 5, color: flame }, false);
+        if (sparks) world.particle(ctx, { ...base, x: x + Math.sin(i * 2) * 8, kind: "spark", size: 1.5, color: "#ffffff" }, false);
+        if (extra && (extra.kind !== "ring" || i % 2)) world.particle(ctx, { ...base, x: extra.kind === "ring" ? x : x + Math.sin(i * 2.1) * 8, kind: extra.kind, size: extra.kind === "ring" ? 13 : extra.kind === "smoke" ? 5 : 1.8, color: extra.colors[i % extra.colors.length] }, extra.kind === "smoke");
+      }
+      placed(shipX(time), 236, 1, () => world.ship(ctx, theme.hull, flame, Math.cos(time / 700) * 0.6, now, animate));
+      ctx = screen;
+      world.over(ctx, cw / s, ch / s, now, animate);
+      ctx.restore();
+      return;
+    }
     if (!nebula || nebulaKey !== `${cw}x${ch}`) {
       nebula = paintNebula(theme.sector, cw, ch);
       nebulaKey = `${cw}x${ch}`;
@@ -944,7 +1070,7 @@ function createBlasterScene(theme: BlasterTheme, effects: MotionLevel): Painter 
     ctx.save();
     ctx.translate(BLAST_W / 2, 66);
     ctx.scale(0.62, 0.62);
-    drawBossBody(ctx, theme.sector, false, false, now, theme.style);
+    drawBossBody(ctx, theme.sector, false, false, now);
     ctx.restore();
 
     // Shots cycle through the three upgrade tiers so every weapon color shows.
@@ -996,7 +1122,6 @@ function createBlasterScene(theme: BlasterTheme, effects: MotionLevel): Painter 
     drawShipBody(ctx, theme, Math.cos(elapsed / 700) * 0.6, flame, now, animate);
     ctx.restore();
     ctx.restore();
-    applyArtStyle(ctx, theme.style, now, animate);
   };
 }
 
@@ -1045,9 +1170,11 @@ function PreviewZip({ look, effects }: { look: GameLook; effects: MotionLevel })
   const trailColor = zipTrail(look);
   const point = (cell: number) => ({ x: (cell % ZIP_N) + 0.5, y: Math.floor(cell / ZIP_N) + 0.5 });
   const path = ZIP_PATH.slice(0, steps);
+  const art = zipHasArt(look.style) ? look.style : null;
   return (
     <PuzzleStage game="zip" look={look} effects={effects} celebrate={solved && CELEBRATIONS[look.finish ?? ""]}>
       <div role="img" aria-label="Zip board preview" className={cn("puzzle-board zip-board relative aspect-square w-full", solved && "puzzle-board-solved zip-solved", effects !== "off" && "zip-fx")}>
+        {art ? <ZipArtGround style={art} /> : null}
         <div aria-hidden className="grid size-full" style={gridOf(ZIP_N)}>
           {ZIP_PATH.map((_, cell) => {
             const index = path.indexOf(cell);
@@ -1055,12 +1182,21 @@ function PreviewZip({ look, effects }: { look: GameLook; effects: MotionLevel })
           })}
         </div>
         <svg aria-hidden viewBox={`0 0 ${ZIP_N} ${ZIP_N}`} className="pointer-events-none absolute inset-0 size-full">
-          <polyline points={path.map((cell) => `${point(cell).x},${point(cell).y}`).join(" ")} className="zip-path-glow" />
-          {path.slice(1).map((cell, index) => {
-            const a = point(path[index]);
-            const b = point(cell);
-            return <line key={cell} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={trailColor((index + 1) / (total - 1))} className="zip-path" />;
-          })}
+          {art ? (
+            <>
+              {[...ZIP_NUMBERS.keys()].map((cell) => <ZipArtSeat key={cell} style={art} {...point(cell)} />)}
+              <ZipArtTrail style={art} points={path.map(point)} color={(index) => trailColor(index / (total - 1))} />
+            </>
+          ) : (
+            <>
+              <polyline points={path.map((cell) => `${point(cell).x},${point(cell).y}`).join(" ")} className="zip-path-glow" />
+              {path.slice(1).map((cell, index) => {
+                const a = point(path[index]);
+                const b = point(cell);
+                return <line key={cell} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={trailColor((index + 1) / (total - 1))} className="zip-path" />;
+              })}
+            </>
+          )}
           {[...ZIP_NUMBERS].map(([cell, { step, number }]) => (
             <g key={cell} transform={`translate(${point(cell).x} ${point(cell).y})`}>
               <ZipMarker shape={look.marker} number={number} on={step < steps} />
@@ -1092,7 +1228,7 @@ function PreviewPatches({ look, effects }: { look: GameLook; effects: MotionLeve
       <div role="img" aria-label="Patches board preview" className={cn("puzzle-board patches-board relative aspect-square w-full", solved && "puzzle-board-solved patches-solved", effects !== "off" && "patches-fx")}>
         <div aria-hidden className="pointer-events-none absolute inset-0">
           {PATCHES.slice(0, placed).map((patch, index) => (
-            <div key={index} className="patch" style={{ left: pct(patch.c), top: pct(patch.r), width: pct(patch.w), height: pct(patch.h), "--patch-i": index, "--patch": palette[index % palette.length] } as CSSProperties} />
+            <div key={index} className="patch" data-lot={index % 10} style={{ left: pct(patch.c), top: pct(patch.r), width: pct(patch.w), height: pct(patch.h), "--patch-i": index, "--patch": palette[index % palette.length] } as CSSProperties} />
           ))}
         </div>
         <div aria-hidden className="relative grid size-full" style={gridOf(PATCHES_N)}>
@@ -1127,6 +1263,7 @@ function PreviewTango({ look, effects }: { look: GameLook; effects: MotionLevel 
   return (
     <PuzzleStage game="tango" look={look} effects={effects} celebrate={solved && CELEBRATIONS[look.finish ?? ""]}>
       <div role="img" aria-label="Tango board preview" className={cn("puzzle-board tango-board relative aspect-square w-full", solved && "puzzle-board-solved tango-solved", effects !== "off" && "tango-fx")}>
+        {look.style === "glass" ? <TangoDefs /> : null}
         <div aria-hidden className="grid size-full gap-1" style={gridOf(TANGO_N)}>
           {Array.from({ length: TANGO_N * TANGO_N }, (_, cell) => {
             const sun = TANGO_BOARD[cell] === "S";
@@ -1137,6 +1274,7 @@ function PreviewTango({ look, effects }: { look: GameLook; effects: MotionLevel 
                 className={cn("puzzle-cell tango-cell relative grid place-items-center overflow-hidden rounded-md", on && (sun ? "tango-cell-sun" : "tango-cell-moon"), TANGO_GIVEN.has(cell) && "puzzle-cell-given")}
                 style={{ "--tango-d": Math.floor(cell / TANGO_N) + (cell % TANGO_N) } as CSSProperties}
               >
+                <span className="tango-scene" />
                 {on ? (
                   <span className={cn("tango-mark col-start-1 row-start-1 grid size-full place-items-center", sun ? "tango-mark-sun" : "tango-mark-moon")}>
                     <TangoSymbol side={sun ? "sun" : "moon"} pair={look.icons} className={sun ? "size-[62%] text-[var(--tango-sun)]" : "size-[58%] text-[var(--tango-moon)]"} />
@@ -1165,7 +1303,8 @@ function PreviewQueens({ look, effects }: { look: GameLook; effects: MotionLevel
   return (
     <PuzzleStage game="queens" look={look} effects={effects} celebrate={solved && CELEBRATIONS[look.effect ?? ""]}>
       <QueensDefs />
-      <div role="img" aria-label="Queens board preview" className={cn("puzzle-board queens-board grid aspect-square w-full overflow-hidden rounded-xl", solved && "puzzle-board-solved queens-solved", effects !== "off" && "queens-fx")} style={gridOf(QUEENS_N)}>
+      <div role="img" aria-label="Queens board preview" className={cn("puzzle-board queens-board grid aspect-square w-full overflow-hidden rounded-xl", solved && "puzzle-board-solved queens-solved", effects !== "off" && "queens-fx")} style={{ ...gridOf(QUEENS_N), "--queens-n": QUEENS_N } as CSSProperties}>
+        <QueensScene design={look.style} size={QUEENS_N} regions={QUEENS_REGIONS} colors={colors} />
         {QUEENS_REGIONS.map((region, cell) => {
           const r = Math.floor(cell / QUEENS_N);
           const c = cell % QUEENS_N;
@@ -1335,8 +1474,8 @@ const ASPECT: Record<ShopGame, string> = {
 
 /** A live preview of a game with the given look; `focus` is the category being browsed. */
 export function CosmeticPreview({ game, look, focus, effects }: { game: ShopGame; look: GameLook; focus: string; effects: MotionLevel }) {
-  if (game === "2048") return <Preview2048 look={look} effects={effects} />;
-  if (game === "sudoku") return <PreviewSudoku look={look} effects={effects} />;
+  if (game === "2048") return <ShopPreview2048 look={look} effects={effects} />;
+  if (game === "sudoku") return <PreviewSudoku look={look} effects={effects} finish={focus === "finish"} />;
   if (game === "zip") return <PreviewZip look={look} effects={effects} />;
   if (game === "patches") return <PreviewPatches look={look} effects={effects} />;
   if (game === "tango") return <PreviewTango look={look} effects={effects} />;

@@ -28,6 +28,7 @@ import {
   EDGE_N,
   EDGE_S,
   EDGE_W,
+  GLASS_RIM,
   PIXEL_INSIDE,
   PIXEL_LAND,
   PIXEL_SEA,
@@ -35,10 +36,15 @@ import {
   drawPlainBuilding,
   rippleRing,
   shadePixel,
+  type ArtStyleDef,
+  type BoatSkinDef,
   type FrontWarsTheme,
   type GroundTile,
   type Marker,
 } from "./look";
+import { LandCanvas } from "../land-canvas";
+import { landPainter } from "./painters";
+import { attackPen, drawPiece, frontTexture } from "./pieces";
 import { WORLD_NORTH } from "./world-map";
 
 /**
@@ -109,6 +115,59 @@ export class MapRenderer {
     if (before.map !== theme.map || before.style !== theme.style || before.pattern !== theme.pattern) this.build();
   }
 
+  /** The art style's own picture of the map at screen sharpness; null for the plain map. */
+  private land: LandCanvas | null = null;
+  /** Tiles the plain map hasn't caught up with: under an art style it only stands in while zooming. */
+  private readonly behind = new Set<number>();
+
+  /** An art style still has parts of the map to paint: draw another frame soon. */
+  get pending() {
+    return this.land?.pending ?? false;
+  }
+
+  /** The map itself, under everything else. */
+  draw(ctx: CanvasRenderingContext2D, view: View, size: Size) {
+    const { game, land } = this;
+    const { style } = this.theme;
+    const plain = () => {
+      this.catchUp();
+      // Crisp pixels up close; smoothed when a tile is smaller than a screen pixel, so the map doesn't shimmer (and
+      // always for soft art styles).
+      ctx.imageSmoothingEnabled = style.smooth || view.scale < 1.5;
+      ctx.drawImage(this.canvas, view.x, view.y, game.w * view.scale, game.h * view.scale);
+    };
+    if (land) land.draw(ctx, view, size, { under: plain });
+    else plain();
+  }
+
+  /** Sets up the art style's painter with the map style's untouched colors. */
+  private startLand(raw: Uint8ClampedArray) {
+    const { game } = this;
+    const { w, h } = game;
+    const keys = new Int16Array(w * h);
+    for (let t = 0; t < keys.length; t += 1) keys[t] = this.key(t);
+    const painter = landPainter(this.theme.style.id, { nations: this.colors, pattern: this.theme.pattern, world: { w, h } });
+    this.land = painter
+      ? new LandCanvas(
+          {
+            w,
+            h,
+            keys,
+            ground: raw,
+            level: game.terrain,
+            dist: this.dist,
+            tint: (t, out, i) => {
+              if (game.fallout[t] <= game.tick || game.owner[t] || game.terrain[t] === WATER) return;
+              out[i] = out[i] * 0.45 + 118 * 0.55;
+              out[i + 1] = out[i + 1] * 0.45 + 138 * 0.55;
+              out[i + 2] = out[i + 2] * 0.45 + 40 * 0.55;
+            },
+          },
+          painter,
+        )
+      : null;
+  }
+
   /** Unclaimed ground (map style, then art style), then every tile. */
   private build() {
     const { game } = this;
@@ -117,6 +176,7 @@ export class MapRenderer {
     const world = game.settings.map === "world";
     const tile: GroundTile = { x: 0, y: 0, terrain: 0, dist: 0, lat: null, grain: 0, step: false };
     const out: Rgb = [0, 0, 0];
+    const raw = style.id ? new Uint8ClampedArray(w * h * 3) : null;
     for (let t = 0; t < w * h; t += 1) {
       const x = t % w;
       const y = (t / w) | 0;
@@ -129,6 +189,7 @@ export class MapRenderer {
       tile.grain = hash - Math.floor(hash);
       tile.step = terrain[t] !== WATER && ((x < w - 1 && terrain[t + 1] !== WATER && terrain[t + 1] !== terrain[t]) || (y < h - 1 && terrain[t + w] !== WATER && terrain[t + w] !== terrain[t]));
       map.ground(tile, out);
+      raw?.set(out, t * 3);
       style.groundFilter?.(out, terrain[t] === WATER, x, y);
       this.ground[t * 3] = out[0];
       this.ground[t * 3 + 1] = out[1];
@@ -137,6 +198,9 @@ export class MapRenderer {
     for (let t = 0; t < w * h; t += 1) this.paint(t);
     this.context.putImageData(this.image, 0, 0);
     game.dirty.length = 0;
+    this.behind.clear();
+    this.land = null;
+    if (raw) this.startLand(raw);
   }
 
   /** Who a tile belongs to for drawing: -1 water, 0 unclaimed land, otherwise its owner. */
@@ -241,13 +305,34 @@ export class MapRenderer {
   update() {
     const { game } = this;
     if (!game.dirty.length) return;
-    const { w, h } = game;
+    if (this.land) {
+      const { keys } = this.land.source;
+      for (const t of game.dirty) {
+        keys[t] = this.key(t);
+        this.land.touch(t);
+        this.behind.add(t);
+        if (game.building[t]) this.buildings.add(t);
+        else this.buildings.delete(t);
+      }
+    } else this.repaint(game.dirty);
+    game.dirty.length = 0;
+  }
+
+  /** Brings the plain map up to date before it stands in for the art style's. */
+  private catchUp() {
+    if (!this.behind.size) return;
+    this.repaint(this.behind);
+    this.behind.clear();
+  }
+
+  private repaint(tiles: Iterable<number>) {
+    const { w, h } = this.game;
     let x0 = w;
     let y0 = h;
     let x1 = -1;
     let y1 = -1;
     const done = new Set<number>();
-    for (const t of game.dirty) {
+    for (const t of tiles) {
       const x = t % w;
       const y = (t / w) | 0;
       for (let dy = -1; dy <= 1; dy += 1) {
@@ -266,7 +351,6 @@ export class MapRenderer {
       if (x + 1 > x1) x1 = Math.min(w - 1, x + 1);
       if (y + 1 > y1) y1 = Math.min(h - 1, y + 1);
     }
-    game.dirty.length = 0;
     this.context.putImageData(this.image, 0, 0, x0 * SUB, y0 * SUB, (x1 - x0 + 1) * SUB, (y1 - y0 + 1) * SUB);
   }
 }
@@ -335,8 +419,41 @@ const IN = "255 82 82";
 const WARN = "255 196 77";
 const GOOD = "110 231 160";
 const INK = "8 6 14";
-/** The art style's lettering, set at the start of each frame. */
+/** The art style's lettering and cards for troop counts, set at the start of each frame. */
 let FONT = "ui-sans-serif, system-ui, sans-serif";
+let CARD: ArtStyleDef["card"];
+
+/** The last screen finish painted (tube glass, lamp light): one picture per style and screen size. */
+let glass: { key: string; canvas: HTMLCanvasElement } | null = null;
+function glassFor(style: ArtStyleDef, size: Size) {
+  const width = Math.round(size.width * size.dpr);
+  const height = Math.round(size.height * size.dpr);
+  const key = `${style.id}|${width}|${height}`;
+  if (glass?.key === key) return glass.canvas;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const g = canvas.getContext("2d")!;
+  g.scale(size.dpr, size.dpr);
+  style.glass?.(g, size);
+  glass = { key, canvas };
+  return canvas;
+}
+
+/** Moving building skins repeat after this many ticks, so an art style can keep a few pictures of each. */
+const TURNS: Record<string, number> = { clockwork: 15.708, "campaign-banners": 12.566, ice: 28.56, lanterns: 34.907, hologram: 12, neon: 34.907 };
+const FRAMES = 12;
+
+/** A building in an art style's material: the skin's own drawing, worked over once and then copied. */
+function drawStyledBuilding(ctx: CanvasRenderingContext2D, theme: FrontWarsTheme, code: number, x: number, y: number, g: number, color: string, mine: boolean, t: number, tick: number, motion: boolean, dpr: number) {
+  const { style } = theme;
+  const skin = mine ? theme.building : null;
+  const turn = (skin && TURNS[skin.id]) || 0;
+  const frame = turn && motion ? Math.floor(((tick / turn) * FRAMES + t) % FRAMES) : 0;
+  const size = Math.round(g * 2) / 2;
+  const piece = { code, x: 0, y: 0, g: size, color, tick: (frame / FRAMES) * turn, motion: motion && turn > 0, style };
+  drawPiece(ctx, style.id, `${skin?.id ?? "plain"}|${code}|${color}|${frame}|${piece.motion}`, x, y, skin ? size * 1.45 : size * 0.6, dpr, (c) => (skin ? skin.draw(c, piece) : drawPlainBuilding(c, piece)));
+}
 
 const rgbText = (hex: string) => hexRgb(hex).join(" ");
 const roleOf = (from: number, to: number): Role => (from === 1 ? "out" : to === 1 ? "in" : "other");
@@ -351,15 +468,13 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
   const motion = overlay.effects !== "off";
   const full = overlay.effects === "full";
   FONT = style.font;
+  CARD = style.card;
   ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
   const backdrop: Rgb = [...theme.map.backdrop];
   style.groundFilter?.(backdrop, true, 0, 0);
   ctx.fillStyle = `rgb(${backdrop.map(Math.round).join(" ")})`;
   ctx.fillRect(0, 0, size.width, size.height);
-  // Crisp pixels up close; smoothed when a tile is smaller than a screen pixel, so the map doesn't shimmer (and
-  // always for soft art styles).
-  ctx.imageSmoothingEnabled = style.smooth || scale < 1.5;
-  ctx.drawImage(renderer.canvas, view.x, view.y, game.w * scale, game.h * scale);
+  renderer.draw(ctx, view, size);
   theme.map.decorate?.(ctx, { view, size, w: game.w, h: game.h, world: game.settings.map === "world" });
 
   const at = (t: number) => [view.x + ((t % game.w) + 0.5) * scale, view.y + (((t / game.w) | 0) + 0.5) * scale] as const;
@@ -385,7 +500,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
   for (const { attack, role, rgb } of shown) {
     if (role === "other" && attack.id !== overlay.selected && scale < 2.5) continue;
     const base = attack.to === 0 ? 0.2 : role === "other" ? 0.28 : 0.46;
-    drawBand(ctx, game, view, size, attack, rgb, Math.min(0.8, base * pulse * (attack.id === overlay.selected ? 1.5 : 1)));
+    drawBand(ctx, game, view, size, attack, rgb, Math.min(0.8, base * pulse * (attack.id === overlay.selected ? 1.5 : 1)), style.id);
   }
 
   // 2. Railroads (a Factory's links, with trains running), then buildings once they're big enough to see.
@@ -396,9 +511,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
       const [x, y] = at(t);
       if (!visible(x, y)) continue;
       // Your building skin on your buildings; everyone else's are plain markers in the art style.
-      const piece = { code: game.building[t], x, y, g: glyph, color: game.nations[game.owner[t]]?.color ?? "#fff", tick, motion, style };
+      const color = game.nations[game.owner[t]]?.color ?? "#fff";
+      const piece = { code: game.building[t], x, y, g: glyph, color, tick, motion, style };
       ctx.save();
-      if (game.owner[t] === 1 && theme.building) theme.building.draw(ctx, piece);
+      if (style.id) drawStyledBuilding(ctx, theme, piece.code, x, y, glyph, color, game.owner[t] === 1, t, tick, motion, size.dpr);
+      else if (game.owner[t] === 1 && theme.building) theme.building.draw(ctx, piece);
       else drawPlainBuilding(ctx, piece);
       ctx.restore();
       // Your Silos and SAMs show their reload as a sweep around them.
@@ -447,9 +564,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
     const max = role === "other" && !selected ? (attack.to === 0 ? 1 : 2) : 6;
     // Your attacks wear your attack effect; everyone else's keep the plain chevrons and flashes.
     const fx = role === "out" ? theme.attack : DEFAULT_THEME.attack;
+    ctx.save();
+    attackPen(ctx, style.id, size.dpr, stalled ? WARN : rgb);
     if (attack.to !== 0 || role !== "other" || scale >= 5) {
       drawChevrons(ctx, attack.cells, view, stalled ? WARN : rgb, tick, speed, max, scale, fx.marker, motion, full);
     }
+    ctx.restore();
     if (role !== "other" || selected || scale >= 3) drawTrail(ctx, game, view, size, attack, role === "in" ? IN : OUT, tick, fx, motion);
     if (tick - attack.landedAt < 20 && attack.landing >= 0) {
       const [x, y] = at(attack.landing);
@@ -462,6 +582,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
     if (state === "starting" && attack.ax >= 0 && role !== "other") {
       const [x, y] = screen(attack.ax, attack.ay);
       ctx.save();
+      attackPen(ctx, style.id, size.dpr, rgb);
       fx.launch(ctx, x, y, (tick - attack.started) / 10, rgb, Math.max(14, scale * 5), motion, full);
       ctx.restore();
     }
@@ -510,38 +631,41 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
     const angle = Math.atan2(ny - y, nx - x);
     const hull = Math.max(6, Math.min(14, scale * 3));
     if (mine && theme.boat) {
-      drawSkinnedBoat(ctx, theme, x, y, angle, hull, tick, motion, game.nations[1].color, boat.id, false);
+      drawSkinnedBoat(ctx, theme, x, y, angle, hull, tick, motion, game.nations[1].color, boat.id, false, size.dpr);
       label(ctx, compactNumber(boat.troops), x, y - hull - 6, 11, "#fff", 700);
       continue;
     }
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.fillStyle = mine ? "#fff" : game.nations[boat.from].color;
-    ctx.strokeStyle = incoming ? `rgb(${IN})` : `rgb(${INK} / 0.9)`;
-    ctx.lineWidth = incoming ? 2 : 1.5;
-    ctx.beginPath();
-    ctx.moveTo(hull, 0);
-    ctx.lineTo(-hull * 0.7, -hull * 0.55);
-    ctx.lineTo(-hull * 0.4, 0);
-    ctx.lineTo(-hull * 0.7, hull * 0.55);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    const fill = mine ? "#fff" : game.nations[boat.from].color;
+    withStyle(ctx, style.id, `boat|${fill}|${incoming}`, x, y, angle, hull, size.dpr, (g, length) => {
+      g.fillStyle = fill;
+      g.strokeStyle = incoming ? `rgb(${IN})` : `rgb(${INK} / 0.9)`;
+      g.lineWidth = incoming ? 2 : 1.5;
+      g.beginPath();
+      g.moveTo(length, 0);
+      g.lineTo(-length * 0.7, -length * 0.55);
+      g.lineTo(-length * 0.4, 0);
+      g.lineTo(-length * 0.7, length * 0.55);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    });
     if (mine || incoming || scale > 2) label(ctx, compactNumber(boat.troops), x, y - hull - 6, 11, incoming ? `rgb(${IN})` : "#fff", 700);
   }
 
   // 5b. Trade ships, Warships, bombs in flight and what just happened at sea and in the sky.
-  drawTraders(ctx, game, view, size);
+  drawTraders(ctx, game, view, size, style.id);
   drawWarships(ctx, game, view, size, overlay.tool, tick, theme, motion);
   drawEffects(ctx, game, view, size, tick, overlay.effects !== "off");
   drawNukes(ctx, game, view, size, tick);
 
   // The art style's finish over the map and everything on it (labels and counts stay crisp on top).
-  if (style.overlay) {
+  if (style.glass) {
     ctx.save();
-    style.overlay(ctx, size, tick, motion);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const rim = glassFor(style, size);
+    const [w, h] = [rim.width, rim.height];
+    const [x, y] = [Math.ceil(w * GLASS_RIM), Math.ceil(h * GLASS_RIM)];
+    for (const [sx, sy, sw, sh] of [[0, 0, w, y], [0, h - y, w, y], [0, y, x, h - y * 2], [w - x, y, x, h - y * 2]]) ctx.drawImage(rim, sx, sy, sw, sh, sx, sy, sw, sh);
     ctx.restore();
   }
 
@@ -595,7 +719,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
     const x = view.x + (nation.sx / nation.tiles + 0.5) * scale;
     const y = view.y + (nation.sy / nation.tiles + 0.5) * scale;
     if (!visible(x, y, 120)) continue;
-    const textSize = Math.max(nation.id === 1 ? 11 : 9, font);
+    // Whole and half sizes only: every new size makes the browser draw all its letters afresh, which costs far
+    // more than the rest of the frame when dozens of nations grow at once.
+    const textSize = Math.max(nation.id === 1 ? 11 : 9, Math.round(font * 2) / 2);
     if (nation.id !== 1) {
       const box = { x: x - textSize * nation.name.length * 0.3, y: y - textSize * 1.1, w: textSize * nation.name.length * 0.6, h: textSize * 2.2 };
       if (pills.some((pill) => overlaps(pill, box))) continue;
@@ -678,7 +804,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, 
 }
 
 /** The tiles an attack is about to take, as one tinted path (at most a few thousand rectangles a frame). */
-function drawBand(ctx: CanvasRenderingContext2D, game: Game, view: View, size: Size, attack: Attack, rgb: string, alpha: number) {
+function drawBand(ctx: CanvasRenderingContext2D, game: Game, view: View, size: Size, attack: Attack, rgb: string, alpha: number, style: string) {
   const { w, owner } = game;
   const s = view.scale;
   const box = Math.max(1.5, s);
@@ -694,8 +820,15 @@ function drawBand(ctx: CanvasRenderingContext2D, game: Game, view: View, size: S
     if (++drawn > 6000) break;
   }
   if (!drawn) return;
-  ctx.fillStyle = `rgb(${rgb} / ${alpha})`;
+  const texture = frontTexture(ctx, style, rgb);
+  ctx.fillStyle = `rgb(${rgb} / ${texture ? alpha * 0.6 : alpha})`;
   ctx.fill();
+  if (!texture) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha * 1.3);
+  ctx.fillStyle = texture;
+  ctx.fill();
+  ctx.restore();
 }
 
 /**
@@ -1013,7 +1146,7 @@ function drawAim(ctx: CanvasRenderingContext2D, game: Game, view: View, hover: n
   }
 }
 
-function drawTraders(ctx: CanvasRenderingContext2D, game: Game, view: View, size: Size) {
+function drawTraders(ctx: CanvasRenderingContext2D, game: Game, view: View, size: Size, style: string) {
   const s = view.scale;
   for (const trader of game.traders) {
     if (trader.owner !== 1 && s < 1.4) continue;
@@ -1025,15 +1158,48 @@ function drawTraders(ctx: CanvasRenderingContext2D, game: Game, view: View, size
     ctx.fillStyle = `rgb(${GOLD})`;
     ctx.strokeStyle = trader.owner === 1 ? "#fff" : game.nations[trader.owner].color;
     ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x, y - r);
-    ctx.lineTo(x + r, y);
-    ctx.lineTo(x, y + r);
-    ctx.lineTo(x - r, y);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const paint = (g: CanvasRenderingContext2D, cx: number, cy: number) => {
+      g.beginPath();
+      g.moveTo(cx, cy - r);
+      g.lineTo(cx + r, cy);
+      g.lineTo(cx, cy + r);
+      g.lineTo(cx - r, cy);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    };
+    if (!style) paint(ctx, x, y);
+    else {
+      const { fillStyle, strokeStyle } = ctx;
+      drawPiece(ctx, style, `trader|${strokeStyle}|${r.toFixed(1)}`, x, y, r, size.dpr, (g) => {
+        g.fillStyle = fillStyle;
+        g.strokeStyle = strokeStyle;
+        g.lineWidth = 1.2;
+        paint(g, 0, 0);
+      });
+    }
   }
+}
+
+/** Boats turn in this many steps when an art style keeps their pictures. */
+const HEADINGS = 40;
+
+/** Draws a boat facing `angle`: straight onto the frame, or as a kept picture worked over in the art style. */
+function withStyle(ctx: CanvasRenderingContext2D, style: string, key: string, x: number, y: number, angle: number, hull: number, dpr: number, paint: (g: CanvasRenderingContext2D, hull: number) => void) {
+  if (!style) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    paint(ctx, hull);
+    ctx.restore();
+    return;
+  }
+  const heading = ((Math.round((angle / (Math.PI * 2)) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
+  const length = Math.round(hull * 2) / 2;
+  drawPiece(ctx, style, `${key}|${heading}|${length}`, x, y, length * 1.5, dpr, (g) => {
+    g.rotate((heading / HEADINGS) * Math.PI * 2);
+    paint(g, length);
+  });
 }
 
 function drawWarships(ctx: CanvasRenderingContext2D, game: Game, view: View, size: Size, tool: Tool, tick: number, theme: FrontWarsTheme, motion: boolean) {
@@ -1048,26 +1214,25 @@ function drawWarships(ctx: CanvasRenderingContext2D, game: Game, view: View, siz
     const angle = next !== ship.at ? Math.atan2(((next / game.w) | 0) - ((ship.at / game.w) | 0), (next % game.w) - (ship.at % game.w)) : Math.sin(tick * 0.02 + ship.id) * 0.2;
     const hull = Math.max(7, Math.min(16, s * 3.4));
     if (mine && theme.boat) {
-      drawSkinnedBoat(ctx, theme, x, y, angle, hull, tick, motion, game.nations[1].color, ship.id, true);
+      drawSkinnedBoat(ctx, theme, x, y, angle, hull, tick, motion, game.nations[1].color, ship.id, true, size.dpr);
     } else {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.fillStyle = mine ? "#fff" : game.nations[ship.owner].color;
-      ctx.strokeStyle = `rgb(${INK} / 0.9)`;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(hull, 0);
-      ctx.lineTo(hull * 0.35, -hull * 0.42);
-      ctx.lineTo(-hull * 0.85, -hull * 0.42);
-      ctx.lineTo(-hull * 0.85, hull * 0.42);
-      ctx.lineTo(hull * 0.35, hull * 0.42);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = mine ? game.nations[1].color : "#fff";
-      ctx.fillRect(-hull * 0.35, -hull * 0.18, hull * 0.5, hull * 0.36);
-      ctx.restore();
+      const color = game.nations[ship.owner].color;
+      withStyle(ctx, theme.style.id, `ship|${mine}|${color}`, x, y, angle, hull, size.dpr, (g, length) => {
+        g.fillStyle = mine ? "#fff" : color;
+        g.strokeStyle = `rgb(${INK} / 0.9)`;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(length, 0);
+        g.lineTo(length * 0.35, -length * 0.42);
+        g.lineTo(-length * 0.85, -length * 0.42);
+        g.lineTo(-length * 0.85, length * 0.42);
+        g.lineTo(length * 0.35, length * 0.42);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.fillStyle = mine ? color : "#fff";
+        g.fillRect(-length * 0.35, -length * 0.18, length * 0.5, length * 0.36);
+      });
     }
     if (ship.hp < WARSHIP_HP) {
       const w = hull * 1.6;
@@ -1082,23 +1247,21 @@ function drawWarships(ctx: CanvasRenderingContext2D, game: Game, view: View, siz
 
 /**
  * Your boat or Warship in your boat skin: a white halo around its outline (so it always reads as yours), the skin,
- * a shadow under it in art styles that cast them, and for a Warship a gun turret on deck so it never passes for a
- * troop boat.
+ * and for a Warship a gun turret on deck so it never passes for a troop boat.
  */
-function drawSkinnedBoat(ctx: CanvasRenderingContext2D, theme: FrontWarsTheme, x: number, y: number, angle: number, hull: number, tick: number, motion: boolean, color: string, seed: number, warship: boolean) {
-  const skin = theme.boat;
-  if (!skin) return;
+function drawSkinnedBoat(frame: CanvasRenderingContext2D, theme: FrontWarsTheme, x: number, y: number, angle: number, hull: number, tick: number, motion: boolean, color: string, seed: number, warship: boolean, dpr: number) {
+  const { boat, style } = theme;
+  if (!boat) return;
+  if (!style.id) return withStyle(frame, "", "", x, y, angle, hull, dpr, (g, length) => paintBoat(g, boat, length, tick, motion, color, seed, angle, warship));
+  // Kept pictures: a boat rocks and paddles in eight steps.
+  const step = motion ? Math.floor(tick / 3 + seed) % 8 : 0;
+  withStyle(frame, style.id, `${boat.id}|${warship}|${color}|${step}|${motion}`, x, y, angle, hull, dpr, (g, length) => paintBoat(g, boat, length, step * 3, motion, color, 0, angle, warship));
+}
+
+function paintBoat(ctx: CanvasRenderingContext2D, skin: BoatSkinDef, hull: number, tick: number, motion: boolean, color: string, seed: number, angle: number, warship: boolean) {
   const size = warship ? hull * 1.08 : hull;
   const piece = { hull: size, tick, motion, color, seed, angle };
   ctx.save();
-  if (theme.style.shadows) {
-    ctx.fillStyle = "rgb(0 0 0 / 0.3)";
-    ctx.beginPath();
-    ctx.ellipse(x + size * 0.25, y + size * 0.4, size * 0.95, size * 0.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.translate(x, y);
-  ctx.rotate(angle);
   ctx.lineJoin = "round";
   ctx.beginPath();
   skin.path(ctx, piece);
@@ -1359,6 +1522,27 @@ function pillFor(ctx: CanvasRenderingContext2D, game: Game, attack: Attack, role
   return { x: x - width / 2, y: y - height / 2, w: width, h: height, text, tag, tagColor: `rgb(${tagColor})`, color, border: role === "other" ? `rgb(${rgb} / 0.7)` : color, pop, dx: attack.dx, dy: attack.dy, selected };
 }
 
+/** A count's color as ink on the art style's card: white becomes the card's own ink, the rest darkens until it reads. */
+const inks = new Map<string, string>();
+function onCard(color: string) {
+  const card = CARD!;
+  const key = `${card.fill}${color}`;
+  let ink = inks.get(key);
+  if (!ink) {
+    const [r, g, b] = color.startsWith("#") ? (color.length < 7 ? [255, 255, 255] : hexRgb(color)) : (color.match(/\d+/g) ?? ["255", "255", "255"]).map(Number);
+    const paper = hexRgb(card.fill);
+    if (r > 235 && g > 235 && b > 235) ink = card.ink;
+    else if (paper[0] < 100) ink = `rgb(${r} ${g} ${b})`;
+    else {
+      const k = Math.min(1, 88 / Math.max(1, r * 0.3 + g * 0.59 + b * 0.11));
+      ink = `rgb(${Math.round(r * k)} ${Math.round(g * k)} ${Math.round(b * k)})`;
+    }
+    if (inks.size > 500) inks.clear();
+    inks.set(key, ink);
+  }
+  return ink;
+}
+
 function drawPill(ctx: CanvasRenderingContext2D, pill: Pill) {
   const cx = pill.x + pill.w / 2;
   const cy = pill.y + pill.h / 2;
@@ -1377,22 +1561,37 @@ function drawPill(ctx: CanvasRenderingContext2D, pill: Pill) {
     ctx.setLineDash([]);
   }
   const arrow = pill.dx || pill.dy;
-  ctx.fillStyle = `rgb(${INK} / 0.84)`;
+  const color = CARD ? onCard(pill.color) : pill.color;
+  const round = CARD ? CARD.round : pill.h / 2;
+  if (CARD?.stand) {
+    // A thick tile with its own shadow.
+    ctx.fillStyle = "rgb(0 0 0 / 0.35)";
+    ctx.beginPath();
+    ctx.roundRect(x + 1.5, y + 3.5, pill.w, pill.h, round);
+    ctx.fill();
+    ctx.fillStyle = "#a98f6a";
+    ctx.beginPath();
+    ctx.roundRect(x, y + 2.2, pill.w, pill.h, round);
+    ctx.fill();
+  }
+  ctx.fillStyle = CARD?.fill ?? `rgb(${INK} / 0.84)`;
   ctx.beginPath();
-  ctx.roundRect(x, y, pill.w, pill.h, pill.h / 2);
+  ctx.roundRect(x, y, pill.w, pill.h, round);
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = pill.border;
+  ctx.lineWidth = CARD ? 1.8 : 1.5;
+  ctx.strokeStyle = CARD ? onCard(pill.border) : pill.border;
+  if (CARD?.dash) ctx.setLineDash(CARD.dash);
   ctx.stroke();
+  ctx.setLineDash([]);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `800 ${pill.h - 9}px ${FONT}`;
-  ctx.fillStyle = pill.color;
+  ctx.fillStyle = color;
   ctx.fillText(pill.text, arrow ? 5 : 0, 0.5);
   if (arrow) {
     // Which way this front is pushing.
     const ax = x + 10;
-    ctx.fillStyle = pill.color;
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(ax + pill.dx * 4.5, pill.dy * 4.5);
     ctx.lineTo(ax - pill.dx * 3 - pill.dy * 3.5, -pill.dy * 3 + pill.dx * 3.5);

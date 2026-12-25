@@ -1,5 +1,10 @@
 import type { GameLook } from "@/lib/game-cosmetics";
 import { mix, withAlpha } from "./engine";
+import { drawMerged, towerRes } from "./stacker-cache";
+import { STACKER_STYLES, type StackerArt, type StyledSlab } from "./stacker-styles";
+import { STACKER_WORLDS, type StackerWorld, type StackerWorldId } from "./stacker-worlds";
+
+export { chunkStart, snapToPixels } from "./stacker-cache";
 
 /**
  * Tower Stacker cosmetics. Drawing only: block sizes, the slider, the perfect window and scoring
@@ -7,26 +12,44 @@ import { mix, withAlpha } from "./engine";
  *
  * Layering: block colors and material come first; the tower theme then shapes each slab (tinting
  * it toward its subject and adding face details); the scenery sits behind everything; perfect
- * effects play on top.
+ * effects play on top. An art style redraws all of that in its own technique (stacker-styles.ts); a
+ * world rebuilds the whole place and wins over the art style (stacker-worlds.ts).
  */
 
 export type StackerStyle = "" | "voxel" | "toon" | "papercraft" | "low-poly" | "hologram";
 const STYLES: StackerStyle[] = ["voxel", "toon", "papercraft", "low-poly", "hologram"];
-export type StackerTheme = { key: string; blocks: string; theme: string; scenery: string; perfect: string; style: StackerStyle };
+export type StackerTheme = { key: string; blocks: string; theme: string; scenery: string; perfect: string; style: StackerStyle; world: StackerWorldId | "" };
 type P3 = [number, number, number];
 type Face = { id: "front" | "right" | "top"; len: number; at: (u: number, v: number) => P3 };
 export type BlockSpec = { cx: number; cz: number; w: number; d: number; y0: number; y1: number; level: number; flash: number; alpha: number; top: boolean };
 export type PerfectRing = { cx: number; cz: number; w: number; d: number; y: number; at: number; delay: number; reach: number };
 
 const ISO = Math.cos(Math.PI / 6);
+/** Block sets that are only colors, and tower themes that put something on the top slab. */
+const PLAIN_BLOCKS = new Set(["default", "ocean", "pastel"]);
+const CROWNED = new Set(["toys", "castle", "cake", "sushi", "pagoda", "pancakes"]);
+/** The light each scenery throws into the full worlds (library windows, clock glass, city haze). */
+const SCENERY_LIGHT: Record<string, string> = {
+  day: "#cfe8ff",
+  sunset: "#ff9d6c",
+  "ocean-view": "#ffd3d8",
+  night: "#a9b8ff",
+  city: "#ffb08a",
+  aurora: "#6fe8c0",
+  space: "#c3b4ff",
+  savanna: "#ffc060",
+  "candy-clouds": "#ffb8dc",
+  storm: "#b4c0cc",
+};
 
 export function stackerTheme(look: GameLook): StackerTheme {
   const blocks = look.blocks ?? "default";
   const theme = look.theme ?? "default";
   const scenery = look.scenery ?? "default";
   const perfect = look.perfect ?? "default";
-  const style = STYLES.find((entry) => entry === look.style) ?? "";
-  return { key: `${blocks}|${theme}|${scenery}|${perfect}|${style}`, blocks, theme, scenery, perfect, style };
+  const world = (Object.keys(STACKER_WORLDS) as StackerWorldId[]).find((entry) => entry === look.world) ?? "";
+  const style = world ? "" : (STYLES.find((entry) => entry === look.style) ?? "");
+  return { key: `${blocks}|${theme}|${scenery}|${perfect}|${style}|${world}`, blocks, theme, scenery, perfect, style, world };
 }
 
 const rand = (i: number, salt = 0) => {
@@ -587,115 +610,72 @@ function topDecor(c: CanvasRenderingContext2D, theme: StackerTheme, b: BlockSpec
   }
 }
 
-/** The art style's treatment of one face, after its colors and details. */
-function styleFace(c: CanvasRenderingContext2D, style: StackerStyle, f: Face, fill: string, h: number, b: BlockSpec, scale: number) {
-  const thin = 1 / scale;
-  const across = f.id === "top" ? b.d : h;
-  c.save();
-  rect(c, f, 0, 0, 1, 1);
-  c.clip();
-  switch (style) {
-    case "voxel": {
-      const nu = Math.max(2, Math.round(f.len / 7));
-      const nv = Math.max(1, Math.round(across / 7));
-      for (let i = 0; i < nu; i += 1)
-        for (let k = 0; k < nv; k += 1) {
-          const v = rand(b.level * 97 + i * 13 + k, f.id.length);
-          if (v > 0.55) continue;
-          c.fillStyle = v < 0.25 ? withAlpha("#ffffff", 0.12) : withAlpha("#000000", 0.1);
-          rect(c, f, i / nu, k / nv, (i + 1) / nu, (k + 1) / nv);
-          c.fill();
-        }
-      c.strokeStyle = withAlpha("#000000", 0.2);
-      c.lineWidth = thin;
-      c.beginPath();
-      for (let i = 1; i < nu; i += 1) line(c, f.at(i / nu, 0), f.at(i / nu, 1));
-      for (let k = 1; k < nv; k += 1) line(c, f.at(0, k / nv), f.at(1, k / nv));
-      c.stroke();
-      break;
-    }
-    case "toon": {
-      if (f.id !== "top") {
-        c.fillStyle = withAlpha("#ffffff", 0.28);
-        rect(c, f, 0, 0.78, 1, 0.9);
-        c.fill();
-      } else {
-        c.fillStyle = withAlpha("#ffffff", 0.7);
-        rect(c, f, 0.08, 0.1, 0.16, 0.18);
-        c.fill();
-      }
-      break;
-    }
-    case "papercraft": {
-      c.strokeStyle = withAlpha("#ffffff", 0.65);
-      c.lineWidth = 1.2 * thin;
-      c.setLineDash([3 * thin, 2.5 * thin]);
-      c.beginPath();
-      rect(c, f, 0.06, 0.12, 0.94, 0.88);
-      c.stroke();
-      c.setLineDash([]);
-      c.strokeStyle = withAlpha("#5a4630", 0.1);
-      c.beginPath();
-      for (let k = 0; k < 4; k += 1) line(c, f.at(rand(b.level + k, 1), 0), f.at(rand(b.level + k, 2), 1));
-      c.stroke();
-      break;
-    }
-    case "low-poly": {
-      const nu = Math.max(2, Math.round(f.len / 20));
-      for (let i = 0; i < nu; i += 1) {
-        for (const tri of [0, 1]) {
-          const v = rand(b.level * 31 + i * 7 + tri, f.id.length + 3);
-          c.fillStyle = v > 0.5 ? withAlpha("#ffffff", (v - 0.5) * 0.4) : withAlpha("#000000", (0.5 - v) * 0.3);
-          const u0 = i / nu;
-          const u1 = (i + 1) / nu;
-          const jag = (rand(b.level + i, 9) - 0.5) * 0.3 / nu;
-          poly(c, tri ? [f.at(u0, 0), f.at(u1 + jag, 0), f.at(u0 - jag, 1)] : [f.at(u1 + jag, 0), f.at(u1, 1), f.at(u0 - jag, 1)]);
-          c.fill();
-        }
-      }
-      c.strokeStyle = withAlpha("#ffffff", 0.22);
-      c.lineWidth = thin;
-      c.beginPath();
-      for (let i = 1; i <= nu; i += 1) line(c, f.at(i / nu, 0), f.at((i - 1) / nu, 1));
-      c.stroke();
-      break;
-    }
-    case "hologram": {
-      c.strokeStyle = withAlpha(mix(fill, "#ffffff", 0.5), 0.25);
-      c.lineWidth = thin;
-      c.beginPath();
-      const lines = Math.max(2, Math.round(across / 3));
-      for (let k = 1; k < lines; k += 1) line(c, f.at(0, k / lines), f.at(1, k / lines));
-      c.stroke();
-      break;
-    }
-  }
-  c.restore();
-  // Edges are drawn outside the clip so outlines sit on top of the face.
-  if (style === "toon") {
-    c.strokeStyle = "#16121e";
-    c.lineWidth = 2.2 * thin;
-    c.lineJoin = "round";
-    rect(c, f, 0, 0, 1, 1);
-    c.stroke();
-  } else if (style === "papercraft") {
-    c.strokeStyle = withAlpha(mix(fill, "#000000", 0.4), 0.6);
-    c.lineWidth = thin;
-    rect(c, f, 0, 0, 1, 1);
-    c.stroke();
-  } else if (style === "hologram") {
-    const glow = mix(fill, "#ffffff", 0.35);
-    c.strokeStyle = withAlpha(glow, 0.25);
-    c.lineWidth = 5 * thin;
-    rect(c, f, 0, 0, 1, 1);
-    c.stroke();
-    c.strokeStyle = glow;
-    c.lineWidth = 1.4 * thin;
-    c.stroke();
-  }
+const worldOf = (theme: StackerTheme): StackerWorld | null => (theme.world ? STACKER_WORLDS[theme.world] : null);
+const artOf = (theme: StackerTheme): StackerArt | null => (theme.style ? STACKER_STYLES[theme.style] : null);
+
+/** A slab as worlds and art styles get it: they shape it, and work material and tower theme into its faces. */
+function dressed(theme: StackerTheme, b: BlockSpec): StyledSlab {
+  const raw = blockColor(theme, b.level);
+  const color = themed(theme, raw);
+  return {
+    ...b,
+    key: `${theme.blocks}|${theme.theme}`,
+    blocks: theme.blocks,
+    theme: theme.theme,
+    raw,
+    color,
+    material: PLAIN_BLOCKS.has(theme.blocks) ? null : (g, f) => materialDetail(g, theme, f, b.level, 1),
+    motif: theme.theme === "default" ? null : (g, f) => themeDetail(g, theme, f, b, color, 1),
+    crown: CROWNED.has(theme.theme) ? (g, slab) => topDecor(g, theme, { ...b, ...slab }, raw) : null,
+  };
 }
 
-export function drawBlock(c: CanvasRenderingContext2D, theme: StackerTheme, b: BlockSpec, scale: number) {
+/** The tower from the level `chunkStart` gives up to the top. Worlds and art styles merge its finished slabs. */
+export function drawTower(c: CanvasRenderingContext2D, theme: StackerTheme, blocks: BlockSpec[], scale: number, now = 0) {
+  const world = worldOf(theme);
+  const painter = world ?? artOf(theme);
+  if (!painter) {
+    for (const b of blocks) drawBlock(c, theme, b, scale, now);
+    return;
+  }
+  drawMerged(c, theme.key, blocks, (g, b) => painter.slab(g, dressed(theme, b)));
+  if (world?.live) for (const b of blocks) world.live(c, dressed(theme, b), now, now > 0);
+  if (blocks.length) paintAhead(theme, blocks[blocks.length - 1], towerRes(c));
+}
+
+const idle = (run: () => void) => (window.requestIdleCallback ? window.requestIdleCallback(run) : window.setTimeout(run, 60));
+
+let ahead = "";
+/** What the next drop is sure to show, painted between frames: the top slab once it is covered, and the slab after next. */
+function paintAhead(theme: StackerTheme, top: BlockSpec, res: number) {
+  const key = `${theme.key}|${top.level}|${top.w}|${top.d}|${res}`;
+  if (ahead === key) return;
+  ahead = key;
+  const paint = (b: BlockSpec) =>
+    idle(() => {
+      const c = document.createElement("canvas").getContext("2d");
+      if (!c || ahead !== key) return;
+      c.canvas.width = c.canvas.height = 1;
+      c.setTransform(res, 0, 0, res, 0, 0);
+      drawBlock(c, theme, { ...b, flash: 0, alpha: 1 }, res);
+    });
+  paint({ ...top, top: false });
+  paint({ ...top, level: top.level + 2, top: true });
+}
+
+/** `now` runs what turns on a slab; 0 keeps it still. */
+export function drawBlock(c: CanvasRenderingContext2D, theme: StackerTheme, b: BlockSpec, scale: number, now = 0) {
+  const world = worldOf(theme);
+  const painter = world ?? artOf(theme);
+  if (painter) {
+    const slab = dressed(theme, b);
+    c.save();
+    if (b.alpha < 1) c.globalAlpha *= b.alpha;
+    painter.slab(c, slab);
+    world?.live?.(c, slab, now, now > 0);
+    c.restore();
+    return;
+  }
   const raw = blockColor(theme, b.level);
   const color = themed(theme, raw);
   const h = b.y1 - b.y0;
@@ -709,15 +689,14 @@ export function drawBlock(c: CanvasRenderingContext2D, theme: StackerTheme, b: B
     [{ id: "top", len: b.w, at: (u, v) => [x0 + u * b.w, b.y1, z0 + v * b.d] }, mix(color, "#ffffff", 0.2)],
   ];
   const glass = theme.blocks === "glass";
-  const detailed = theme.blocks !== "default" && theme.blocks !== "ocean" && theme.blocks !== "pastel";
+  const detailed = !PLAIN_BLOCKS.has(theme.blocks);
   const themedFaces = theme.theme !== "default";
   c.save();
   if (b.alpha < 1) c.globalAlpha *= b.alpha;
-  const style = theme.style;
   for (const [f, shade] of faces) {
     const fill = b.flash > 0 ? mix(shade, "#ffffff", b.flash) : shade;
     rect(c, f, 0, 0, 1, 1);
-    c.fillStyle = style === "hologram" ? withAlpha(fill, 0.22) : glass ? withAlpha(fill, 0.5) : fill;
+    c.fillStyle = glass ? withAlpha(fill, 0.5) : fill;
     c.fill();
     if (detailed || themedFaces) {
       c.save();
@@ -732,7 +711,6 @@ export function drawBlock(c: CanvasRenderingContext2D, theme: StackerTheme, b: B
       rect(c, f, 0, 0, 1, 1);
       c.stroke();
     }
-    if (style) styleFace(c, style, f, fill, h, b, scale);
   }
   if (b.top) topDecor(c, theme, b, raw);
   c.restore();
@@ -743,10 +721,35 @@ export function drawBlock(c: CanvasRenderingContext2D, theme: StackerTheme, b: B
 // ---------------------------------------------------------------------------------------------
 
 export function sceneryInk(theme: StackerTheme) {
+  // The worlds stay dark behind the tower whatever the scenery is.
+  if (worldOf(theme)) return "#fff6e2";
+  const art = artOf(theme);
+  if (art) return art.ink(theme.scenery);
   return theme.scenery === "day" || theme.scenery === "ocean-view" || theme.scenery === "candy-clouds" ? "#1d2b4a" : "#f4f1ff";
 }
 
-export function pedestalColor(theme: StackerTheme) {
+/** What the tower stands on, with the floor shadow while the floor is in sight. */
+export function drawPedestal(c: CanvasRenderingContext2D, theme: StackerTheme, floor: boolean, now = 0) {
+  const world = worldOf(theme);
+  if (world) {
+    world.base(c, now, now > 0);
+    return;
+  }
+  const art = artOf(theme);
+  if (art) {
+    art.base(c, pedestalColor(theme), theme.scenery);
+    return;
+  }
+  if (floor) {
+    c.fillStyle = withAlpha("#000000", 0.18);
+    c.beginPath();
+    c.ellipse(0, 70, 150, 60, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  smallBox(c, 0, 0, 100, 100, -700, 0, pedestalColor(theme));
+}
+
+function pedestalColor(theme: StackerTheme) {
   switch (theme.scenery) {
     case "day":
       return "#5f8a46";
@@ -796,6 +799,49 @@ function ridge(c: CanvasRenderingContext2D, cw: number, base: number, amp: numbe
 }
 
 export function drawScenery(c: CanvasRenderingContext2D, theme: StackerTheme, cw: number, ch: number, camera: number, now: number, animate: boolean) {
+  const world = worldOf(theme);
+  if (!world) {
+    const art = artOf(theme);
+    if (art) art.sky(c, { cw, ch, camera, now, animate, scenery: theme.scenery });
+    else paintScenery(c, theme, cw, ch, camera, now, animate);
+    return;
+  }
+  // In a full world the scenery is what lies outside: through the windows, the clock glass, over the city.
+  const equipped = theme.scenery !== "default";
+  world.sky(c, {
+    cw,
+    ch,
+    camera,
+    now,
+    animate,
+    scenery: theme.scenery,
+    light: SCENERY_LIGHT[theme.scenery] ?? null,
+    view: equipped ? (g, w, h) => paintScenery(g, theme, w, h, camera, now, animate) : null,
+  });
+}
+
+let prepared = "";
+
+/** Paints what a world or art style shows further up while the browser has time, so that nothing is built during a climb. */
+export function prepareStacker(theme: StackerTheme, cw: number, ch: number, dpr: number) {
+  const key = `${theme.key}|${cw}x${ch}|${dpr}`;
+  if (prepared === key) return;
+  prepared = key;
+  // Pictures land in the caches; the canvas they are drawn on is thrown away.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const c = canvas.getContext("2d");
+  if (!c) return;
+  const next = (step: number) => {
+    if (prepared !== key || step > 9) return;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawScenery(c, theme, cw, ch, step * 160, step, false);
+    idle(() => next(step + 1));
+  };
+  idle(() => next(1));
+}
+
+function paintScenery(c: CanvasRenderingContext2D, theme: StackerTheme, cw: number, ch: number, camera: number, now: number, animate: boolean) {
   const lift = Math.min(1, camera / 2400);
   const t = animate ? now : 0;
   const gradient = (stops: [number, string][]) => {
@@ -1043,68 +1089,6 @@ export function drawScenery(c: CanvasRenderingContext2D, theme: StackerTheme, cw
         [1, mix("#1b2647", "#2c3b66", 0.8)],
       ]);
   }
-  styleSky(c, theme.style, cw, ch, camera);
-}
-
-/** The art style's pass over the sky, so the background matches the blocks. */
-function styleSky(c: CanvasRenderingContext2D, style: StackerStyle, cw: number, ch: number, camera: number) {
-  switch (style) {
-    case "hologram": {
-      c.fillStyle = withAlpha("#050a18", 0.72);
-      c.fillRect(0, 0, cw, ch);
-      c.strokeStyle = withAlpha("#4ff0ff", 0.12);
-      c.lineWidth = 1;
-      c.beginPath();
-      const shift = (camera * 0.2) % 32;
-      for (let x = 0; x <= cw; x += 32) {
-        c.moveTo(x, 0);
-        c.lineTo(x, ch);
-      }
-      for (let y = shift; y <= ch; y += 32) {
-        c.moveTo(0, y);
-        c.lineTo(cw, y);
-      }
-      c.stroke();
-      break;
-    }
-    case "papercraft": {
-      c.fillStyle = withAlpha("#e8d6b4", 0.35);
-      c.fillRect(0, 0, cw, ch);
-      c.strokeStyle = withAlpha("#7a5a3a", 0.08);
-      c.lineWidth = 1;
-      c.beginPath();
-      for (let i = 0; i < 120; i += 1) {
-        const x = rand(i, 31) * cw;
-        const y = rand(i, 32) * ch;
-        c.moveTo(x, y);
-        c.lineTo(x + 6, y + (rand(i, 33) - 0.5) * 4);
-      }
-      c.stroke();
-      break;
-    }
-    case "voxel": {
-      // The sky resolves into big square pixels.
-      c.fillStyle = withAlpha("#000000", 0.05);
-      for (let y = 0; y < ch; y += 24) for (let x = (y / 24) % 2 ? 24 : 0; x < cw; x += 48) c.fillRect(x, y, 24, 24);
-      break;
-    }
-    case "toon": {
-      c.fillStyle = withAlpha("#16121e", 0.07);
-      for (let y = 0, row = 0; y < ch; y += 12, row += 1) for (let x = row % 2 ? 6 : 0; x < cw; x += 12) c.fillRect(x, y, 2, 2);
-      break;
-    }
-    case "low-poly": {
-      for (let i = 0; i < 14; i += 1) {
-        c.fillStyle = withAlpha(i % 2 ? "#ffffff" : "#000000", 0.05);
-        c.beginPath();
-        c.moveTo(rand(i, 41) * cw, rand(i, 42) * ch);
-        c.lineTo(rand(i, 43) * cw, rand(i, 44) * ch);
-        c.lineTo(rand(i, 45) * cw, rand(i, 46) * ch);
-        c.fill();
-      }
-      break;
-    }
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1178,7 +1162,9 @@ function perimeter(r: PerfectRing, k: number, grow = 0): P3 {
 
 const CONFETTI = ["#ff5e7e", "#ffd166", "#4cc9f0", "#7ae582", "#b388ff"];
 
-export function drawPerfect(c: CanvasRenderingContext2D, theme: StackerTheme, ring: PerfectRing, t: number, full: boolean, scale: number) {
+export function drawPerfect(canvas: CanvasRenderingContext2D, theme: StackerTheme, ring: PerfectRing, t: number, full: boolean, scale: number) {
+  // An art style's pen draws the same effect in its technique.
+  const c = artOf(theme)?.pen(canvas) ?? canvas;
   const seed = Math.round(ring.at + ring.delay);
   const ease = 1 - (1 - t) ** 3;
   const thin = 1 / scale;

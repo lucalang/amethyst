@@ -51,6 +51,298 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-25-sudoku-papers",
+    date: "2026-12-25",
+    title: "New papers for Sudoku",
+    intro: "Sudoku stays calm, but everything you can equip for it is redrawn, and the board now answers when you finish something.",
+    icon: "notebook",
+    highlights: [
+      { kind: "improved", feature: "Board themes", text: "All ten are painted sheets with a margin: a newspaper with a masthead, a sea chart, a star map, a chalkboard in an oak frame and more." },
+      { kind: "new", feature: "Finishing touches", text: "A new kind of cosmetic for completing a row, column, box or puzzle: Red Pen, Join the Dots, Tea Break, Carriage Return, Carbon Copy and Abacus." },
+      { kind: "improved", feature: "Highlights", text: "Not just another tint: felt pen, pencil hatching, watercolour, corner marks and other ways to mark a page." },
+      { kind: "new", feature: "Art styles", text: "Letterpress and Pocket Game are new. 8-Bit and Sketchbook are redrawn." },
+      { kind: "new", feature: "Sets", text: "Seven matching looks: Sunday Paper, Tea House, Night Watch, Drafting Table, Schoolroom, Post Room and Homework." },
+    ],
+    details: {
+      new: [
+        {
+          title: "The board answers",
+          body: "Complete a row, a column or a box and its numbers answer one after another, from 1 to 9. A solved puzzle does the same across the whole board before your result appears.",
+          points: [
+            "Six other finishing touches are in the shop. Each has its own ending for a solved puzzle.",
+            "With effects turned down you get the plain version, with effects off the board stays still.",
+          ],
+          where: "Arcade → Sudoku → Shop → Finishing touches",
+          link: { href: "/arcade/sudoku/shop", label: "Open the Sudoku shop" },
+        },
+        {
+          title: "Sets and new pieces",
+          body: "A set costs 20% less than its pieces, and pieces you already own are not charged again.",
+          points: [
+            "Printed & Penned sets the puzzle in type and your own answers in handwriting.",
+            "Two new grids: Stitched Patches and Drafted, whose lines run past the corners.",
+          ],
+        },
+      ],
+      improved: [
+        {
+          title: "Same puzzles, better paper",
+          body: "Rules, times and controls are exactly the same. Everything you had bought or equipped is still yours, in its new version.",
+          points: [
+            "Parchment is now called Sea Chart and Midnight is Star Map. Several highlights have new names too.",
+            "Citrus marks the row and the column in different colours, and Deep Ocean gets paler with every step away from your cell.",
+            "A number with none left to place shows a check mark on its key.",
+          ],
+          where: "Arcade → Sudoku",
+          link: { href: "/arcade/sudoku", label: "Play Sudoku" },
+        },
+      ],
+      fixed: [
+        {
+          title: "Missing lines",
+          body: "Crosshairs and Rounded Boxes left out some of their lines. They are complete now.",
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-25-snake-look",
+    date: "2026-12-25",
+    title: "Snake in the evening courtyard",
+    intro: "Snake moves into a sunny courtyard with flowers all round, and the snake itself is redrawn from nose to tail.",
+    icon: "palette",
+    highlights: [
+      { kind: "improved", feature: "Snake", text: "The standard board is now a paved court in low sun, with a planted border and the shadow of a tree." },
+      { kind: "improved", feature: "The snake", text: "Its eyes follow the nearest fruit, its jaws open as it gets close, and it looks scared in front of a wall." },
+      { kind: "improved", feature: "Fruit and objects", text: "All fifteen fruits, keys, crates, bricks and mines are redrawn in the evening light. Maze walls join up and grow ivy." },
+      { kind: "new", feature: "Sets", text: "Seven matching looks, each with a map, a skin and an eating effect: Candy Shop, Rock Pool, Harvest, Winter Peak, Tea Garden, Volcano and Starlit Desert." },
+      { kind: "new", feature: "New pieces", text: "Two art styles, Clean and Bold and Storybook, and three eating effects: Snow Puff, Leaf Swirl and Ember Burst." },
+      { kind: "improved", feature: "Snake cosmetics", text: "All ten maps have a painted border with its own light and weather, skins follow every bend smoothly, and all ten eating effects are redrawn." },
+      { kind: "improved", feature: "Pixel, Neon and Roman Mosaic", text: "These three art styles are reworked, with frames of their own. Hand-drawn and Clay stay as they were." },
+      { kind: "fixed", feature: "Landmines", text: "The warning stripes stay inside their danger zone." },
+    ],
+    details: {
+      new: [
+        {
+          title: "Snake sets",
+          body: "Buy a whole set at once, or only the pieces you like.",
+          points: [
+            "A set costs 20% less than its pieces. Pieces you already own are not charged again.",
+            "One button puts the whole set on. Every piece also goes with anything else, in any art style.",
+          ],
+          where: "Arcade → Snake → Shop → Sets",
+          link: { href: "/arcade/snake/shop", label: "Open the Snake shop" },
+        },
+      ],
+      improved: [
+        {
+          title: "Same game, new picture",
+          body: "Rules, speed, board sizes and controls are exactly the same, so your records still count.",
+          points: [
+            "Swallowed fruit moves down the body as a bulge, bites splash juice and a crash leaves the snake seeing stars.",
+            "Everything you had bought or equipped is still yours, in its new version.",
+            "Walls and rocks are made of what the map has: snow on the peaks, gumdrops in Candy Land, glowing basalt by the lava.",
+            "With effects turned down, the leaf shadows hold still.",
+          ],
+          where: "Arcade → Snake",
+          link: { href: "/arcade/snake", label: "Play Snake" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-24-flutter-look",
+    date: "2026-12-24",
+    title: "Flutter in evening light",
+    intro: "Flutter is redrawn from the ground to the clouds, with a new bird, and nearly every cosmetic in its shop is redrawn to match.",
+    icon: "palette",
+    highlights: [
+      { kind: "improved", feature: "Flutter", text: "A new standard look with deep landscapes and glowing crystals. Day, sunset, night, storm and space each have a land of their own." },
+      { kind: "new", feature: "Robin", text: "The new standard bird beats its wings, looks scared when a pillar gets close and blinks now and then." },
+      { kind: "new", feature: "Sets", text: "Seven matching looks, painted down to single stones and petals, each with a landscape, pillars, a flyer and a trail: Moonlit Garden, Deep Reef, Haunted Manor, Clockwork City, Sakura Festival, Dragon Peak and Ink Mountains." },
+      { kind: "new", feature: "New pieces", text: "Five landscapes, six flyers, five trails and four pillar skins join the shop." },
+      { kind: "new", feature: "Art styles", text: "Travel Poster, Cartoon and Ink Scroll redraw the whole flight, together with everything else you have equipped." },
+      { kind: "improved", feature: "Flutter cosmetics", text: "All flyers, trails, pillars and landscapes are redrawn. Every landscape now changes with the five places." },
+    ],
+    details: {
+      new: [
+        {
+          title: "How sets work",
+          body: "Buy a whole set at once, or only the pieces you like.",
+          points: [
+            "A set costs 20% less than its pieces. Pieces you already own are not charged again.",
+            "One button puts the whole set on. Every piece also goes with anything else, in any art style.",
+            "Sets take the place of the three Flutter worlds, which could not be combined with your other cosmetics.",
+          ],
+          where: "Arcade → Flutter → Shop → Sets",
+          link: { href: "/arcade/flutter/shop", label: "Open the Flutter shop" },
+        },
+      ],
+      improved: [
+        {
+          title: "Same game, new picture",
+          body: "The rules, the gaps, the hitbox and the Daily course are exactly the same, so your records still count.",
+          points: [
+            "Everything you had bought or equipped is still yours and only looks better.",
+            "Some items have a new name that fits their new picture. Desert Mesa is now Desert Pyramids, for example, and Outer Space is now Moon Station.",
+            "With effects turned down, the scenery holds still.",
+          ],
+          where: "Arcade → Flutter → Shop",
+          link: { href: "/arcade/flutter/shop", label: "Open the Flutter shop" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-24-2048-cosmetics",
+    date: "2026-12-24",
+    title: "Every 2048 cosmetic, redone",
+    intro: "Tile sets were mostly colors and merge effects looked alike. Now each one has its own pictures or its own movement, and four new ones join the shop.",
+    icon: "palette",
+    highlights: [
+      { kind: "new", feature: "2048 tiles", text: "Precious climbs from stone and metal to cut gems. Glazed Ceramic has its numbers pressed into the clay." },
+      { kind: "new", feature: "2048 boards", text: "The Velvet Tray and the Walnut Tray have a carved place for every tile, on every board size." },
+      { kind: "improved", feature: "2048 tiles and boards", text: "All ten tile sets and all ten boards are repainted. Every number has its own picture." },
+      { kind: "improved", feature: "Merge effects", text: "All ten are new: tiles slam down, flip over, glow like hot metal or push their neighbors away." },
+      { kind: "improved", feature: "Number fonts", text: "Digits are much bigger and sit in the middle of the tile. The Wooden art style is now real wood." },
+    ],
+    details: {
+      new: [
+        {
+          title: "What you own stays yours",
+          body: "Everything you had bought or equipped is still there under the same name and only looks better.",
+          points: ["Tiles, boards, fonts, merge effects and art styles can all be combined.", "With effects turned down, the boards hold still and merges stay calm."],
+          where: "Arcade → 2048 → Shop",
+          link: { href: "/arcade/2048/shop", label: "Open the 2048 shop" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-24-2048-look",
+    date: "2026-12-24",
+    title: "A new look and feel for 2048",
+    intro: "2048 is redrawn: flat, bold tiles with a new color for every number, and moves that feel like they have weight.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "improved", feature: "2048", text: "Every number has its own color, and the digits fill the whole tile." },
+      { kind: "improved", feature: "2048", text: "Tiles follow your finger or mouse while you swipe. Drag back to cancel the move." },
+      { kind: "improved", feature: "2048", text: "Merges hit harder the bigger the number. New biggest tiles, reaching 2048 and a full board each get their own moment." },
+      { kind: "new", feature: "2048", text: "A row under the board shows the tiles you have reached and what comes next." },
+    ],
+    details: {
+      new: [
+        {
+          title: "If you liked the old look",
+          body: "The beige tiles and board are now an art style called Classic. If you already had an account, you own it for free.",
+          points: ["Rules, boards, scores and saved games are the same.", "Your equipped tiles, boards, fonts, merge effects and styles stay equipped."],
+          where: "Arcade → 2048 → Shop → Art styles",
+          link: { href: "/arcade/2048/shop", label: "Open the 2048 shop" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-24-art-styles",
+    date: "2026-12-24",
+    title: "New art styles, and Worlds",
+    intro: "Many art styles were little more than a filter. Now a style redraws everything on screen in its own technique, and whatever else you have equipped stays.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "new", feature: "Gem Chase", text: "Soft Clay, Roman Mosaic and Art Deco are new. Pixel, Chalkboard and Rubber Hose are redrawn." },
+      { kind: "new", feature: "Flutter", text: "Soft Clay, Stained Glass and Ukiyo-e Woodblock are new. 8-Bit and Pop Art are redrawn." },
+      { kind: "new", feature: "Space Blaster", text: "Neon Tubes, Hand-drawn and Pulp Cover are new. Pixel and Comic Book are redrawn." },
+      { kind: "new", feature: "Tower Stacker", text: "Hand-drawn, Carved Wood and Bauhaus Poster are new. Voxel and Toon Ink are redrawn." },
+      { kind: "improved", feature: "Fruit Slice", text: "Cartoon, Pixel, Watercolor and Neon Sign are redrawn." },
+      { kind: "improved", feature: "Snake", text: "Pixel, Neon and Roman Mosaic are redrawn. Hand-drawn and Clay stay as they were." },
+      { kind: "improved", feature: "2048", text: "Retro, Candy and Glass are redrawn." },
+      { kind: "improved", feature: "Front Wars", text: "All five styles redraw the land, sea, buildings and attacks." },
+      { kind: "improved", feature: "The Descent", text: "All five styles redraw the scenery, lanterns and panels." },
+      { kind: "improved", feature: "Who Am I", text: "All five styles redraw the panels, portraits and log." },
+      { kind: "improved", feature: "Guess The", text: "All five styles redraw the cards and panels. Flags and pictures are never changed." },
+      { kind: "new", feature: "Worlds", text: "A new shop section with 8 whole places to play in, from an old library to a deep-sea trench." },
+    ],
+    details: {
+      new: [
+        {
+          title: "If you owned a style that was replaced",
+          body: "You own the new one now, at no cost. If it was equipped, the new one is equipped.",
+          points: [
+            "Rules, sizes, speed and scoring are the same.",
+            "Skins, trails, skies and effects keep their shape and color in every style.",
+          ],
+          where: "Arcade → a game → Shop",
+          link: { href: "/arcade", label: "Open the Arcade" },
+        },
+        {
+          title: "Worlds",
+          body: "A world is a whole place with its own scenery and figures, so it takes over from the art style and most other looks while it is equipped.",
+          points: [
+            "Tower Stacker: Old Library, Clockwork and High-Rise.",
+            "Space Blaster: Star Atlas, Deep Dive and Sky Ace.",
+            "Gem Chase: Torchlit Tomb and Crystal Mine.",
+          ],
+          where: "Arcade → a game → Shop → Worlds",
+          link: { href: "/arcade", label: "Open the Arcade" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-23-puzzle-styles",
+    date: "2026-12-23",
+    title: "Eight new styles for the puzzle games",
+    intro: "Zip, Patches, Tango and Queens shared the same Pixel and Frosted Glass styles. Now each game has two of its own instead.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "new", feature: "Zip", text: "Circuit Board runs your path as a copper trace between solder pads. Raked Sand draws it into a sand garden between smooth stones." },
+      { kind: "new", feature: "Patches", text: "Farmland turns your patches into fields seen from the air. Marquetry lays them as thin wood veneers in a walnut frame." },
+      { kind: "new", feature: "Tango", text: "Day & Night makes every square a small window with a bright or a starry sky. Coin Cabinet holds struck gold suns and silver moons." },
+      { kind: "new", feature: "Queens", text: "Kingdom Map draws every region as a land of its own. Jewel Box pads them in velvet between gold dividers." },
+    ],
+    details: {
+      new: [
+        {
+          title: "If you owned Pixel or Frosted Glass",
+          body: "You own its replacement now, at no cost. If it was equipped, the new one is equipped.",
+          points: [
+            "Sketchbook, Soft Clay, Ukiyo-e Woodblock and each game's own style are unchanged.",
+            "Your colors, symbols, markers and crowns still apply.",
+          ],
+          where: "Arcade → Zip, Patches, Tango or Queens → Shop",
+          link: { href: "/arcade", label: "Open the Arcade" },
+        },
+      ],
+    },
+  },
+  {
+    id: "2026-12-23-sudoku-boards",
+    date: "2026-12-23",
+    title: "Three new Sudoku boards",
+    intro: "Three of Sudoku's art styles mostly changed the lettering. In their place are three boards built from real pieces.",
+    icon: "sparkles",
+    highlights: [
+      { kind: "new", feature: "Station Board", text: "An old departure board: every number sits on split flaps that flip when you enter it. It replaces LED Lightboard." },
+      { kind: "new", feature: "Wooden Tray", text: "Engraved maple tiles in a walnut tray, with your own numbers on cherry tiles. It replaces Swiss Poster." },
+      { kind: "new", feature: "Painted Tiles", text: "Glazed white tiles whose painted corners join into flowers across the board. It replaces Carved Stone." },
+    ],
+    details: {
+      new: [
+        {
+          title: "If you owned one of the old three",
+          body: "You own its replacement now, at no cost. If it was equipped, the new one is equipped.",
+          points: [
+            "Your theme tints the wood, glaze and cards, and your font and highlights still apply. Line styles from Grids are mostly covered by the pieces.",
+            "8-Bit, Sketchbook and the standard board are unchanged.",
+            "With animations off, the flaps don't flip.",
+          ],
+          where: "Arcade → Sudoku → Shop",
+          link: { href: "/arcade/sudoku", label: "Play Sudoku" },
+        },
+      ],
+    },
+  },
+  {
     id: "2026-12-23-artwork-frames",
     date: "2026-12-23",
     title: "Artwork frames, remade",
@@ -68,8 +360,8 @@ const RELEASES: readonly Release[] = [
           title: "New artwork frames",
           body: "You keep every frame you own, and your covers keep the frame you gave them. They simply look new.",
           points: [
-            "Your covers keep their full size, or very nearly. Where flowers or tentacles hang below, the title moves down a little.",
-            "Search for a show to find its frames: type Devilman, Bleach or Tokyo Ghoul in any frame search. Each frame's description names its story too.",
+            "All covers in a collection have the same full size, framed or not. Neighbouring frames may grow into each other.",
+            "Search for a show to find its frames and themes, in every cosmetics search. The Japanese title, a short name or a main character works too, such as Jojos, Gotoubun or Kaneki, and a small typo is fine.",
             "Portrait and square covers have their own version of every frame.",
             "Frames with lights glow softly. With reduced or no animations they stay still.",
             "The collection showcase film uses the new frames too.",

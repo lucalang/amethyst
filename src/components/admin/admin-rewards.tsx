@@ -8,6 +8,8 @@ import { achievementDefinition, type AchievementGroup } from "@/lib/achievements
 import { GAME_SHOPS, SHOP_GAMES } from "@/lib/game-cosmetics";
 import { DAILY_EARNING_LIMIT, LIMITS, lootLimit, type CatalogAchievement, type CatalogBooster, type CatalogCase, type CatalogItem, type CodeConfig, type LootGrant } from "@/lib/vault-admin";
 import { boosterLook } from "@/lib/boosters";
+import { catalogMatcher } from "@/lib/catalog-search";
+import { describeItem } from "@/lib/inventory";
 import { lootCaseInfo } from "@/lib/lootboxes";
 import type { TokenShape, TokenSpec } from "./admin-scene";
 import { useStage } from "./admin-stage";
@@ -285,19 +287,19 @@ function CosmeticPicker({ value, onChange, context, idPrefix }: EditorProps) {
     () =>
       context.catalog.items.map((item) => {
         const info = rewardInfo(item.id);
-        return { item, info, haystack: `${info.name} ${item.id} ${kindLabel(info)} ${item.category ?? ""}`.toLowerCase() };
+        return { item, info, text: [info.name, item.id, kindLabel(info), item.category, describeItem(item.id)?.description] };
       }),
     [context.catalog.items],
   );
   const selected = new Set(value.items);
-  const terms = deferred.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const match = catalogMatcher(deferred);
   const matches = entries.filter(
-    ({ item, haystack }) =>
+    ({ item, text }) =>
       (kind === "all" || item.kind === kind) &&
       (source === "all" || item.source === source) &&
       (game === "all" || item.game === game) &&
       (!onlySelected || selected.has(item.id)) &&
-      terms.every((term) => haystack.includes(term)),
+      (match?.(...text) ?? true),
   );
   const full = value.items.length >= LIMITS.items;
   const filter = (apply: () => void) => {

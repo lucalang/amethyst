@@ -590,7 +590,7 @@ function DuelGame({ wager, initial, stake }: { wager: string; initial: WhoAmISta
                 </Button>
               </ResultBanner>
             ) : state.strikes.you > 0 ? (
-              <p role="alert" className="rounded-lg border border-amber-400/60 bg-amber-400/10 px-3 py-2 text-sm">
+              <p role="alert" className="wai-note rounded-lg border border-amber-400/60 bg-amber-400/10 px-3 py-2 text-sm">
                 You missed a move. Miss another in a row and you lose this round.
               </p>
             ) : null
@@ -816,7 +816,7 @@ function ConsentPanel({ state, busy, onConsent, compact = false }: { state: WhoA
   );
   if (compact) {
     return (
-      <details className="rounded-xl border border-border bg-surface/40 p-3">
+      <details className="wai-note rounded-xl border border-border bg-surface/40 p-3">
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
           <MessageSquareWarning aria-hidden className="size-4 text-amber-400" />
           Chat questions: {state.custom.enabled ? "on" : "off"}

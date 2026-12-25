@@ -13,14 +13,6 @@ import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { fitWorld, observeCanvas, random, startLoop, withAlpha, type CanvasSize } from "./engine";
 import {
   PIXEL_UNIT,
-  drawBackdrop,
-  drawBackdropMotion,
-  drawBlade,
-  drawBomb,
-  drawFruit,
-  drawHalf,
-  drawJuice,
-  drawSplats,
   fruitTheme,
   juiceBurst,
   makeSplat,
@@ -30,6 +22,7 @@ import {
   type JuiceParticle,
   type JuiceSplat,
 } from "./fruit-look";
+import { drawBackdrop, drawBackdropMotion, drawBlade, drawBomb, drawFruit, drawHalf, drawJuice, drawSplats, onPaper, warmFruit } from "./fruit-styles";
 import { GameOverlay, GameShell, Stat, sendAchievementEvent, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import { GAME_PALETTES } from "./palettes";
 import type { SoundName } from "./sound";
@@ -103,6 +96,9 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
   // Pixel art renders the playfield into a small buffer and scales it up without smoothing.
   const pixelCanvas = document.createElement("canvas");
   const colors = GAME_PALETTES["fruit-slice"];
+  /** Pictures the art style still has to paint, a few per frame, and what they are for. */
+  let unpainted: (() => void)[] = [];
+  let paintedFor = "";
 
   let size: CanvasSize = { width: 1, height: 1, dpr: 1 };
   let width = 800;
@@ -445,11 +441,17 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
       buffer.imageSmoothingEnabled = false;
     }
 
+    if (paintedFor !== `${theme.key}@${scale}`) {
+      paintedFor = `${theme.key}@${scale}`;
+      unpainted = warmFruit(theme, KINDS, scale);
+    }
+    for (const until = now + 4; unpainted.length && performance.now() < until; ) unpainted.shift()?.();
+
     drawBackdrop(ctx, theme, width, HEIGHT, scale);
     if (animate) drawBackdropMotion(ctx, theme, width, HEIGHT, now);
 
     // Juice on the board, faint and short-lived so it never hides what's flying.
-    drawSplats(ctx, splats, theme);
+    drawSplats(ctx, splats, theme, scale);
 
     for (const half of halves) {
       ctx.save();
@@ -459,7 +461,7 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
       ctx.restore();
     }
 
-    drawJuice(ctx, particles, theme);
+    drawJuice(ctx, particles, theme, scale);
 
     // Whole fruit and bombs above every effect, so hazards stay readable.
     for (const flyer of flyers) {
@@ -470,7 +472,7 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
         ctx.rotate(flyer.pangle + (flyer.angle - flyer.pangle) * a);
         drawFruit(ctx, flyer.kind, theme, scale);
       } else {
-        drawBomb(ctx, theme, now, animate);
+        drawBomb(ctx, theme, now, animate, scale);
       }
       ctx.restore();
     }
@@ -489,14 +491,21 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
     for (const popup of popups) {
       screen.font = `700 ${popup.size}px ui-sans-serif, system-ui, sans-serif`;
       screen.fillStyle = withAlpha(popup.color, Math.min(1, popup.life * 1.6));
+      if (onPaper(theme)) {
+        screen.strokeStyle = withAlpha("#2b2233", Math.min(1, popup.life * 1.6));
+        screen.lineWidth = 4;
+        screen.lineJoin = "round";
+        screen.strokeText(popup.text, popup.x, popup.y - (effects === "off" ? 0 : (1 - popup.life) * 26));
+      }
       screen.fillText(popup.text, popup.x, popup.y - (effects === "off" ? 0 : (1 - popup.life) * 26));
     }
 
     const r = rules();
+    const quiet = onPaper(theme) ? withAlpha("#2b2233", 0.5) : null;
     if (r.misses) {
       for (let i = 0; i < MAX_MISSES; i += 1) {
         const x = width - 28 - (MAX_MISSES - 1 - i) * 30;
-        screen.strokeStyle = i < misses ? "#ff5a5a" : withAlpha(colors.foreground, 0.22);
+        screen.strokeStyle = i < misses ? (quiet ? "#c81e2c" : "#ff5a5a") : (quiet ?? withAlpha(colors.foreground, 0.22));
         screen.lineWidth = 5;
         screen.lineCap = "round";
         screen.beginPath();
@@ -509,7 +518,7 @@ function createFruit(canvas: HTMLCanvasElement, hooks: Hooks) {
     } else if (r.duration !== null) {
       // Time left as a slim bar along the top edge; it warms up in the last ten seconds.
       const left = Math.max(0, 1 - time / r.duration);
-      screen.fillStyle = withAlpha(colors.foreground, 0.12);
+      screen.fillStyle = quiet ?? withAlpha(colors.foreground, 0.12);
       screen.fillRect(16, 12, width - 32, 5);
       screen.fillStyle = r.duration - time < 10_000 ? colors.accent2 : colors.accent;
       screen.fillRect(16, 12, (width - 32) * left, 5);

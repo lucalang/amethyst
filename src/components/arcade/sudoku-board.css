@@ -1,0 +1,1134 @@
+/*
+ * The Sudoku board. Themes set paper and ink, grid styles set lines, highlights set how cells are marked
+ * and art styles set the way it is all drawn, so any four of them work together.
+ *   --sdk-m    margin between the board's edge and the grid
+ *   --sdk-ink  one image that marks a cell (row, column, box, same number, selected); every style paints it
+ *   --d        how far a marked cell is from the selected one, 0 to 8 (set by the board)
+ */
+.sdk {
+  --sdk-paper: color-mix(in oklab, var(--surface) 70%, transparent);
+  --sdk-frame: color-mix(in oklab, var(--foreground) 45%, transparent);
+  --sdk-line: color-mix(in oklab, var(--foreground) 20%, transparent);
+  --sdk-box: color-mix(in oklab, var(--foreground) 50%, transparent);
+  --sdk-given: var(--foreground);
+  --sdk-user: var(--amethyst);
+  --sdk-pencil: var(--muted-foreground);
+  --sdk-bad: var(--destructive);
+  --sdk-hl: var(--amethyst);
+  --sdk-peer: color-mix(in oklab, var(--sdk-hl) 10%, transparent);
+  --sdk-same: color-mix(in oklab, var(--sdk-hl) 20%, transparent);
+  --sdk-sel: color-mix(in oklab, var(--sdk-hl) 30%, transparent);
+  --sdk-ring: var(--sdk-hl);
+  --sdk-ring-w: 2px;
+  --sdk-mark: var(--sdk-ring);
+  --sdk-tint: color-mix(in oklab, var(--sdk-given) 7%, transparent);
+  --sdk-m: 0px;
+  --sdk-edge-w: 2px;
+  --sdk-edge: var(--sdk-edge-w) solid var(--sdk-frame);
+  --sdk-n: 3;
+  isolation: isolate;
+  border: var(--sdk-edge);
+  border-radius: 0.75rem;
+  background-color: var(--sdk-paper);
+}
+.sdk[data-size="mini"] { --sdk-n: 2; }
+.sdk[data-size="xxl"] { --sdk-n: 4; }
+.sdk-cell {
+  --sdk-state: transparent;
+  --sdk-ink: linear-gradient(var(--sdk-state), var(--sdk-state));
+  isolation: isolate;
+  font-size: calc(5cqi * var(--sdk-k, 1));
+  font-weight: 500;
+  color: var(--sdk-user);
+  text-shadow: var(--sdk-glow, none);
+}
+.sdk-cell::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--sdk-ink);
+}
+.sdk-cell[data-r="cell"] {
+  border-right: 1px solid var(--sdk-line);
+}
+.sdk-cell[data-r="box"] {
+  border-right: 2px solid var(--sdk-box);
+}
+.sdk-cell[data-b="cell"] {
+  border-bottom: 1px solid var(--sdk-line);
+}
+.sdk-cell[data-b="box"] {
+  border-bottom: 2px solid var(--sdk-box);
+}
+.sdk-cell[data-given] {
+  font-weight: 700;
+  color: var(--sdk-given);
+}
+.sdk-cell[data-peer] {
+  --sdk-state: var(--sdk-peer);
+}
+.sdk-cell[data-same] {
+  --sdk-state: var(--sdk-same);
+}
+/* Wavy underline: conflicts don't rely on color alone. */
+.sdk-cell[data-bad] {
+  --sdk-state: color-mix(in oklab, var(--sdk-bad) 18%, transparent);
+  color: var(--sdk-bad);
+  text-decoration: underline wavy 0.35cqi;
+  text-underline-offset: 0.7cqi;
+}
+.sdk-cell[data-sel] {
+  --sdk-state: var(--sdk-sel);
+}
+.sdk-cell[data-sel]::before {
+  box-shadow: inset 0 0 0 var(--sdk-ring-w) var(--sdk-ring);
+}
+/* A number you write settles onto the paper. */
+.sdk-digit {
+  display: block;
+}
+.sdk:not([data-effects="off"]) .sdk-cell:not([data-given]) > .sdk-digit {
+  animation: sdk-write 160ms ease-out;
+}
+@keyframes sdk-write {
+  from {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+.sdk-notes {
+  font-size: calc(1.65cqi * var(--sdk-k, 1));
+  font-weight: 500;
+  color: var(--sdk-pencil);
+}
+.sdk-notes [data-hit] {
+  font-weight: 700;
+  color: var(--sdk-mark);
+}
+.sdk[data-size="mini"] .sdk-cell { font-size: calc(9cqi * var(--sdk-k, 1)); }
+.sdk[data-size="mini"] .sdk-notes { font-size: calc(3cqi * var(--sdk-k, 1)); }
+.sdk[data-size="xxl"] .sdk-cell { font-size: calc(2.8cqi * var(--sdk-k, 1)); }
+.sdk[data-size="xxl"] .sdk-notes { font-size: calc(1.25cqi * var(--sdk-k, 1)); padding: 0; }
+.sdk-viewport-xxl { overflow-x: auto; overscroll-behavior-x: contain; }
+.sdk-viewport-xxl .sdk-stage-xxl {
+  width: max(100%, 48rem);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+}
+@media (width < 48rem) {
+  .sdk-viewport-xxl { max-height: 55dvh; overflow: auto; }
+}
+
+/* Themes: a painted sheet with a margin. The art is faint inside the grid and clear around it. */
+.sdk[data-theme]:not([data-style="stone"], [data-style="lightboard"], [data-style="swiss"], [data-style="pocket"]) {
+  --sdk-m: 3.6cqi;
+  padding: var(--sdk-m);
+  border: 0;
+  border-radius: 0.8cqi;
+  background: var(--sdk-paper) var(--sdk-art) center / 100% 100%;
+}
+.sdk[data-theme]:not([data-style="stone"], [data-style="lightboard"], [data-style="swiss"], [data-style="pocket"])::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--sdk-m) - var(--sdk-edge-w));
+  border: var(--sdk-edge);
+  pointer-events: none;
+}
+/* Without a highlight equipped, cells are marked in a colour from the paper. */
+.sdk[data-theme="newspaper"]:not([data-highlight]) { --sdk-hl: #2b4c7e; }
+.sdk[data-theme="notebook"]:not([data-highlight]) { --sdk-hl: #1d4ed8; }
+.sdk[data-theme="parchment"]:not([data-highlight]) { --sdk-hl: #b0601c; }
+.sdk[data-theme="blueprint"]:not([data-highlight]) { --sdk-hl: #ffe08a; }
+.sdk[data-theme="midnight"]:not([data-highlight]) { --sdk-hl: #f3d98b; }
+.sdk[data-theme="sakura"]:not([data-highlight]) { --sdk-hl: #d8487f; }
+.sdk[data-theme="chalkboard"]:not([data-highlight]) { --sdk-hl: #ffe39a; }
+.sdk[data-theme="washi"]:not([data-highlight]) { --sdk-hl: #3b5a9a; }
+.sdk[data-theme="kraft"]:not([data-highlight]) { --sdk-hl: #8a3a12; }
+.sdk[data-theme="neon-grid"]:not([data-highlight]) { --sdk-hl: #ff5fd8; }
+.sdk[data-theme="newspaper"] {
+  --sdk-paper: #e4e0d6;
+  --sdk-frame: #222;
+  --sdk-line: rgb(0 0 0 / 0.32);
+  --sdk-box: #222;
+  --sdk-given: #1a1a1a;
+  --sdk-user: #2b4c7e;
+  --sdk-pencil: #5f5f5f;
+  --sdk-bad: #b3261e;
+  --sdk-art: url("/cosmetics/sudoku/newspaper-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/newspaper-px-1.webp");
+}
+.sdk[data-theme="notebook"] {
+  --sdk-paper: #fdfdf8;
+  --sdk-frame: #33415c;
+  --sdk-line: rgb(30 60 120 / 0.34);
+  --sdk-box: #33415c;
+  --sdk-given: #222b38;
+  --sdk-user: #1d4ed8;
+  --sdk-pencil: #6b7280;
+  --sdk-bad: #c62828;
+  --sdk-art: url("/cosmetics/sudoku/notebook-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/notebook-px-1.webp");
+}
+.sdk[data-theme="parchment"] {
+  --sdk-paper: #ecd9b0;
+  --sdk-frame: #5a3d1e;
+  --sdk-line: rgb(90 60 20 / 0.36);
+  --sdk-box: #5a3d1e;
+  --sdk-given: #4a3218;
+  --sdk-user: #8b3a1a;
+  --sdk-pencil: #6d5232;
+  --sdk-bad: #b0281a;
+  --sdk-art: url("/cosmetics/sudoku/parchment-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/parchment-px-1.webp");
+}
+.sdk[data-theme="blueprint"] {
+  --sdk-paper: #1b4b8a;
+  --sdk-frame: #ffffff;
+  --sdk-line: rgb(255 255 255 / 0.35);
+  --sdk-box: #ffffff;
+  --sdk-given: #ffffff;
+  --sdk-user: #ffe08a;
+  --sdk-pencil: rgb(220 235 255 / 0.85);
+  --sdk-bad: #ff9e9e;
+  --sdk-art: url("/cosmetics/sudoku/blueprint-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/blueprint-px-1.webp");
+}
+.sdk[data-theme="midnight"] {
+  --sdk-paper: #121a3b;
+  --sdk-frame: rgb(243 217 139 / 0.7);
+  --sdk-line: rgb(243 217 139 / 0.24);
+  --sdk-box: rgb(243 217 139 / 0.6);
+  --sdk-given: #f3d98b;
+  --sdk-user: #9fc3ff;
+  --sdk-pencil: #a3abcf;
+  --sdk-bad: #ff8a80;
+  --sdk-art: url("/cosmetics/sudoku/midnight-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/midnight-px-1.webp");
+}
+.sdk[data-theme="sakura"] {
+  --sdk-paper: #fbecef;
+  --sdk-frame: #a35d78;
+  --sdk-line: rgb(160 80 110 / 0.22);
+  --sdk-box: #a35d78;
+  --sdk-given: #5b2a3c;
+  --sdk-user: #c2185b;
+  --sdk-pencil: #8f5d70;
+  --sdk-bad: #b71c1c;
+  --sdk-art: url("/cosmetics/sudoku/sakura-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/sakura-px-1.webp");
+}
+.sdk[data-theme="chalkboard"] {
+  --sdk-paper: #2c4838;
+  --sdk-frame: rgb(255 255 255 / 0.75);
+  --sdk-line: rgb(255 255 255 / 0.22);
+  --sdk-box: rgb(255 255 255 / 0.7);
+  --sdk-given: #f4f4ef;
+  --sdk-user: #ffe39a;
+  --sdk-pencil: rgb(240 240 230 / 0.75);
+  --sdk-bad: #ff9e9e;
+  --sdk-glow: 0 0 0.3cqi rgb(255 255 255 / 0.35);
+  --sdk-art: url("/cosmetics/sudoku/chalkboard-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/chalkboard-px-1.webp");
+}
+.sdk[data-theme="washi"] {
+  --sdk-paper: #f4efe1;
+  --sdk-frame: #2a2a33;
+  --sdk-line: rgb(40 40 55 / 0.2);
+  --sdk-box: #2a2a33;
+  --sdk-given: #1c1c26;
+  --sdk-user: #2c4a8a;
+  --sdk-pencil: #6a6670;
+  --sdk-bad: #b3261e;
+  --sdk-art: url("/cosmetics/sudoku/washi-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/washi-px-1.webp");
+}
+.sdk[data-theme="kraft"] {
+  --sdk-paper: #c79b69;
+  --sdk-frame: #4a3018;
+  --sdk-line: rgb(60 32 10 / 0.36);
+  --sdk-box: #3a2410;
+  --sdk-given: #1e130a;
+  --sdk-user: #7a1e12;
+  --sdk-pencil: #4e3420;
+  --sdk-bad: #9a1408;
+  --sdk-art: url("/cosmetics/sudoku/kraft-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/kraft-px-1.webp");
+}
+.sdk[data-theme="neon-grid"] {
+  --sdk-paper: #0b0914;
+  --sdk-frame: #3ce6ff;
+  --sdk-line: rgb(60 230 255 / 0.28);
+  --sdk-box: #3ce6ff;
+  --sdk-given: #e8fcff;
+  --sdk-user: #ff7ae2;
+  --sdk-pencil: rgb(160 230 255 / 0.75);
+  --sdk-bad: #ff6b6b;
+  --sdk-glow: 0 0 0.6cqi currentColor;
+  --sdk-art: url("/cosmetics/sudoku/neon-grid-1.webp");
+  --sdk-art-px: url("/cosmetics/sudoku/neon-grid-px-1.webp");
+}
+.sdk[data-theme="newspaper"]:not([data-font]) {
+  font-family: var(--font-literata), Georgia, serif;
+}
+.sdk[data-theme="washi"]:not([data-font]) {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+.sdk[data-theme="chalkboard"]:not([data-font]) {
+  font-family: var(--font-patrick-hand), cursive;
+  --sdk-k: 1.15;
+}
+/* Stamped ink: a little uneven. */
+.sdk[data-theme="kraft"] .sdk-cell[data-given] {
+  text-shadow: 0.08cqi 0.1cqi 0 rgb(30 19 10 / 0.35);
+}
+.sdk[data-theme="neon-grid"]::before {
+  box-shadow: 0 0 1.1cqi rgb(60 230 255 / 0.5), inset 0 0 1.1cqi rgb(60 230 255 / 0.3);
+}
+
+/* Fonts. */
+.sdk[data-font="book-serif"] {
+  font-family: var(--font-literata), Georgia, serif;
+}
+.sdk[data-font="rounded"] {
+  font-family: var(--font-fredoka), ui-rounded, sans-serif;
+}
+.sdk[data-font="code-mono"] {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+}
+.sdk[data-font="typewriter"] {
+  font-family: var(--font-special-elite), "Courier New", monospace;
+}
+.sdk[data-font="pencil-print"] {
+  font-family: var(--font-patrick-hand), cursive;
+  --sdk-k: 1.15;
+}
+.sdk[data-font="elegant"] {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+.sdk[data-font="terminal"] {
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  --sdk-k: 1.35;
+}
+
+.sdk[data-font="margin-notes"] {
+  font-family: var(--font-caveat), cursive;
+  --sdk-k: 1.3;
+}
+.sdk[data-font="signboard"] {
+  font-family: var(--font-bungee), sans-serif;
+  --sdk-k: 0.85;
+}
+.sdk[data-font="engraved"] {
+  font-family: var(--font-cinzel), Georgia, serif;
+  --sdk-k: 0.95;
+}
+
+/* Printed & Penned: the puzzle is set in type, your answers are in handwriting. */
+.sdk[data-font="penned"] {
+  font-family: var(--font-literata), Georgia, serif;
+}
+.sdk[data-font="penned"] .sdk-cell:not([data-given]) {
+  font-family: var(--font-caveat), cursive;
+  font-weight: 700;
+  --sdk-k: 1.34;
+}
+
+/* Grids. Lines that run across the whole board are drawn on .sdk::after, one tile per box. */
+.sdk:is([data-grid="double"], [data-grid="ridges"], [data-grid="stitched"], [data-grid="drafted"])::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: var(--sdk-m);
+  pointer-events: none;
+}
+.sdk[data-grid="dotted"] {
+  --sdk-dots: radial-gradient(circle, color-mix(in oklab, var(--sdk-box) 85%, transparent) 0.2cqi, transparent 0.26cqi);
+}
+.sdk[data-grid="dotted"] .sdk-cell:is([data-r="cell"], [data-b="cell"]) {
+  border-color: transparent;
+}
+.sdk[data-grid="dotted"] .sdk-cell[data-r="box"] {
+  border-right-color: var(--sdk-box);
+}
+.sdk[data-grid="dotted"] .sdk-cell[data-b="box"] {
+  border-bottom-color: var(--sdk-box);
+}
+.sdk[data-grid="dotted"] .sdk-cell[data-r="cell"] {
+  background: var(--sdk-dots) 100% 0 / 0.6cqi 14.2857% repeat-y;
+}
+.sdk[data-grid="dotted"] .sdk-cell[data-b="cell"] {
+  background: var(--sdk-dots) 0 100% / 14.2857% 0.6cqi repeat-x;
+}
+.sdk[data-grid="dotted"] .sdk-cell[data-r="cell"][data-b="cell"] {
+  background: var(--sdk-dots) 100% 0 / 0.6cqi 14.2857% repeat-y, var(--sdk-dots) 0 100% / 14.2857% 0.6cqi repeat-x;
+}
+.sdk[data-grid="bold-boxes"] {
+  --sdk-edge-w: 4px;
+  --sdk-line: color-mix(in oklab, var(--sdk-given) 14%, transparent);
+}
+.sdk[data-grid="bold-boxes"] .sdk-cell[data-r="box"] {
+  border-right-width: 4px;
+}
+.sdk[data-grid="bold-boxes"] .sdk-cell[data-b="box"] {
+  border-bottom-width: 4px;
+}
+.sdk[data-grid="checker"] .sdk-cell[data-alt] {
+  background-image: linear-gradient(var(--sdk-tint), var(--sdk-tint));
+}
+/* Double Rule: a small diamond is set where the rules cross. */
+.sdk[data-grid="double"] {
+  --sdk-edge-w: 5px;
+  --sdk-edge: 5px double var(--sdk-frame);
+}
+.sdk[data-grid="double"] .sdk-cell[data-r="box"] {
+  border-right: 5px double var(--sdk-box);
+}
+.sdk[data-grid="double"] .sdk-cell[data-b="box"] {
+  border-bottom: 5px double var(--sdk-box);
+}
+.sdk[data-grid="double"]::after {
+  --sdk-set: var(--sdk-frame) 0.95cqi, transparent 1cqi;
+  inset: calc(var(--sdk-m) - 1px);
+  translate: -1.5px -1.5px;
+  background:
+    linear-gradient(45deg, var(--sdk-set)),
+    linear-gradient(135deg, var(--sdk-set)),
+    linear-gradient(225deg, var(--sdk-set)),
+    linear-gradient(315deg, var(--sdk-set));
+  background-size: calc(100% / var(--sdk-n)) calc(100% / var(--sdk-n));
+}
+.sdk:is([data-grid="tiles"], [data-grid="wells"], [data-grid="rounded-boxes"], [data-grid="bubbles"]) {
+  padding: 0.5cqi;
+}
+.sdk:is([data-grid="tiles"], [data-grid="wells"]) .sdk-cell {
+  margin: 0.25cqi;
+  border: 0;
+  border-radius: 0.9cqi;
+}
+.sdk:is([data-grid="tiles"], [data-grid="wells"], [data-grid="rounded-boxes"]) .sdk-cell[data-r="box"] {
+  margin-right: 0.6cqi;
+}
+.sdk:is([data-grid="tiles"], [data-grid="wells"], [data-grid="rounded-boxes"]) .sdk-cell[data-l="box"] {
+  margin-left: 0.6cqi;
+}
+.sdk:is([data-grid="tiles"], [data-grid="wells"], [data-grid="rounded-boxes"]) .sdk-cell[data-b="box"] {
+  margin-bottom: 0.6cqi;
+}
+.sdk:is([data-grid="tiles"], [data-grid="wells"], [data-grid="rounded-boxes"]) .sdk-cell[data-t="box"] {
+  margin-top: 0.6cqi;
+}
+.sdk[data-grid="tiles"] .sdk-cell {
+  background-image: linear-gradient(160deg, color-mix(in oklab, var(--sdk-paper) 40%, rgb(255 255 255 / 0.5)), var(--sdk-tint));
+  box-shadow:
+    inset 0 0.14cqi 0 rgb(255 255 255 / 0.4),
+    0 0.22cqi 0 color-mix(in oklab, var(--sdk-given) 26%, transparent),
+    0 0.4cqi 0.6cqi rgb(0 0 0 / 0.14);
+}
+.sdk[data-grid="wells"] .sdk-cell {
+  background-image: linear-gradient(var(--sdk-tint), transparent);
+  box-shadow:
+    inset 0 0.35cqi 0.6cqi rgb(0 0 0 / 0.26),
+    inset 0 -0.18cqi 0.2cqi rgb(255 255 255 / 0.3),
+    0 1px 0 rgb(255 255 255 / 0.25);
+}
+.sdk[data-grid="rounded-boxes"] .sdk-cell {
+  border-color: transparent;
+  background-image: linear-gradient(var(--sdk-tint), var(--sdk-tint));
+}
+.sdk[data-grid="rounded-boxes"] .sdk-cell[data-r="cell"] {
+  border-right-color: var(--sdk-line);
+}
+.sdk[data-grid="rounded-boxes"] .sdk-cell[data-b="cell"] {
+  border-bottom-color: var(--sdk-line);
+}
+.sdk[data-grid="rounded-boxes"] .sdk-cell[data-br="0"][data-bc="0"] {
+  border-top-left-radius: 1.6cqi;
+}
+.sdk[data-grid="rounded-boxes"] .sdk-cell[data-br="0"]:is([data-r="box"], :not([data-r])) {
+  border-top-right-radius: 1.6cqi;
+}
+.sdk[data-grid="rounded-boxes"] .sdk-cell[data-bc="0"]:is([data-b="box"], :not([data-b])) {
+  border-bottom-left-radius: 1.6cqi;
+}
+.sdk[data-grid="rounded-boxes"] .sdk-cell:is([data-b="box"], :not([data-b])):is([data-r="box"], :not([data-r])) {
+  border-bottom-right-radius: 1.6cqi;
+}
+.sdk[data-grid="crosshairs"] .sdk-cell[data-r="cell"] {
+  border-right-color: transparent;
+}
+.sdk[data-grid="crosshairs"] .sdk-cell[data-b="cell"] {
+  border-bottom-color: transparent;
+}
+.sdk[data-grid="crosshairs"] .sdk-cell {
+  /* Each cell draws short arms along its edges at every corner; four neighbours together make a +. */
+  --sdk-arm: linear-gradient(var(--sdk-box), var(--sdk-box));
+  background-image: var(--sdk-arm), var(--sdk-arm), var(--sdk-arm), var(--sdk-arm), var(--sdk-arm), var(--sdk-arm), var(--sdk-arm), var(--sdk-arm);
+  background-size: 0.9cqi 1px, 0.9cqi 1px, 0.9cqi 1px, 0.9cqi 1px, 1px 0.9cqi, 1px 0.9cqi, 1px 0.9cqi, 1px 0.9cqi;
+  background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0, 100% 0, 0 100%, 100% 100%;
+  background-repeat: no-repeat;
+}
+.sdk[data-grid="bubbles"] .sdk-cell {
+  margin: 0.35cqi;
+  border: 0;
+  border-radius: 50%;
+  background-image: linear-gradient(var(--sdk-tint), var(--sdk-tint));
+  box-shadow: inset 0 -0.25cqi 0 color-mix(in oklab, var(--sdk-given) 12%, transparent);
+}
+.sdk[data-grid="bubbles"] .sdk-cell[data-r="box"] {
+  margin-right: 0.8cqi;
+}
+.sdk[data-grid="bubbles"] .sdk-cell[data-b="box"] {
+  margin-bottom: 0.8cqi;
+}
+/* Carved Ridges: rounded beads between the boxes, lit from the top left. */
+.sdk[data-grid="ridges"] {
+  --sdk-edge-w: 0.7cqi;
+  --sdk-wood: color-mix(in oklab, var(--sdk-frame) 62%, color-mix(in oklab, var(--sdk-paper), #8a7f74));
+  --sdk-lit: color-mix(in oklab, var(--sdk-wood) 42%, #ffffff);
+  --sdk-shade: color-mix(in oklab, var(--sdk-wood) 62%, #000000);
+  --sdk-edge: 0.7cqi ridge var(--sdk-wood);
+  --sdk-bead: var(--sdk-wood) 0, var(--sdk-shade) 0.5cqi, rgb(0 0 0 / 0.3) 0.5cqi, transparent 1.15cqi calc(100% - 0.5cqi), var(--sdk-wood) calc(100% - 0.5cqi), var(--sdk-lit) calc(100% - 0.3cqi), var(--sdk-wood) 100%;
+}
+.sdk[data-grid="ridges"] .sdk-cell {
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.22);
+}
+.sdk[data-grid="ridges"]::after {
+  background: linear-gradient(90deg, var(--sdk-bead)), linear-gradient(180deg, var(--sdk-bead));
+  background-size: calc(100% / var(--sdk-n)) calc(100% / var(--sdk-n));
+}
+/* Stitched Patches: every box is a patch, sewn down with a running stitch. */
+.sdk[data-grid="stitched"] {
+  --sdk-box: color-mix(in oklab, var(--sdk-frame) 45%, transparent);
+}
+.sdk[data-grid="stitched"] .sdk-cell[data-alt] {
+  background-image: linear-gradient(var(--sdk-tint), var(--sdk-tint));
+}
+.sdk[data-grid="stitched"]::after {
+  background: color-mix(in oklab, var(--sdk-frame) 70%, var(--sdk-user));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Crect x='2.6' y='2.6' width='94.8' height='94.8' rx='3' fill='none' stroke='%23000' stroke-width='1' stroke-dasharray='4.2 2.9' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / calc(100% / var(--sdk-n)) calc(100% / var(--sdk-n));
+}
+/* Drafted: ruled by hand, so the lines run past the corners. */
+.sdk[data-grid="drafted"] {
+  --sdk-edge: 0 solid transparent;
+}
+.sdk[data-grid="drafted"]:not([data-theme]):not([data-style="stone"], [data-style="lightboard"], [data-style="swiss"], [data-style="pocket"]) {
+  --sdk-m: 2.8cqi;
+  padding: var(--sdk-m);
+  border: 1px solid var(--sdk-line);
+}
+.sdk[data-grid="drafted"] .sdk-cell[data-r="box"] {
+  border-right-color: transparent;
+}
+.sdk[data-grid="drafted"] .sdk-cell[data-b="box"] {
+  border-bottom-color: transparent;
+}
+.sdk[data-grid="drafted"]::after {
+  inset: calc(var(--sdk-m) - 1.8cqi);
+  padding: 1.8cqi;
+  background: linear-gradient(90deg, var(--sdk-frame) max(1.5px, 0.26cqi), transparent 0), linear-gradient(180deg, var(--sdk-frame) max(1.5px, 0.26cqi), transparent 0);
+  background-size: calc(100% / var(--sdk-n)) 100%, 100% calc(100% / var(--sdk-n));
+  background-origin: content-box;
+  background-clip: border-box;
+}
+
+/* Highlights: ten ways to mark a page. Each sets one image per kind of cell. */
+/* Highlighter Pen: one stroke along the row, one down the column, darker where the ink pools at the edges. */
+.sdk[data-highlight="amber"] {
+  --sdk-hl: #ffb91f;
+  --sdk-ring: #c77d00;
+  --sdk-felt: transparent 11%, rgb(255 178 20 / 0.5) 13%, rgb(255 190 40 / 0.34) 24% 76%, rgb(255 178 20 / 0.5) 87%, transparent 89%;
+}
+.sdk[data-highlight="amber"] .sdk-cell[data-peer="row"] { --sdk-ink: linear-gradient(180deg, var(--sdk-felt)); }
+.sdk[data-highlight="amber"] .sdk-cell[data-peer="col"] { --sdk-ink: linear-gradient(90deg, var(--sdk-felt)); }
+.sdk[data-highlight="amber"] .sdk-cell[data-same] { --sdk-ink: linear-gradient(180deg, transparent 8%, rgb(255 170 10 / 0.72) 10%, rgb(255 184 30 / 0.55) 24% 76%, rgb(255 170 10 / 0.72) 90%, transparent 92%); }
+/* Corner Marks: brackets instead of a fill. */
+.sdk[data-highlight="mint"] {
+  --sdk-hl: #2fbf8f;
+  --sdk-ring: #13906a;
+}
+.sdk[data-highlight="mint"] .sdk-cell[data-peer] { --sdk-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Crect width='100' height='100' fill='%232fbf8f' fill-opacity='.07'/%3E%3Cpath d='M10 24V10H24M76 10H90V24M90 76V90H76M24 90H10V76' fill='none' stroke='%232fbf8f' stroke-width='4' stroke-opacity='.75'/%3E%3C/svg%3E"); }
+.sdk[data-highlight="mint"] .sdk-cell[data-same] { --sdk-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Crect width='100' height='100' fill='%232fbf8f' fill-opacity='.2'/%3E%3Cpath d='M9 30V9H30M70 9H91V30M91 70V91H70M30 91H9V70' fill='none' stroke='%2317a277' stroke-width='6'/%3E%3C/svg%3E"); }
+.sdk[data-highlight="mint"] .sdk-cell[data-sel] { --sdk-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Crect width='100' height='100' fill='%232fbf8f' fill-opacity='.3'/%3E%3Cpath d='M7 36V7H36M64 7H93V36M93 64V93H64M36 93H7V64' fill='none' stroke='%230f9b70' stroke-width='11'/%3E%3C/svg%3E"); --sdk-ring-w: 0px; }
+/* Rose Pencil: hatched with a coloured pencil, tighter for matching numbers. */
+.sdk[data-highlight="rose"] {
+  --sdk-hl: #f06292;
+  --sdk-ring: #c2185b;
+}
+.sdk[data-highlight="rose"] .sdk-cell[data-peer] { --sdk-ink: repeating-linear-gradient(-52deg, rgb(226 72 128 / 0.4) 0 0.16cqi, rgb(226 72 128 / 0.08) 0.24cqi 0.78cqi, rgb(226 72 128 / 0.4) 0.86cqi); }
+.sdk[data-highlight="rose"] .sdk-cell[data-same] { --sdk-ink: repeating-linear-gradient(-52deg, rgb(226 72 128 / 0.62) 0 0.18cqi, rgb(226 72 128 / 0.24) 0.25cqi 0.46cqi, rgb(226 72 128 / 0.62) 0.52cqi); }
+/* Lavender Wash: a dab of watercolour in each cell, darker where it dried. */
+.sdk[data-highlight="lavender"] {
+  --sdk-hl: #a98be6;
+  --sdk-ring: #7e57c2;
+}
+.sdk[data-highlight="lavender"] .sdk-cell { --sdk-at: 47% 53%; --sdk-a: 0%; --sdk-ink: radial-gradient(ellipse 58% 56% at var(--sdk-at), color-mix(in oklab, #9a78e0 var(--sdk-a), transparent) 55%, color-mix(in oklab, #7f58d6 calc(var(--sdk-a) * 1.7), transparent) 90%, transparent 99%); }
+.sdk[data-highlight="lavender"] .sdk-cell:nth-child(3n + 1) { --sdk-at: 53% 48%; }
+.sdk[data-highlight="lavender"] .sdk-cell:nth-child(4n + 2) { --sdk-at: 50% 46%; }
+.sdk[data-highlight="lavender"] .sdk-cell[data-peer] { --sdk-a: 19%; }
+.sdk[data-highlight="lavender"] .sdk-cell[data-same] { --sdk-a: 38%; }
+.sdk[data-highlight="lavender"] .sdk-cell[data-sel] { --sdk-a: 46%; }
+/* Deep Ocean: deepest next to the selected cell, shallower with every step away. */
+.sdk[data-highlight="ocean"] {
+  --sdk-hl: #1e88e5;
+  --sdk-same: color-mix(in oklab, #18b8cf 46%, transparent);
+  --sdk-sel: color-mix(in oklab, #0f62b4 46%, transparent);
+  --sdk-ring: #1565c0;
+}
+.sdk[data-highlight="ocean"] .sdk-cell[data-peer] { --sdk-state: color-mix(in oklab, #1583d6 calc(44% - var(--d, 4) * 4.3%), transparent); }
+/* Citrus: lime along the row, orange down the column, so you see which rule a cell belongs to. */
+.sdk[data-highlight="citrus"] {
+  --sdk-hl: #ff9800;
+  --sdk-peer: color-mix(in oklab, #ffd93b 20%, transparent);
+  --sdk-same: color-mix(in oklab, #f2d21c 50%, transparent);
+  --sdk-sel: color-mix(in oklab, #ff9800 40%, transparent);
+  --sdk-ring: #e06500;
+}
+.sdk[data-highlight="citrus"] .sdk-cell[data-peer="row"] { --sdk-state: color-mix(in oklab, #9ccc1f 32%, transparent); }
+.sdk[data-highlight="citrus"] .sdk-cell[data-peer="col"] { --sdk-state: color-mix(in oklab, #ff8f1f 30%, transparent); }
+.sdk[data-highlight="contrast"] {
+  --sdk-peer: color-mix(in oklab, #ffeb3b 22%, transparent);
+  --sdk-same: color-mix(in oklab, #ffeb3b 82%, transparent);
+  --sdk-sel: #ffeb3b;
+  --sdk-ring: #000;
+  --sdk-ring-w: 3px;
+  --sdk-mark: #d84315;
+}
+.sdk[data-highlight="contrast"][data-highlight] .sdk-cell:is([data-sel], [data-same]):not([data-bad]) {
+  color: #000;
+  text-shadow: none;
+}
+.sdk[data-highlight="contrast"] .sdk-cell[data-sel] .sdk-notes {
+  color: #000;
+}
+/* Sunset: coral at the selected cell, fading through pink to violet at the far ends. */
+.sdk[data-highlight="sunset"] {
+  --sdk-hl: #ff7a59;
+  --sdk-same: color-mix(in oklab, #ff9a3d 46%, transparent);
+  --sdk-sel: color-mix(in oklab, #ff7a59 46%, transparent);
+  --sdk-ring: #d6246e;
+}
+.sdk[data-highlight="sunset"] .sdk-cell[data-peer] { --sdk-state: color-mix(in oklab, color-mix(in oklab, #ff6242, #6a45e6 calc(var(--d, 4) * 12.5%)) 30%, transparent); }
+/* Garden Path: two green edges run along the row and the column; hardly any fill. */
+.sdk[data-highlight="forest"] {
+  --sdk-hl: #5f9a3a;
+  --sdk-same: color-mix(in oklab, #6fae4a 38%, transparent);
+  --sdk-sel: color-mix(in oklab, #5f9a3a 40%, transparent);
+  --sdk-ring: #3b7424;
+  --sdk-rail: rgb(84 150 52 / 0.95) 0.36cqi, rgb(110 175 74 / 0.12) 0.36cqi calc(100% - 0.36cqi), rgb(84 150 52 / 0.95) calc(100% - 0.36cqi);
+}
+.sdk[data-highlight="forest"] .sdk-cell[data-peer="row"] { --sdk-ink: linear-gradient(180deg, var(--sdk-rail)); }
+.sdk[data-highlight="forest"] .sdk-cell[data-peer="col"] { --sdk-ink: linear-gradient(90deg, var(--sdk-rail)); }
+.sdk[data-highlight="forest"] .sdk-cell[data-peer="box"] { --sdk-state: rgb(110 175 74 / 0.16); }
+/* Spotlight: the rest of the board steps back into the dusk. */
+.sdk[data-highlight="spotlight"] {
+  --sdk-hl: #ffc94a;
+  --sdk-peer: color-mix(in oklab, #ffd873 12%, transparent);
+  --sdk-same: color-mix(in oklab, #ffc94a 40%, transparent);
+  --sdk-sel: color-mix(in oklab, #fff1c4 60%, transparent);
+  --sdk-ring: #e8a317;
+}
+.sdk[data-highlight="spotlight"] .sdk-cell:not([data-peer], [data-same], [data-sel], [data-bad]) { --sdk-state: rgb(22 18 48 / 0.13); }
+.sdk[data-highlight="spotlight"] .sdk-cell[data-sel] {
+  z-index: 1;
+}
+.sdk[data-highlight="spotlight"] .sdk-cell[data-sel]::before {
+  box-shadow:
+    inset 0 0 0 var(--sdk-ring-w) var(--sdk-ring),
+    0 0 1.4cqi 0.4cqi rgb(255 214 110 / 0.6),
+    0 0 4cqi 1cqi rgb(255 214 110 / 0.3);
+}
+/* On dark papers a marked number turns almost white, so it stands clear of its mark. */
+.sdk:is([data-theme="midnight"], [data-theme="blueprint"], [data-theme="chalkboard"], [data-theme="neon-grid"]):not([data-style="swiss"], [data-highlight="contrast"]) .sdk-cell:is([data-same], [data-sel]):not([data-bad]) {
+  color: color-mix(in oklab, var(--sdk-user) 35%, #ffffff);
+  text-shadow: 0 0 0.6cqi rgb(0 0 0 / 0.75);
+}
+.sdk:is([data-theme="midnight"], [data-theme="blueprint"], [data-theme="chalkboard"], [data-theme="neon-grid"]):not([data-style="swiss"], [data-highlight="contrast"]) .sdk-cell[data-given]:is([data-same], [data-sel]):not([data-bad]) {
+  color: color-mix(in oklab, var(--sdk-given) 35%, #ffffff);
+}
+.sdk:is([data-theme="midnight"], [data-theme="blueprint"], [data-theme="chalkboard"], [data-theme="neon-grid"]) {
+  --sdk-mark: color-mix(in oklab, var(--sdk-ring) 45%, #ffffff);
+}
+/* A conflict always wins over the marking. */
+.sdk[data-highlight] .sdk-cell[data-bad][data-bad]:not([data-sel]) {
+  --sdk-state: color-mix(in oklab, var(--sdk-bad) 22%, transparent);
+  --sdk-ink: linear-gradient(var(--sdk-state), var(--sdk-state));
+}
+
+/* Art styles: how it is all drawn. Colors, paper, lines and marking still come from the other pieces. */
+/* 8-Bit: the theme's paper in 80 real pixels, dithered marking and a blinking cursor. */
+.sdk[data-style="pixel"] {
+  --sdk-edge-w: 4px;
+  --sdk-px: 0.62cqi;
+  border-radius: 0;
+  image-rendering: pixelated;
+  clip-path: polygon(0 1.86cqi, 0.62cqi 1.86cqi, 0.62cqi 0.62cqi, 1.86cqi 0.62cqi, 1.86cqi 0, calc(100% - 1.86cqi) 0, calc(100% - 1.86cqi) 0.62cqi, calc(100% - 0.62cqi) 0.62cqi, calc(100% - 0.62cqi) 1.86cqi, 100% 1.86cqi, 100% calc(100% - 1.86cqi), calc(100% - 0.62cqi) calc(100% - 1.86cqi), calc(100% - 0.62cqi) calc(100% - 0.62cqi), calc(100% - 1.86cqi) calc(100% - 0.62cqi), calc(100% - 1.86cqi) 100%, 1.86cqi 100%, 1.86cqi calc(100% - 0.62cqi), 0.62cqi calc(100% - 0.62cqi), 0.62cqi calc(100% - 1.86cqi), 0 calc(100% - 1.86cqi));
+}
+.sdk[data-style="pixel"]:not([data-theme]) {
+  background-image: repeating-conic-gradient(var(--sdk-tint) 0 25%, transparent 0 50%);
+  background-size: calc(var(--sdk-px) * 2) calc(var(--sdk-px) * 2);
+}
+.sdk[data-style="pixel"][data-theme][data-theme] {
+  border-radius: 0;
+  background-image: var(--sdk-art-px);
+}
+.sdk[data-style="pixel"] .sdk-cell {
+  border-radius: 0;
+  border-width: 0;
+  text-shadow: 0.3cqi 0.3cqi 0 color-mix(in oklab, var(--sdk-given) 26%, transparent);
+}
+.sdk[data-style="pixel"] .sdk-cell[data-r] {
+  border-right-width: 2px;
+}
+.sdk[data-style="pixel"] .sdk-cell[data-b] {
+  border-bottom-width: 2px;
+}
+.sdk[data-style="pixel"] .sdk-cell:is([data-r="box"]) {
+  border-right-width: 4px;
+}
+.sdk[data-style="pixel"] .sdk-cell:is([data-b="box"]) {
+  border-bottom-width: 4px;
+}
+.sdk[data-style="pixel"] .sdk-cell::before {
+  mask: repeating-conic-gradient(#000 0 25%, rgb(0 0 0 / 0.35) 0 50%) 0 0 / calc(var(--sdk-px) * 2) calc(var(--sdk-px) * 2);
+}
+.sdk[data-style="pixel"] .sdk-cell[data-sel]::before {
+  mask: none;
+  box-shadow: none;
+}
+.sdk[data-style="pixel"] .sdk-cell[data-sel]::after {
+  --sdk-on: linear-gradient(var(--sdk-ring), var(--sdk-ring));
+  content: "";
+  position: absolute;
+  inset: calc(var(--sdk-px) * -0.5);
+  z-index: 1;
+  background:
+    var(--sdk-on) 0 0 / 3.1cqi var(--sdk-px), var(--sdk-on) 0 0 / var(--sdk-px) 3.1cqi,
+    var(--sdk-on) 100% 0 / 3.1cqi var(--sdk-px), var(--sdk-on) 100% 0 / var(--sdk-px) 3.1cqi,
+    var(--sdk-on) 0 100% / 3.1cqi var(--sdk-px), var(--sdk-on) 0 100% / var(--sdk-px) 3.1cqi,
+    var(--sdk-on) 100% 100% / 3.1cqi var(--sdk-px), var(--sdk-on) 100% 100% / var(--sdk-px) 3.1cqi;
+  background-repeat: no-repeat;
+}
+.sdk[data-style="pixel"]:not([data-effects="off"]) .sdk-cell[data-sel]::after {
+  animation: sdk-cursor 1.2s steps(1) infinite;
+}
+@keyframes sdk-cursor {
+  50% {
+    inset: calc(var(--sdk-px) * 0.5);
+  }
+}
+.sdk[data-style="pixel"]:not([data-font]) {
+  font-family: var(--font-press-start), monospace;
+  --sdk-k: 0.7;
+}
+
+/* Sketchbook: everything on the board goes through a pencil. #sdk-pencil is drawn with the board. */
+.sdk[data-style="sketch"] {
+  filter: url(#sdk-pencil);
+}
+.sdk[data-style="sketch"]:not([data-theme]) {
+  --sdk-paper: #f7f4ec;
+  --sdk-frame: #45444a;
+  --sdk-line: rgb(60 60 70 / 0.42);
+  --sdk-box: #55545b;
+  --sdk-given: #34333a;
+  --sdk-user: #2f5fb0;
+  --sdk-pencil: #7a7880;
+  --sdk-bad: #c0392b;
+}
+.sdk[data-style="sketch"] .sdk-cell > .sdk-digit {
+  rotate: 2deg;
+}
+.sdk[data-style="sketch"] .sdk-cell:nth-child(3n) > .sdk-digit {
+  rotate: -4deg;
+}
+.sdk[data-style="sketch"] .sdk-cell:nth-child(5n + 1) > .sdk-digit {
+  rotate: 5deg;
+}
+/* The selected cell is circled, and gone over twice. */
+.sdk[data-style="sketch"] .sdk-cell[data-sel]::before {
+  inset: 0.3cqi 0.1cqi;
+  border-radius: 47% 53% 44% 56% / 56% 44% 55% 45%;
+  box-shadow: inset 0 0 0 0.3cqi var(--sdk-ring);
+}
+.sdk[data-style="sketch"] .sdk-cell[data-sel]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0.5cqi 0.3cqi 0;
+  border: 0.18cqi solid var(--sdk-ring);
+  border-radius: 55% 45% 52% 48% / 46% 57% 43% 54%;
+  rotate: -8deg;
+}
+.sdk[data-style="sketch"]:not([data-font]) {
+  font-family: var(--font-patrick-hand), cursive;
+  --sdk-k: 1.2;
+}
+
+/* Letterpress: type and rules pressed deep into thick cotton paper. */
+.sdk[data-style="letterpress"] {
+  --sdk-lip: color-mix(in oklab, var(--sdk-paper) 40%, #ffffff);
+  border-radius: 0.5cqi;
+}
+.sdk[data-style="letterpress"]:not([data-theme]) {
+  --sdk-paper: #f5f1e7;
+  --sdk-frame: #2b2a33;
+  --sdk-line: rgb(43 42 51 / 0.3);
+  --sdk-box: #2b2a33;
+  --sdk-given: #24232c;
+  --sdk-user: #9c2f2a;
+  --sdk-pencil: #77726c;
+  --sdk-bad: #c62f1c;
+  background-color: var(--sdk-paper);
+}
+.sdk[data-style="letterpress"]:not([data-theme]):not([data-highlight]) {
+  --sdk-hl: #c98d4e;
+  --sdk-ring: #9c5a25;
+}
+.sdk[data-style="letterpress"]:not([data-theme]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300' preserveAspectRatio='none'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .17 0 0 0 0 .12 0 .5 0 0 -.21'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 34cqi;
+}
+.sdk[data-style="letterpress"] .sdk-cell[data-r="box"] {
+  border-right-width: 3px;
+}
+.sdk[data-style="letterpress"] .sdk-cell[data-b="box"] {
+  border-bottom-width: 3px;
+}
+/* Every rule leaves a lit lip on the paper beside it. */
+.sdk[data-style="letterpress"] .sdk-cell {
+  box-shadow: inset 1.5px 1.5px 0.5px color-mix(in oklab, var(--sdk-lip) 75%, transparent), inset -1px -1px 1px rgb(0 0 0 / 0.07);
+  text-shadow:
+    0 0.17cqi 0.06cqi var(--sdk-lip),
+    0 0.05cqi 0 var(--sdk-lip),
+    0 -0.09cqi 0.09cqi rgb(0 0 0 / 0.55);
+}
+.sdk[data-style="letterpress"] .sdk-notes {
+  text-shadow: 0 1px 0 color-mix(in oklab, var(--sdk-lip) 70%, transparent);
+}
+/* The selected cell is a blind plate: pressed in, no ink. */
+.sdk[data-style="letterpress"] .sdk-cell[data-sel]::before {
+  inset: 0.45cqi;
+  border-radius: 0.4cqi;
+  box-shadow:
+    inset 0 0 0 calc(var(--sdk-ring-w) * 0.75) var(--sdk-ring),
+    inset 0 0.5cqi 0.7cqi rgb(0 0 0 / 0.28),
+    0 0.16cqi 0 var(--sdk-lip);
+}
+.sdk[data-style="letterpress"]:not([data-font]) {
+  font-family: var(--font-literata), Georgia, serif;
+  --sdk-k: 1.08;
+}
+
+/* Pocket Game: a handheld with a liquid crystal screen. Unlit segments show behind every number. */
+@font-face {
+  font-family: "Sudoku Segment";
+  src: url("/cosmetics/sudoku/segment-1.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+.sdk[data-style="pocket"] {
+  --sdk-m: 1.1cqi;
+  --sdk-screen: color-mix(in oklab, var(--sdk-paper) 88%, #7f9a70);
+  padding: 1.1cqi;
+  border: 1.5cqi solid;
+  border-color: #55575e #33353b #232429 #45474e;
+  border-radius: 2.2cqi;
+  background:
+    linear-gradient(128deg, rgb(255 255 255 / 0.2), transparent 30% 72%, rgb(0 0 0 / 0.08)),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.035) 0 1px, transparent 1px 3px),
+    var(--sdk-screen);
+  box-shadow: inset 0 0.6cqi 1.5cqi rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(0 0 0 / 0.5);
+}
+.sdk[data-style="pocket"]:not([data-theme]) {
+  --sdk-screen: #b4c1a0;
+  --sdk-line: rgb(32 44 28 / 0.2);
+  --sdk-box: rgb(32 44 28 / 0.72);
+  --sdk-given: #1c2619;
+  --sdk-user: #274a8c;
+  --sdk-pencil: #44523d;
+  --sdk-bad: #a3261a;
+}
+.sdk[data-style="pocket"]:not([data-highlight]) {
+  --sdk-hl: color-mix(in oklab, var(--sdk-given) 70%, var(--sdk-user));
+}
+.sdk[data-style="pocket"] .sdk-cell > .sdk-digit {
+  text-shadow: 0.24cqi 0.28cqi 0.06cqi color-mix(in oklab, currentColor 26%, transparent);
+}
+.sdk[data-style="pocket"] .sdk-cell:not(:has(.sdk-notes))::after {
+  content: "8";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: color-mix(in oklab, var(--sdk-given) 7%, transparent);
+  text-shadow: none;
+}
+.sdk[data-style="pocket"]:not([data-font]) {
+  font-family: "Sudoku Segment", var(--font-jetbrains), monospace;
+  --sdk-k: 0.8;
+}
+/* Sixteen symbols need real letters. */
+.sdk[data-style="pocket"][data-size="xxl"]:not([data-font]) {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  --sdk-k: 1;
+}
+
+/* Styles made of real pieces. Each cell's ::before is its card, tile or well, tinted by --sdk-state. */
+.sdk:is([data-style="lightboard"], [data-style="swiss"], [data-style="stone"]) .sdk-cell {
+  font-variant-numeric: lining-nums tabular-nums;
+  border-width: 0;
+  /* The cells of a box move together, so every piece keeps the same size. */
+  translate: var(--sdk-x, 0) var(--sdk-y, 0);
+}
+.sdk:is([data-style="lightboard"], [data-style="swiss"], [data-style="stone"]) .sdk-cell[data-bc="0"] {
+  --sdk-x: 0.26cqi;
+}
+.sdk:is([data-style="lightboard"], [data-style="swiss"], [data-style="stone"]) .sdk-cell:is([data-r="box"], :not([data-r])) {
+  --sdk-x: -0.26cqi;
+}
+.sdk:is([data-style="lightboard"], [data-style="swiss"], [data-style="stone"]) .sdk-cell[data-br="0"] {
+  --sdk-y: 0.26cqi;
+}
+.sdk:is([data-style="lightboard"], [data-style="swiss"], [data-style="stone"]) .sdk-cell:is([data-b="box"], :not([data-b])) {
+  --sdk-y: -0.26cqi;
+}
+.sdk:is([data-style="lightboard"], [data-style="swiss"], [data-style="stone"]) .sdk-cell::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.35cqi;
+  border-radius: 0.6cqi;
+}
+
+/* Station Board: split-flap cards on a black departure board. */
+.sdk[data-style="lightboard"] {
+  --sdk-card: color-mix(in oklab, var(--sdk-paper) 7%, #1b1d20);
+  --sdk-line: transparent;
+  --sdk-box: transparent;
+  --sdk-pencil: #a9adb2;
+  --sdk-m: 0.7cqi;
+  padding: 0.7cqi;
+  border: 0.9cqi solid #2b2d30;
+  border-color: #46494d #26282b #17181a #393c40;
+  border-radius: 1.2cqi;
+  background: linear-gradient(#0a0b0c, #111214);
+  box-shadow: inset 0 0.6cqi 1.6cqi rgb(0 0 0 / 0.8);
+}
+.sdk[data-style="lightboard"]:not([data-theme]) {
+  --sdk-card: #1f2123;
+  --sdk-given: #f6f1e2;
+  --sdk-user: #ffd23f;
+  --sdk-bad: #ff7a66;
+}
+.sdk[data-style="lightboard"]:not([data-highlight]) {
+  --sdk-hl: #ffd23f;
+}
+.sdk[data-style="lightboard"][data-theme] .sdk-cell[data-given] {
+  color: color-mix(in oklab, var(--sdk-given) 12%, #fffaf0);
+}
+.sdk[data-style="lightboard"][data-theme] .sdk-cell:not([data-given], [data-bad]) {
+  color: color-mix(in oklab, var(--sdk-user) 32%, #ffffff);
+}
+.sdk[data-style="lightboard"] .sdk-cell::before {
+  inset: 0.4cqi 0.5cqi;
+  background:
+    var(--sdk-ink),
+    linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.13) 49%, rgb(0 0 0 / 0.3) 50%, rgb(255 255 255 / 0.03) 62%, rgb(0 0 0 / 0.12)),
+    var(--sdk-card);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 0.25cqi 0 -0.05cqi #0c0d0e,
+    0 0.45cqi 0 -0.1cqi #26282a,
+    0 0.5cqi 0.7cqi rgb(0 0 0 / 0.7);
+}
+/* The split runs across the number, held by a pin on each side. */
+.sdk[data-style="lightboard"] .sdk-cell:not(:has(.sdk-notes))::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 0.7cqi) 0.3cqi;
+  background:
+    linear-gradient(#7c8085, #34373a) 0 50% / 0.42cqi 1.4cqi no-repeat,
+    linear-gradient(#7c8085, #34373a) 100% 50% / 0.42cqi 1.4cqi no-repeat,
+    linear-gradient(rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.85)) 50% 50% / 100% max(1px, 0.18cqi) no-repeat;
+}
+.sdk[data-style="lightboard"] .sdk-cell[data-sel]::before {
+  outline: var(--sdk-ring-w) solid var(--sdk-ring);
+  outline-offset: 1px;
+}
+@keyframes sdk-flap {
+  from {
+    transform: perspective(12cqi) rotateX(-84deg);
+    filter: brightness(0.35);
+  }
+  70% {
+    transform: perspective(12cqi) rotateX(9deg);
+    filter: brightness(1.18);
+  }
+}
+.sdk[data-style="lightboard"]:not([data-effects="off"]) .sdk-cell:not(:empty, :has(.sdk-notes)) {
+  animation: sdk-flap 260ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.sdk[data-style="lightboard"]:not([data-font]) {
+  font-family: var(--font-manrope), "Helvetica Neue", Arial, sans-serif;
+  --sdk-k: 1.12;
+}
+
+/* Wooden Tray: engraved maple tiles in walnut wells; your own numbers are cherry tiles. */
+.sdk[data-style="swiss"] {
+  --sdk-walnut: #6b4226;
+  --sdk-tile: #e2b67c;
+  --sdk-own: #9c4a2a;
+  --sdk-line: transparent;
+  --sdk-box: transparent;
+  --sdk-m: 0.9cqi;
+  padding: 0.9cqi;
+  border: 1.1cqi solid;
+  border-color: color-mix(in oklab, var(--sdk-walnut) 76%, #ffd9a0) color-mix(in oklab, var(--sdk-walnut) 70%, #000) color-mix(in oklab, var(--sdk-walnut) 52%, #000) color-mix(in oklab, var(--sdk-walnut) 88%, #ffd9a0);
+  border-radius: 1.8cqi;
+  background: url("/cosmetics/sudoku/walnut-1.webp") 0 0 / 46cqi, var(--sdk-walnut);
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 1.4cqi rgb(0 0 0 / 0.6);
+}
+.sdk[data-style="swiss"][data-theme] {
+  /* Only a hint of the theme, so ink and wood always stay far apart. */
+  --sdk-walnut: color-mix(in oklab, var(--sdk-frame) 22%, #57351f);
+  --sdk-tile: color-mix(in oklab, var(--sdk-paper) 16%, #ecc48e);
+  --sdk-own: color-mix(in oklab, var(--sdk-user) 24%, #6e2c16);
+}
+.sdk[data-style="swiss"]:not([data-highlight]) {
+  --sdk-hl: #ffc85a;
+  --sdk-ring: #ffd77d;
+}
+.sdk[data-style="swiss"] .sdk-cell {
+  /* Empty wells hold pencilled notes, so those are light on dark wood. */
+  --sdk-pencil: #f0d9b8;
+  color: #fff1dc;
+  text-shadow: 0 -0.12cqi 0 rgb(0 0 0 / 0.5), 0 0.1cqi 0 rgb(255 255 255 / 0.2);
+}
+.sdk[data-style="swiss"] .sdk-cell::before {
+  inset: 0.32cqi;
+  border-radius: 0.9cqi;
+  background: var(--sdk-ink), linear-gradient(rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.26));
+  box-shadow: inset 0 0.45cqi 0.7cqi rgb(0 0 0 / 0.6), 0 1px 0 rgb(255 220 170 / 0.16);
+}
+.sdk[data-style="swiss"] .sdk-cell:not(:empty, :has(.sdk-notes))::before {
+  background:
+    var(--sdk-ink),
+    linear-gradient(145deg, rgb(255 255 255 / 0.3), transparent 42%, rgb(0 0 0 / 0.16)),
+    url("/cosmetics/sudoku/maple-1.webp") 0 0 / 34cqi,
+    var(--sdk-own);
+  background-blend-mode: normal, normal, multiply, normal;
+  box-shadow:
+    inset 0 0.22cqi 0 rgb(255 255 255 / 0.38),
+    inset 0.16cqi 0 0 rgb(255 255 255 / 0.16),
+    inset 0 -0.42cqi 0 rgb(0 0 0 / 0.28),
+    0 0.5cqi 0.7cqi rgb(0 0 0 / 0.55);
+}
+.sdk[data-style="swiss"] .sdk-cell[data-given][data-given]::before {
+  background-color: var(--sdk-tile);
+}
+.sdk[data-style="swiss"] .sdk-cell[data-given] {
+  /* Burnt in: a dark cut with a lit lower lip. */
+  color: #3b1e0c;
+  text-shadow: 0 0.14cqi 0 rgb(255 244 220 / 0.65), 0 -0.08cqi 0.1cqi rgb(0 0 0 / 0.5);
+}
+.sdk[data-style="swiss"] .sdk-cell[data-given]:nth-child(3n + 1)::before {
+  background-position: 0 0, 0 0, 9cqi 21cqi, 0 0;
+}
+.sdk[data-style="swiss"] .sdk-cell[data-given]:nth-child(5n + 2)::before {
+  background-position: 0 0, 0 0, 23cqi 5cqi, 0 0;
+}
+.sdk[data-style="swiss"] .sdk-cell[data-given]:nth-child(7n + 3)::before {
+  background-position: 0 0, 0 0, 16cqi 13cqi, 0 0;
+}
+.sdk[data-style="swiss"] .sdk-cell[data-sel]::before {
+  outline: calc(var(--sdk-ring-w) + 0.5px) solid var(--sdk-ring);
+}
+.sdk[data-style="swiss"]:not([data-font]) {
+  font-family: var(--font-playfair), Georgia, serif;
+  --sdk-k: 1.06;
+}
+
+/* Painted Tiles: glazed tiles whose painted corners join into flowers. */
+.sdk[data-style="stone"] {
+  --sdk-glaze: color-mix(in oklab, var(--sdk-paper) 82%, #ffffff);
+  --sdk-paint: var(--sdk-box);
+  --sdk-paint-2: var(--sdk-user);
+  --sdk-line: transparent;
+  --sdk-flower: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg id='a'%3E%3Cpath d='M0 0H9A9 9 0 0 1 0 9ZM12 2C20 0 28 3 32 9C26 12 17 11 12 2ZM2 12C0 20 3 28 9 32C12 26 11 17 2 12ZM11 11C20 12 26 18 27 27C18 26 12 20 11 11ZM36 0C38 5 43 7 50 7V4C45 4 41 3 40 0ZM0 36C5 38 7 43 7 50H4C4 45 3 41 0 40Z'/%3E%3C/g%3E%3Cuse href='%23a' transform='matrix(-1 0 0 1 100 0)'/%3E%3Cuse href='%23a' transform='matrix(1 0 0 -1 0 100)'/%3E%3Cuse href='%23a' transform='matrix(-1 0 0 -1 100 100)'/%3E%3C/svg%3E");
+  --sdk-m: 0.5cqi;
+  padding: 0.5cqi;
+  border: 1cqi solid var(--sdk-paint);
+  border-radius: 0.8cqi;
+  background: color-mix(in oklab, var(--sdk-paper) 55%, #8d8577);
+}
+.sdk[data-style="stone"]:not([data-theme]) {
+  --sdk-glaze: #f8f5ea;
+  --sdk-paint: #1f4f9c;
+  --sdk-paint-2: #d08a1d;
+  --sdk-given: #143a78;
+  --sdk-user: #b0480f;
+  --sdk-pencil: #4a5f80;
+  --sdk-bad: #b3261e;
+  background: #a79c88;
+}
+.sdk[data-style="stone"]:not([data-highlight]) {
+  --sdk-hl: #2f7fd0;
+}
+.sdk[data-style="stone"] .sdk-cell::before {
+  inset: 0.14cqi;
+  border-radius: 0.35cqi;
+  background:
+    var(--sdk-ink),
+    linear-gradient(128deg, rgb(255 255 255 / 0.28) 4%, transparent 26%, transparent 70%, rgb(30 40 70 / 0.12)),
+    var(--sdk-glaze);
+  box-shadow: inset 0 0.16cqi 0.1cqi rgb(255 255 255 / 0.95), inset 0 -0.2cqi 0.35cqi rgb(20 30 60 / 0.26), 0 0.2cqi 0.3cqi rgb(0 0 0 / 0.4);
+}
+.sdk[data-style="stone"] .sdk-cell::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.14cqi;
+  background: var(--sdk-paint);
+  opacity: 0.62;
+  mask: var(--sdk-flower) center / 100% 100% no-repeat;
+}
+.sdk[data-style="stone"] .sdk-cell[data-alt]::after {
+  background: var(--sdk-paint-2);
+}
+.sdk[data-style="stone"] .sdk-cell:has(.sdk-notes)::after {
+  opacity: 0.16;
+}
+.sdk[data-style="stone"] .sdk-cell[data-sel]::before {
+  outline: calc(var(--sdk-ring-w) + 0.5px) solid var(--sdk-ring);
+}
+.sdk[data-style="stone"] .sdk-cell[data-sel] {
+  z-index: 1;
+}
+.sdk[data-style="stone"]:not([data-font]) {
+  font-family: var(--font-playfair), Georgia, serif;
+  --sdk-k: 1.02;
+}
+
+/* The layer finishing touches are drawn on (sudoku-finish.ts). */
+.sdk-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sdk,
+  .sdk *,
+  .sdk *::after {
+    animation: none !important;
+  }
+}

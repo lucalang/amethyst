@@ -1,0 +1,206 @@
+/* Art styles made only for Queens. The lands, velvet and dividers are drawn by queens-scene.tsx under the cells;
+ * :where() keeps these rules weaker than the equipped region textures and boards. */
+.queens-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* Its own layer: the drawing is painted once, crowns animate above it. */
+  will-change: transform;
+}
+:where([data-look-style="pixel"], [data-look-style="glass"]) .queens-cell {
+  background-image: none;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .queens-cell {
+  background-color: transparent !important;
+  border-color: transparent;
+}
+/* Light over a cell: hover, and the wave when solved (the cells themselves are see-through here). */
+:is([data-look-style="pixel"], [data-look-style="glass"]) .queens-cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+@media (hover: hover) {
+  :is([data-look-style="pixel"], [data-look-style="glass"]) .queens-cell:hover::after {
+    opacity: 0.16;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-look-style="pixel"], [data-look-style="glass"]) .queens-fx.queens-solved .queens-cell::after {
+    animation: queens-scene-wave 620ms ease-out calc(var(--queens-d, 0) * 45ms) both;
+  }
+}
+@keyframes queens-scene-wave {
+  40% {
+    opacity: 0.45;
+  }
+}
+/* Errors and hints get a white line as well, so they stand out on every land and velvet. */
+:is([data-look-style="pixel"], [data-look-style="glass"]) .queens-cell-bad {
+  background-image: repeating-linear-gradient(135deg, rgb(214 24 58 / 0.72) 0 5px, rgb(255 236 236 / 0.55) 5px 10px) !important;
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 0 0 2.5px #c8102e,
+    inset 0 0 0 4px #fff;
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .puzzle-hinted {
+  box-shadow:
+    inset 0 0 0 3px rgb(var(--accent-rgb)),
+    inset 0 0 0 5px #fff,
+    inset 0 0 16px 4px rgb(var(--accent-rgb) / 0.45);
+}
+
+/* Kingdom Map */
+:where([data-look-style="pixel"]) .queens-board {
+  --map-ink: color-mix(in srgb, var(--queens-frame, #3a2416) 80%, #2a1a10);
+  --map-paper: #f3e4c0;
+  /* The scale bar around old maps: half a cell dark, half a cell light. */
+  --map-bar: calc(100% / var(--queens-n, 8));
+  border: 8px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--map-ink), var(--map-ink)) 0 0 / 8px 8px,
+    linear-gradient(var(--map-ink), var(--map-ink)) 100% 0 / 8px 8px,
+    linear-gradient(var(--map-ink), var(--map-ink)) 0 100% / 8px 8px,
+    linear-gradient(var(--map-ink), var(--map-ink)) 100% 100% / 8px 8px,
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--map-bar) / 2), var(--map-paper) 0 var(--map-bar)) 0 2.5px / 100% 3px,
+    repeating-linear-gradient(90deg, var(--map-paper) 0 calc(var(--map-bar) / 2), transparent 0 var(--map-bar)) 0 calc(100% - 2.5px) / 100% 3px,
+    repeating-linear-gradient(transparent 0 calc(var(--map-bar) / 2), var(--map-paper) 0 var(--map-bar)) 2.5px 0 / 3px 100%,
+    repeating-linear-gradient(var(--map-paper) 0 calc(var(--map-bar) / 2), transparent 0 var(--map-bar)) calc(100% - 2.5px) 0 / 3px 100%,
+    linear-gradient(var(--map-ink), var(--map-ink)) 0 1.5px / 100% 5px,
+    linear-gradient(var(--map-ink), var(--map-ink)) 0 calc(100% - 1.5px) / 100% 5px,
+    linear-gradient(var(--map-ink), var(--map-ink)) 1.5px 0 / 5px 100%,
+    linear-gradient(var(--map-ink), var(--map-ink)) calc(100% - 1.5px) 0 / 5px 100%,
+    var(--map-paper);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+  box-shadow: var(--queens-shadow, 0 0 0 1.5px var(--map-ink), 0 0 0 6px var(--map-paper), 0 0 0 7px #a88a5a, 0 14px 30px -12px rgb(50 30 10 / 0.6));
+  margin-block: 8px;
+}
+.queens-map-grid {
+  fill: none;
+  stroke: rgb(58 36 22 / 0.5);
+  stroke-width: 2.2;
+}
+.queens-map-border {
+  fill: none;
+  stroke: color-mix(in srgb, var(--queens-frame, #2e1a10) 45%, #21120a);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A capital: the crown in a paper roundel with a double ring, like the town marks on the map. */
+[data-look-style="pixel"] .queens-cell:has(.queens-crown)::before {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 32%, #fffaf0, #f2dfb4);
+  border: 1.5px solid #3a2416;
+  box-shadow:
+    inset 0 0 0 1.5px #fbf0d4,
+    inset 0 0 0 2.5px rgb(58 36 22 / 0.55),
+    1.5px 2px 0 rgb(46 26 14 / 0.4);
+}
+[data-look-style="pixel"] .queens-cell-bad:has(.queens-crown)::before {
+  background: radial-gradient(circle at 40% 32%, #fff, #ffc9cc);
+  border-color: #b00d28;
+}
+[data-look-style="pixel"] .queens-cell:not(.queens-cell-bad) .queens-crown {
+  filter: drop-shadow(1px 1.5px 0 rgb(58 36 22 / 0.4));
+}
+/* The land fades behind a mark, as mapmakers leave room around a name. */
+[data-look-style="pixel"] .queens-cell:has(.queens-x)::before {
+  content: "";
+  position: absolute;
+  inset: 21%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 245 220 / 0.92) 55%, rgb(255 245 220 / 0));
+}
+[data-look-style="pixel"] .queens-x {
+  stroke: #3a1d14;
+  stroke-width: 1.9;
+}
+
+/* Jewel Box */
+[data-look-style="glass"] {
+  --jewel-metal: var(--queens-frame, #c98f22);
+}
+:where([data-look-style="glass"]) .queens-board {
+  border: 6px solid transparent;
+  border-radius: 0.7rem;
+  background:
+    linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--jewel-metal) 35%, #fff3bd),
+        color-mix(in srgb, var(--jewel-metal) 65%, #d79a2b) 22%,
+        color-mix(in srgb, var(--jewel-metal) 35%, #ffe9a0) 40%,
+        color-mix(in srgb, var(--jewel-metal) 60%, #8a5410) 62%,
+        color-mix(in srgb, var(--jewel-metal) 45%, #f0c25a) 80%,
+        color-mix(in srgb, var(--jewel-metal) 60%, #6e3f0a)
+      )
+      border-box;
+  box-shadow: var(--queens-shadow, 0 0 0 1px #5e3608, 0 0 0 6px #4a1626, 0 0 0 7px #230810, 0 18px 36px -12px rgb(30 5 15 / 0.7));
+  margin-block: 8px;
+}
+.queens-gold-light {
+  stop-color: color-mix(in srgb, var(--jewel-metal) 25%, #ffefac);
+}
+.queens-gold-mid {
+  stop-color: color-mix(in srgb, var(--jewel-metal) 40%, #e6ae3c);
+}
+.queens-gold-deep {
+  stop-color: color-mix(in srgb, var(--jewel-metal) 40%, #a8701a);
+}
+.queens-gold-edge {
+  stroke: color-mix(in srgb, var(--jewel-metal) 25%, #3f2204);
+}
+.queens-gold-low {
+  stroke: color-mix(in srgb, var(--jewel-metal) 30%, #7a4a0c);
+}
+.queens-gold-shine {
+  stroke: color-mix(in srgb, var(--jewel-metal) 12%, #fffbe0);
+}
+.queens-gold-ring {
+  fill: color-mix(in srgb, var(--jewel-metal) 25%, #3f2204);
+}
+.queens-gold-stud {
+  fill: color-mix(in srgb, var(--jewel-metal) 35%, #f0bd4c);
+}
+.queens-jewel-stitch,
+.queens-jewel-stitch-shade {
+  stroke-width: 2.6;
+  stroke-dasharray: 7 6.33;
+}
+.queens-jewel-stitch {
+  stroke: rgb(255 246 222 / 0.8);
+}
+.queens-jewel-stitch-shade {
+  stroke: rgb(20 4 12 / 0.55);
+}
+/* The crown presses into the pile: a dark hollow under it, then a cast shadow away from the light. */
+[data-look-style="glass"] .queens-cell:has(.queens-crown)::before {
+  content: "";
+  position: absolute;
+  inset: 56% 6% 4% 18%;
+  background: radial-gradient(closest-side, rgb(16 2 10 / 0.8), rgb(16 2 10 / 0.42) 55%, transparent);
+}
+[data-look-style="glass"] .queens-cell:not(.queens-cell-bad) .queens-crown {
+  filter: drop-shadow(0 1px 0.5px rgb(16 2 10 / 0.8)) drop-shadow(4px 5px 2px rgb(16 2 10 / 0.62));
+}
+/* The ebony crown needs a stronger light rim on dark velvet. */
+[data-look-style="glass"][data-look-crown="chess"] .queens-crown :is(path, rect, ellipse, circle) {
+  stroke-width: 1.3px;
+}
+[data-look-style="glass"] .queens-x {
+  stroke: #fff8e8;
+  stroke-width: 1.9;
+  filter: drop-shadow(0 1px 1px rgb(16 2 10 / 0.9)) drop-shadow(0 0 1.5px rgb(16 2 10 / 0.7));
+}

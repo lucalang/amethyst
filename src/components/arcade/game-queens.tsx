@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { keyDirection, useArcade, useGameKeys } from "./game-shell";
 import { PuzzleFrame, usePuzzleSession, type PuzzleSession, type PuzzleSpec } from "./puzzle-shell";
 import { CELEBRATIONS, QueensCrown, QueensDefs, queensRegionColors } from "./puzzle-looks";
+import { QueensScene } from "./puzzle-styles/queens-scene";
 
 /** 0 empty, 1 marked as "no crown", 2 crown. */
 type Mark = 0 | 1 | 2;
@@ -168,7 +169,7 @@ function QueensPlay({ session }: { session: PuzzleSession<QueensPuzzle> }) {
         role="grid"
         aria-label="Queens grid"
         className={cn("puzzle-board queens-board mx-auto grid aspect-square w-full touch-none overflow-hidden rounded-xl", solved && "puzzle-board-solved queens-solved", effects !== "off" && "queens-fx")}
-        style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${n}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${n}, minmax(0, 1fr))`, "--queens-n": n } as CSSProperties}
         onPointerMove={(event) => {
           const current = drag.current;
           if (!current || current.pointer !== event.pointerId || locked) return;
@@ -195,6 +196,7 @@ function QueensPlay({ session }: { session: PuzzleSession<QueensPuzzle> }) {
         }}
         onPointerCancel={() => (drag.current = null)}
       >
+        <QueensScene design={look.style} size={n} regions={regions} colors={regionColors} />
         {Array.from({ length: n }, (_, r) => (
           <div key={r} role="row" className="contents">
             {Array.from({ length: n }, (_, c) => {

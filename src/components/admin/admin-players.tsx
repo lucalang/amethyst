@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api-client";
 import { ADMIN_COINS_MAX, playerSchema, type AdminPlayer, type PlayerActionResult } from "@/lib/admin-players";
+import { catalogMatcher } from "@/lib/catalog-search";
 import { describeItem, inventoryItemLabel } from "@/lib/inventory";
 import { giftText, type Gift } from "@/lib/inbox";
 import { RARITIES, isRarity } from "@/lib/rarities";
@@ -27,7 +28,7 @@ const itemType = (id: string) => {
   const item = describeItem(id);
   return item ? inventoryItemLabel(item) : "Cosmetic";
 };
-const matches = (id: string, term: string) => !term || id.includes(term) || itemName(id).toLowerCase().includes(term) || itemType(id).toLowerCase().includes(term);
+const matches = (id: string, term: string) => catalogMatcher(term)?.(id, itemName(id), itemType(id), describeItem(id)?.description) ?? true;
 /** How the Flashy dashboard celebrates a player change, read from the action it sends. */
 function momentFor(action: Record<string, unknown>, player: AdminPlayer | null): GeodeMoment | undefined {
   const name = player ? who(player.account) : "";

@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dailyDate, dailyVariant, isRecentDailyVariant, seedFrom } from "@/lib/arcade-daily";
 import { cn } from "@/lib/utils";
 import { swipeDirection } from "./engine";
+import { FINALE_MS, Feel2048, LOCK_MS, aimTiles, powerOf, releaseTiles, type Pull } from "./feel-2048";
 import { useArcadeRun } from "./coin-reward";
 import { EndScreen } from "./end-screen";
 import { useCompetitionBoard } from "./competition";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameShell, Stat, keyDirection, sendAchievementEvent, useArcade, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
+import { TileFace, tileProps } from "./tile-face-2048";
 import { GOAL, fromSaved, hasMoves, highestTile, newBoard, slide, toSaved, type Board, type BoardSize, type Direction, type RoundPhase } from "./logic-2048";
 
 type Mode = "3x3" | "4x4" | "5x5" | "daily";
@@ -99,12 +101,13 @@ function lastMode(userId: string): Mode {
   }
 }
 
-/** Palette step: 1 for a 2 up to 11 for 2048; 12 for anything beyond (styled in globals.css). */
-const tileStep = (value: number) => Math.min(12, Math.log2(value));
-const fontScale = (value: number) => {
-  const digits = String(value).length;
-  return digits <= 2 ? 0.46 : digits === 3 ? 0.38 : digits === 4 ? 0.3 : 0.24;
-};
+/** A swipe shorter than this does nothing. */
+const SWIPE_PX = 24;
+/** New biggest tiles get their own moment from 32 on; smaller ones come too fast to celebrate. */
+const MOMENT_FROM = 32;
+
+/** What the last move should play once its tiles are on the board. */
+type Moment = { merged: { id: number; value: number }[]; star: { id: number; value: number } | null; finale: boolean };
 
 export default function Game2048({ records: initialRecords, userId }: { records: Record<string, number>; userId: string }) {
   const { play, effects, look } = useArcade();
@@ -123,7 +126,10 @@ export default function Game2048({ records: initialRecords, userId }: { records:
   const { begin: beginRun, finish: finishRun, active: runOpen, coins } = useArcadeRun("2048");
   const merges = useRef(0);
   const reporter = useRef<(target: Round, options?: { keepalive?: boolean; announce?: boolean }) => void>(() => {});
-  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; pull: Pull | null } | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const feel = useRef<Feel2048 | null>(null);
+  const moment = useRef<Moment | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -133,6 +139,41 @@ export default function Game2048({ records: initialRecords, userId }: { records:
   const today = useDailyDate();
 
   useGameAchievementTracking("2048", round.phase);
+
+  useEffect(() => {
+    if (!boardRef.current || !canvasRef.current) return;
+    const made = new Feel2048(boardRef.current, canvasRef.current);
+    feel.current = made;
+    return () => {
+      made.clear();
+      feel.current = null;
+    };
+  }, []);
+
+  // The last move's tiles are on the board now: play what it earned.
+  useLayoutEffect(() => {
+    const now = moment.current;
+    moment.current = null;
+    if (!now || !feel.current) return;
+    const { merged, star, finale } = now;
+    endTimers.current.push(
+      window.setTimeout(() => {
+        for (const { id, value } of merged) {
+          const tile = feel.current?.tile(id);
+          if (tile) feel.current?.burst(tile, powerOf(value), merged.length, look.merge);
+        }
+      }, MOVE_MS),
+    );
+    const tile = star ? feel.current.tile(star.id) : null;
+    if (!star || !tile) return;
+    if (finale) {
+      play("win");
+      feel.current.finale(tile, () => play("thud", 0.75));
+    } else {
+      play("perfect");
+      feel.current.moment(tile, Math.log2(star.value));
+    }
+  }, [round, look.merge, play]);
 
   // Every change is saved at once, so a refresh or a later visit resumes exactly here.
   useEffect(() => {
@@ -173,6 +214,10 @@ export default function Game2048({ records: initialRecords, userId }: { records:
     moveTimer.current = null;
     for (const id of endTimers.current) window.clearTimeout(id);
     endTimers.current = [];
+    moment.current = null;
+    swipe.current = null;
+    feel.current?.clear();
+    if (boardRef.current) releaseTiles(boardRef.current);
   }
 
   /** Reports the open run once. Its first report also marks the board as a counted game, saved at once so a reload can't count it again. */
@@ -194,11 +239,16 @@ export default function Game2048({ records: initialRecords, userId }: { records:
   /** Shows the result after the final animations, then accepts input on it a moment later. */
   function reveal(phase: "won" | "over") {
     setOverlay("hidden");
-    const wait = effects === "off" ? 0 : SETTLE_MS;
+    const full = effects === "full";
+    const wait = effects === "off" ? 0 : !full ? SETTLE_MS : phase === "won" ? FINALE_MS : LOCK_MS;
+    // The board locks up tile by tile, from the top left down.
+    if (full && phase === "over") for (let i = 0; i < 4; i += 1) endTimers.current.push(window.setTimeout(() => play("place", 1 - i * 0.12), 300 + i * 170));
     endTimers.current.push(
       window.setTimeout(() => {
         setOverlay("shown");
-        play(phase === "won" ? "win" : "over");
+        // The finale already played its own music.
+        if (phase === "over") play("over");
+        else if (!full) play("win");
       }, wait),
       window.setTimeout(() => setOverlay("armed"), wait + ARM_MS),
     );
@@ -213,6 +263,8 @@ export default function Game2048({ records: initialRecords, userId }: { records:
     beginRun(variantOf(current));
     merges.current += result.merges;
     const maxTile = Math.max(current.maxTile, result.largestMerge);
+    if (boardRef.current) releaseTiles(boardRef.current);
+    if (swipe.current) swipe.current.pull = null;
     let phase: RoundPhase = "playing";
     let celebrated = current.celebrated;
     if (!celebrated && result.largestMerge >= GOAL) {
@@ -222,13 +274,21 @@ export default function Game2048({ records: initialRecords, userId }: { records:
       phase = "over";
     }
     const next: Round = { ...current, board: result.board, phase, celebrated, maxTile };
+    if (effects === "full" && result.merges) {
+      const merged = result.board.tiles.filter((tile) => tile.merged);
+      const top = merged.find((tile) => tile.value === result.largestMerge) ?? null;
+      const reached = phase === "won" || (phase === "playing" && maxTile > current.maxTile && maxTile >= MOMENT_FROM);
+      moment.current = { merged, star: reached ? top : null, finale: phase === "won" };
+    }
     commit(next);
     if (effects === "full") setMoveFx((fx) => ({ dir: direction, beat: (fx?.beat ?? 0) + 1 }));
     if (result.gained) {
       setGain({ key: result.board.score, value: result.gained });
       play("merge", Math.min(1.8, 0.85 + Math.log2(result.largestMerge) / 14));
+      // Big tiles land with weight: a low knock under the note, lower the bigger they are.
+      if (result.largestMerge >= 128) play("thud", 1.15 - powerOf(result.largestMerge) * 0.4);
       if (effects === "full") {
-        const strength = result.largestMerge >= 512 ? 1.6 : result.largestMerge >= 128 ? 1.1 : 0.6;
+        const strength = 0.4 + powerOf(result.largestMerge) * 1.5;
         setPulse((last) => ({ kind: "thump", dir: direction, strength, beat: (last?.beat ?? 0) + 1 }));
       }
       if (effects !== "off" && "vibrate" in navigator) navigator.vibrate(Math.min(30, 6 + Math.log2(result.largestMerge)));
@@ -326,15 +386,51 @@ export default function Game2048({ records: initialRecords, userId }: { records:
   });
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, pull: null };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  /** The tiles follow the finger towards where they would slide; dragging back lets go of the move. */
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const start = swipe.current;
+    if (!start || start.id !== event.pointerId || effects === "off") return;
+    const current = roundRef.current;
+    if (current.phase !== "playing" || moveTimer.current !== null || queue.current.length) return;
+    const element = event.currentTarget;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const direction = swipeDirection(dx, dy, 8);
+    if (!direction) {
+      if (start.pull) element.style.setProperty("--pull", "0");
+      return;
+    }
+    if (start.pull?.direction !== direction) {
+      releaseTiles(element);
+      start.pull = { direction, most: 0 };
+      element.dataset.dragging = "";
+      aimTiles(element, slide(current.board, direction).board.tiles);
+    }
+    const distance = Math.max(Math.abs(dx), Math.abs(dy));
+    start.pull.most = Math.max(start.pull.most, distance);
+    element.style.setProperty("--pull", Math.min(0.85, (distance - 8) / (element.clientWidth * 0.3)).toFixed(3));
+  }
+
+  function onPointerCancel(event: PointerEvent<HTMLDivElement>) {
+    swipe.current = null;
+    releaseTiles(event.currentTarget);
   }
 
   function onPointerUp(event: PointerEvent<HTMLDivElement>) {
     const start = swipe.current;
     swipe.current = null;
     if (!start || start.id !== event.pointerId) return;
-    const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y, 24);
-    if (direction) requestMove(direction);
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const direction = swipeDirection(dx, dy, SWIPE_PX);
+    // Dragged clearly back towards the start: the player changed their mind.
+    const undone = start.pull !== null && start.pull.direction === direction && Math.max(Math.abs(dx), Math.abs(dy)) < start.pull.most * 0.6;
+    releaseTiles(event.currentTarget);
+    if (direction && !undone) requestMove(direction);
   }
 
   const { board, phase, mode } = round;
@@ -405,7 +501,7 @@ export default function Game2048({ records: initialRecords, userId }: { records:
           {pastDaily ? <span>A new challenge is ready: start a new game to play it.</span> : <DailyCountdown />}
         </p>
       ) : null}
-      <div className="arcade-stage [--stage-h:min(62dvh,34rem)] [--stage-ratio:1]">
+      <div className="arcade-stage mb-16 [--stage-below:4rem] [--stage-h:min(62dvh,34rem)] [--stage-ratio:1]">
         <div
           ref={boardRef}
           tabIndex={-1}
@@ -415,16 +511,19 @@ export default function Game2048({ records: initialRecords, userId }: { records:
           data-effects={effects}
           data-tiles={look.tiles}
           data-board={look.board}
+          data-size={size}
           data-font={look.font}
           data-merge={look.merge}
           data-style={look.style}
           data-dir={lively ? moveFx?.dir : undefined}
           data-beat={lively && moveFx ? moveFx.beat % 2 : undefined}
+          data-locked={phase === "over" || undefined}
           data-pulse={lively && pulse ? `${pulse.kind}${pulse.beat % 2}` : undefined}
           style={{ "--n": size, "--dx": dx, "--dy": dy, "--thump": `${pulse?.strength ?? 0}cqi` } as CSSProperties}
           onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => (swipe.current = null)}
+          onPointerCancel={onPointerCancel}
         >
           {Array.from({ length: size * size }, (_, cell) => (
             <div key={cell} aria-hidden className="g2048-cell" style={{ "--r": Math.floor(cell / size), "--c": cell % size } as CSSProperties} />
@@ -432,7 +531,8 @@ export default function Game2048({ records: initialRecords, userId }: { records:
           {tiles.map((tile) => (
             <div
               key={tile.id}
-              data-step={tileStep(tile.value)}
+              data-id={tile.id}
+              {...tileProps(tile.value)}
               className={cn(
                 "g2048-tile",
                 tile.merged && "is-merged",
@@ -442,12 +542,15 @@ export default function Game2048({ records: initialRecords, userId }: { records:
                 tile.moved && "is-moved",
               )}
               aria-hidden={tile.consumed || undefined}
-              style={{ "--r": tile.row, "--c": tile.col, "--fs": fontScale(tile.value) } as CSSProperties}
+              style={{ ...tileProps(tile.value).style, "--r": tile.row, "--c": tile.col } as CSSProperties}
             >
-              <span className="g2048-face">{tile.value}</span>
+              <TileFace value={tile.value} />
             </div>
           ))}
+          <div aria-hidden className="g2048-dim" />
+          <canvas ref={canvasRef} aria-hidden className="g2048-canvas" />
         </div>
+        <ReachedRow biggest={round.maxTile} look={look} />
         {phase === "won" && overlay !== "hidden" ? (
           <EndScreen
             title="You made 2048!"
@@ -487,5 +590,40 @@ export default function Game2048({ records: initialRecords, userId }: { records:
         </div>
       ) : null}
     </GameShell>
+  );
+}
+
+/** Every tile up to 2048 (and one past the player's own): reached ones in full, the next one faintly. */
+function ReachedRow({ biggest, look }: { biggest: number; look: Record<string, string> }) {
+  const reached = Math.max(1, Math.log2(biggest));
+  const count = Math.max(11, reached + 1);
+  return (
+    <div
+      role="img"
+      aria-label={`Biggest tile ${biggest}. Next: ${biggest * 2}.`}
+      className="g2048 g2048-row"
+      data-effects="off"
+      data-tiles={look.tiles}
+      data-font={look.font}
+      data-style={look.style}
+      style={{ "--n": count } as CSSProperties}
+    >
+      {Array.from({ length: count }, (_, i) => {
+        const value = 2 ** (i + 1);
+        const tile = tileProps(value);
+        return (
+          <div
+            key={value}
+            {...tile}
+            data-reach={i + 1}
+            data-state={i < reached ? "have" : i === reached ? "next" : "later"}
+            className="g2048-tile"
+            style={{ ...tile.style, "--r": 0, "--c": i } as CSSProperties}
+          >
+            <TileFace value={value} />
+          </div>
+        );
+      })}
+    </div>
   );
 }

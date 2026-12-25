@@ -6,11 +6,17 @@ import { Button } from "@/components/ui/button";
 import { dailyDate, dailyVariant, seedFrom, seededRandom } from "@/lib/arcade-daily";
 import type { MotionLevel } from "@/lib/preferences";
 import { fitWorld, observeCanvas, startLoop, withAlpha, type CanvasSize } from "./engine";
-import { GAP, GROUND, HEIGHT, PIPE_W, TIP, WIDTH, applyFlutterStyle, drawCharacter, drawGround, drawObstacle, drawSky, drawTrail, flutterTheme, sceneryOf, type FlutterTheme } from "./flutter-look";
+import { GAP, GROUND, HEIGHT, PIPE_W, TIP, WIDTH, flutterTheme, type FlutterTheme } from "./flutter-base";
+import { drawCharacter, flyerBits, type FlyerMood } from "./flutter-birds";
+import { drawFront, drawGround, drawSky, warmPlace } from "./flutter-scape";
+import { drawObstacle, warmPillars } from "./flutter-skins";
+import { flutterScene, holdAir, prepareFlutterScene } from "./flutter-styles";
+import { drawTrail } from "./flutter-trails";
+import { bare } from "./flutter-pen";
 import { GAME_PALETTES } from "./palettes";
 import { useArcadeRun } from "./coin-reward";
 import { EndScreen } from "./end-screen";
-import { PICKUP_RADIUS, STAGES, drawParticles, drawPickup, drawPowers, drawStageFront, drawStageSky, drawGate, feathers, gapFor, isNarrow, moveParticles, puffs, shards, stageAt, type Particle, type PickupKind } from "./flutter-stages";
+import { PICKUP_RADIUS, STAGES, drawParticles, drawPickup, drawPowers, drawGate, feathers, gapFor, isNarrow, moveParticles, puffs, shards, stageAt, type Particle, type PickupKind } from "./flutter-stages";
 import { useCompetitionBoard } from "./competition";
 import { DailyCountdown, formatDailyDate, useDailyDate } from "./daily";
 import { GameOverlay, GameShell, Stat, sendAchievementEvent, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
@@ -31,7 +37,9 @@ const GAP_MAX = GROUND - GAP / 2 - 50;
 /** Steps per countdown number after resuming (3, 2, 1). */
 const COUNT_STEPS = 36;
 /** Bird positions remembered for the cosmetic flight trail. */
-const TRAIL_LENGTH = 26;
+const TRAIL_LENGTH = 52;
+/** Flyers are drawn this much larger than their paper size; the hitbox stays the same. */
+const FLYER_SIZE = 1.18;
 
 /**
  * The world speeds up a little with every pillar (to 3.2), and the pillars spread out to match, so the time
@@ -81,6 +89,8 @@ type Pipe = {
   prevGap: number;
   scored: boolean;
   grazed: boolean;
+  /** When it was passed: its points light up for a moment. */
+  passedAt: number;
 };
 type Pickup = { kind: PickupKind; x: number; prevX: number; y: number };
 type Ghost = { date: string; score: number; path: number[] };
@@ -174,6 +184,8 @@ function pillarShapes(pipe: Pipe): [number, number][][] {
 function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
   const ctx = canvas.getContext("2d");
   const colors = GAME_PALETTES.flutter;
+  // The site's own typeface; a canvas cannot inherit it.
+  const family = getComputedStyle(canvas).fontFamily || "system-ui, sans-serif";
 
   let size: CanvasSize = { width: 1, height: 1, dpr: 1 };
   let phase: Phase = "ready";
@@ -192,7 +204,6 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
   let countdown = 0;
   let scroll = 0;
   let prevScroll = 0;
-  let flapAt = -1000;
   let diedAt = 0;
   // Cosmetic only: recent bird heights and the scroll at which each was recorded.
   let trail: { y: number; s: number }[] = [];
@@ -209,6 +220,12 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
   let freeze = 0;
   let shake = 0;
   let spin = 0;
+  let bounced = false;
+  // How the flyer moves and feels, never what it does: its wing, how it stretches, and its nerves near a pillar.
+  let wing = 0;
+  let squash = 0;
+  let squashSpeed = 0;
+  let panic = 0;
   let pickups: Pickup[] = [];
   let shield = false;
   let slow = 0;
@@ -225,6 +242,27 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     phase = next;
     hooks.onPhase(next);
   };
+
+  /** Makes the pictures of the later places while nothing is going on. */
+  let warmed = "";
+  function warm(theme: FlutterTheme, k: number) {
+    const key = `${theme.key}|${k}`;
+    if (warmed === key || size.width < 2) return;
+    warmed = key;
+    const idle = (run: () => void) => (window.requestIdleCallback ? window.requestIdleCallback(run) : window.setTimeout(run, 60));
+    const next = (place: number): unknown =>
+      idle(() => {
+        if (warmed !== key) return;
+        // Painted landscapes are made one picture at a time, so a flight that has begun does not stutter.
+        if (!warmPlace(theme, k, place)) return next(place);
+        idle(() => {
+          if (warmed !== key) return;
+          warmPillars(theme, k, place);
+          if (place < STAGES.length - 1) next(place + 1);
+        });
+      });
+    next(1);
+  }
 
   /** Every pillar draws the same number of values from the course, whatever its stage, so a seeded course never shifts. */
   function makePipe(x: number, previousGap: number | null): Pipe {
@@ -243,7 +281,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     const gap = gapFor(index);
     // Every third pillar of a gate stage breathes; `wind` (kept so the course draws the same values) sets its rhythm.
     const breath = rules.gates && index % 3 === 1 ? Math.max(0, Math.min(GATE_REACH, gap - GATE_MIN)) : 0;
-    return { x, prevX: x, gapY: baseY, prevGapY: baseY, baseY, gap, fullGap: gap, prevGap: gap, breath, breathAt: wind * Math.PI * 2, reach, swing: swing * Math.PI * 2, scored: false, grazed: false };
+    return { x, prevX: x, gapY: baseY, prevGapY: baseY, baseY, gap, fullGap: gap, prevGap: gap, breath, breathAt: wind * Math.PI * 2, reach, swing: swing * Math.PI * 2, scored: false, grazed: false, passedAt: -1000 };
   }
 
   const tally = (): FlutterTally => ({ closeCalls, stage: STAGES[stage].name, powerUps });
@@ -263,6 +301,11 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     freeze = 0;
     shake = 0;
     spin = 0;
+    bounced = false;
+    wing = 0;
+    squash = 0;
+    squashSpeed = 0;
+    panic = 0;
     shield = false;
     slow = 0;
     grace = 0;
@@ -305,7 +348,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (effects !== "off") {
       freeze = 7;
       velocity = -5.5;
-      particles.push(...feathers(BIRD_X, birdY, effects === "full" ? 16 : 7));
+      particles.push(...feathers(BIRD_X, birdY, effects === "full" ? 16 : 7, flyerBits(hooks.live().theme)));
       if (effects === "full") shake = 1;
     }
     if (runDate && score > 0 && score > (ghost?.score ?? 0)) saveGhost({ date: runDate, score, path });
@@ -329,9 +372,27 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     birdY += velocity * rate;
   }
 
+  /** Looks only: eases the wing, lets a flap stretch the flyer like a spring, and widens its eyes near a pillar. */
+  function feel() {
+    const beat = phase === "over" ? 0.8 : velocity < 0 ? 0.9 : Math.sin(frame * 0.28) * -0.35 - 0.2;
+    wing += (beat - wing) * 0.22;
+    squash += squashSpeed;
+    squashSpeed = (squashSpeed - squash * 0.28) * 0.72;
+    let near = 0;
+    if (phase === "playing")
+      for (const pipe of pipes) {
+        const ahead = pipe.x - BIRD_X;
+        if (ahead < -PIPE_W / 2 - 14 || ahead > 95) continue;
+        const room = Math.min(birdY - (pipe.gapY - pipe.gap / 2), pipe.gapY + pipe.gap / 2 - birdY);
+        near = Math.max(near, Math.min(1, (34 - room) / 22));
+      }
+    panic += (near - panic) * 0.2;
+  }
+
   function step() {
     prevScroll = scroll;
     prevY = birdY;
+    if (phase !== "paused" && phase !== "countdown" && freeze <= 0) feel();
     for (const pipe of pipes) {
       pipe.prevX = pipe.x;
       pipe.prevGapY = pipe.gapY;
@@ -346,6 +407,10 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       frame += 1;
       scroll += SPEED;
       birdY = HEIGHT / 2 + Math.sin(frame / 14) * 8;
+      if (frame % 34 === 0) {
+        wing = -1;
+        squashSpeed = 0.3;
+      }
       return;
     }
     // Paused: physics, spawning and timers all stand still.
@@ -365,15 +430,24 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       particles = moveParticles(particles, 0);
       if (birdY + RADIUS < GROUND) {
         fall();
-        if (hooks.live().effects !== "off") spin += 0.17;
+        if (hooks.live().effects !== "off") spin += bounced ? 0.04 : 0.17;
       }
       if (birdY + RADIUS >= GROUND) {
         birdY = GROUND - RADIUS;
         velocity = 0;
+        if (!bounced && hooks.live().effects !== "off") {
+          // One small hop when it lands.
+          bounced = true;
+          velocity = -4.6;
+          birdY -= 1;
+          particles.push(...puffs(BIRD_X, GROUND - 12, 5));
+          if (hooks.live().effects === "full") shake = 0.45;
+        }
       }
       return;
     }
 
+    frame += 1;
     const rate = slow > 0 ? SLOW_RATE : 1;
     const speed = speedAt(score) * rate;
     slow = Math.max(0, slow - 1);
@@ -386,7 +460,8 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (flapQueued) {
       flapQueued = false;
       velocity = FLAP;
-      flapAt = performance.now();
+      wing = -1;
+      squashSpeed = 0.55;
       hooks.live().play("flap");
       if (hooks.live().effects !== "off") particles.push(...puffs(BIRD_X, birdY, hooks.live().effects === "full" ? 4 : 2));
     }
@@ -415,6 +490,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
       if (!pipe.scored && pipe.x + PIPE_W / 2 < BIRD_X - RADIUS) {
         pipe.scored = true;
+        pipe.passedAt = performance.now();
         score += 1;
         scoredAt = performance.now();
         hooks.onScore(score);
@@ -494,103 +570,167 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
     const offset = prevScroll + (scroll - prevScroll) * alpha;
     const full = effects === "full";
     if (shake > 0.04) ctx.translate(Math.sin(now / 17) * 9 * shake, Math.cos(now / 13) * 7 * shake);
-    drawSky(ctx, theme, offset, now, animate);
-    if (stageMix < 1) drawStageSky(ctx, stageFrom, 1 - stageMix, offset, now, animate);
-    drawStageSky(ctx, stage, stageMix, offset, now, animate);
+    // An art style draws every part below in its own way. `c` is its pen.
+    const scene = flutterScene(theme);
+    if (scene) prepareFlutterScene(theme, ctx.getTransform().a);
+    else warm(theme, ctx.getTransform().a);
+    const c = scene?.begin?.(ctx) ?? ctx;
+    // A new place slides in behind a slanted edge.
+    const wipe = animate ? Math.min(1, stageMix * 2) : 1;
+    const edge = WIDTH + 130 - wipe * (WIDTH + 260);
+    const everyPlace = (paint: (place: number) => void) => {
+      if (wipe >= 1) return paint(stage);
+      for (const [place, side] of [[stageFrom, -30], [stage, WIDTH + 30]]) {
+        c.save();
+        c.beginPath();
+        c.moveTo(edge + 60, -20);
+        c.lineTo(side, -20);
+        c.lineTo(side, HEIGHT + 20);
+        c.lineTo(edge - 60, HEIGHT + 20);
+        c.closePath();
+        c.clip();
+        paint(place);
+        c.restore();
+      }
+    };
+    everyPlace((place) => {
+      if (scene) scene.sky(c, theme, offset, now, animate, place);
+      else drawSky(ctx, theme, offset, now, animate, place);
+    });
 
     const y = prevY + (birdY - prevY) * alpha;
     const flown = offset - origin;
     const best = phase !== "ready" && ghost && ghost.path.length > 1 ? ghost.path : null;
 
+    everyPlace((place) => {
+      for (const pipe of pipes) {
+        c.save();
+        c.translate(pipe.prevX + (pipe.x - pipe.prevX) * alpha - PIPE_W / 2, 0);
+        const gapY = pipe.prevGapY + (pipe.gapY - pipe.prevGapY) * alpha;
+        const gap = pipe.prevGap + (pipe.gap - pipe.prevGap) * alpha;
+        if (scene) scene.pillars(c, theme, gapY, Math.round(pipe.baseY), gap, now, animate, place);
+        else drawObstacle(ctx, theme, gapY, Math.round(pipe.baseY), now, animate, gap, place);
+        c.restore();
+      }
+    });
     for (const pipe of pipes) {
-      const x = pipe.prevX + (pipe.x - pipe.prevX) * alpha - PIPE_W / 2;
-      ctx.save();
-      ctx.translate(x, 0);
+      const lit = animate ? 1 - (now - pipe.passedAt) / 320 : 0;
+      if (!pipe.breath && lit <= 0) continue;
       const gapY = pipe.prevGapY + (pipe.gapY - pipe.prevGapY) * alpha;
       const gap = pipe.prevGap + (pipe.gap - pipe.prevGap) * alpha;
-      drawObstacle(ctx, theme, gapY, Math.round(pipe.baseY), now, animate, gap);
-      if (pipe.breath) drawGate(ctx, PIPE_W / 2, gapY, gap, PIPE_W, TIP, (pipe.fullGap - gap) / pipe.breath, effects !== "off");
-      ctx.restore();
+      c.save();
+      c.translate(pipe.prevX + (pipe.x - pipe.prevX) * alpha - PIPE_W / 2, 0);
+      if (lit > 0) {
+        // The points flash as they are passed.
+        const flash = new Path2D();
+        for (const side of [-1, 1]) {
+          const tip = gapY + (side * gap) / 2;
+          const deep = side * (TIP + 6 + 26 * (1 - lit));
+          flash.moveTo(0, tip + side * TIP);
+          flash.lineTo(PIPE_W / 2, tip);
+          flash.lineTo(PIPE_W, tip + side * TIP);
+          flash.lineTo(PIPE_W, tip + deep);
+          flash.lineTo(0, tip + deep);
+          flash.closePath();
+        }
+        c.fillStyle = `rgba(255, 255, 255, ${(lit * 0.6).toFixed(2)})`;
+        bare(c).fill(flash);
+      }
+      if (pipe.breath) {
+        const closed = (pipe.fullGap - gap) / pipe.breath;
+        if (scene) scene.gate(c, gapY, gap, closed);
+        else drawGate(ctx, PIPE_W / 2, gapY, gap, PIPE_W, TIP, closed, effects !== "off");
+      }
+      c.restore();
     }
-    for (const pickup of pickups) drawPickup(ctx, pickup.kind, pickup.prevX + (pickup.x - pickup.prevX) * alpha, pickup.y, now, animate);
+    holdAir(c);
+    for (const pickup of pickups) drawPickup(c, pickup.kind, pickup.prevX + (pickup.x - pickup.prevX) * alpha, pickup.y, now, animate);
 
-    drawGround(ctx, theme, offset);
+    everyPlace((place) => {
+      if (scene) scene.ground(c, theme, offset, now, animate, place);
+      else drawGround(ctx, theme, offset, now, animate, place);
+    });
+    const drawFlyer = scene?.flyer ?? drawCharacter;
+    holdAir(c);
 
     // Today's best run, flying the same course: its ghost, and the spot where it ended.
     if (best) {
       const at = flown / GHOST_STEP;
       const end = BIRD_X + best.length * GHOST_STEP - flown;
       if (end > -20 && end < WIDTH + 20) {
-        ctx.save();
-        ctx.setLineDash([7, 8]);
-        ctx.strokeStyle = withAlpha("#ffffff", 0.75);
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(end, 0);
-        ctx.lineTo(end, GROUND);
-        ctx.stroke();
-        ctx.restore();
+        c.save();
+        c.setLineDash([7, 8]);
+        c.strokeStyle = withAlpha("#ffffff", 0.75);
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(end, 0);
+        c.lineTo(end, GROUND);
+        c.stroke();
+        c.restore();
       }
       if (at < best.length - 1) {
         const i = Math.max(0, Math.floor(at));
-        ctx.save();
-        ctx.globalAlpha = 0.34;
-        ctx.translate(BIRD_X, best[i] + (best[i + 1] - best[i]) * Math.max(0, at - i));
-        drawCharacter(ctx, theme, animate ? Math.sin(now / 110) * 0.6 : 0, false, now, animate);
-        ctx.restore();
+        c.save();
+        c.globalAlpha = 0.34;
+        c.translate(BIRD_X, best[i] + (best[i + 1] - best[i]) * Math.max(0, at - i));
+        c.scale(FLYER_SIZE, FLYER_SIZE);
+        drawFlyer(c, theme, animate ? Math.sin(now / 110) * 0.7 : 0, false, now, animate);
+        c.restore();
       }
     }
 
     // Flight trail: purely decorative, recorded from past bird positions.
     if (animate && phase !== "over") {
-      const points = trail.map((p) => ({ x: BIRD_X - 6 - (offset - p.s), y: p.y }));
-      drawTrail(ctx, theme, points, now, effects === "subtle");
+      const points = trail.map((p) => ({ x: BIRD_X - 6 - (offset - p.s), y: p.y, s: p.s }));
+      (scene?.trail ?? drawTrail)(c, theme, points, now, effects === "subtle");
     }
-    drawParticles(ctx, particles);
+    (scene?.particles ?? drawParticles)(c, particles);
 
     // The character: drawn around the same point and inside the same circle as the hitbox. Each flap stretches it
     // a little; after a crash it tumbles to the ground.
     const angle = phase === "ready" ? 0 : Math.max(-0.5, Math.min(1.2, velocity * 0.08)) + spin;
-    const wing = effects === "off" ? 0 : phase === "over" ? 0 : Math.sin(Math.min(1, (now - flapAt) / 220) * Math.PI) * 0.9 + (phase === "ready" ? Math.sin(now / 90) * 0.4 : 0);
-    const stretch = full && phase === "playing" ? Math.max(0, 1 - (now - flapAt) / 170) * 0.13 : 0;
-    ctx.save();
-    if (grace > 0 && animate) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(now / 45);
-    ctx.translate(BIRD_X, y);
-    ctx.rotate(angle);
-    ctx.scale((1 - stretch) * scale, (1 + stretch) * scale);
-    drawCharacter(ctx, theme, wing, phase === "over", now, animate);
-    ctx.restore();
-    drawPowers(ctx, BIRD_X, y, shield, slow / SLOW_STEPS, tiny / TINY_STEPS, now);
-    if (stageMix < 1) drawStageFront(ctx, stageFrom, 1 - stageMix, now, animate, full);
-    drawStageFront(ctx, stage, stageMix, now, animate, full);
-    // The art style re-renders the world; the score and countdown are drawn after it, so they stay crisp.
-    applyFlutterStyle(ctx, theme, 0, 0, WIDTH, HEIGHT, now, animate);
+    const stretch = full ? Math.max(-0.7, Math.min(0.9, squash)) * 0.16 : 0;
+    const face: FlyerMood = { vy: velocity, panic: animate ? panic : 0, blink: animate && frame % 170 > 162 };
+    c.save();
+    if (grace > 0 && animate) c.globalAlpha = 0.5 + 0.3 * Math.sin(now / 45);
+    c.translate(BIRD_X, y);
+    c.rotate(angle);
+    c.scale((1 - stretch) * scale * FLYER_SIZE, (1 + stretch) * scale * FLYER_SIZE);
+    drawFlyer(c, theme, animate ? Math.max(-1, Math.min(1, wing)) : 0, phase === "over", now, animate, face);
+    c.restore();
+    holdAir(c);
+    drawPowers(c, BIRD_X, y, shield, slow / SLOW_STEPS, tiny / TINY_STEPS, now);
+    everyPlace((place) => {
+      if (scene) scene.front(c, theme, now, animate, full, place, offset);
+      else drawFront(ctx, theme, offset, now, animate, full, place);
+    });
+    // The score and countdown are drawn after this on the canvas itself, so they stay crisp in every style.
+    scene?.end?.(ctx);
 
     if (phase !== "ready") {
-      const scenery = sceneryOf(theme);
       const bump = full ? Math.max(0, 1 - (now - scoredAt) / 200) * 10 : 0;
       ctx.lineJoin = "round";
       ctx.textAlign = "center";
       const write = (text: string, x: number, ty: number, font: string, line: number, opacity: number) => {
         ctx.globalAlpha = opacity;
-        ctx.font = `${font} ui-sans-serif, system-ui, sans-serif`;
+        ctx.font = `${font} ${family}`;
         ctx.lineWidth = line;
-        // By day the scenery's own colors; once the sky darkens, white on a dark edge reads on all of them.
-        ctx.strokeStyle = stage > 0 ? "rgb(16 18 38 / 0.78)" : scenery.outline;
+        // White with a soft dark edge, readable on every sky.
+        ctx.strokeStyle = "rgb(20 12 40 / 0.42)";
         ctx.strokeText(text, x, ty);
-        ctx.fillStyle = stage > 0 ? "#ffffff" : withAlpha(scenery.text, 0.9);
+        ctx.fillStyle = "#ffffff";
         ctx.fillText(text, x, ty);
         ctx.globalAlpha = 1;
       };
       // The end screen shows the score once the crash has played out.
       if (phase !== "over") {
-        write(String(score), WIDTH / 2, 78 + bump * 0.3, `700 ${54 + bump}px`, 6, 1);
+        write(String(score), WIDTH / 2, 78 + bump * 0.3, `800 ${56 + bump}px`, 5, 1);
         if (banner > 0) {
           const t = 1 - banner / BANNER_STEPS;
           const opacity = Math.min(1, t * 8, (1 - t) * 6);
-          const rise = animate ? (1 - Math.min(1, t * 8)) * 14 : 0;
-          write(STAGES[stage].name, WIDTH / 2, 138 + rise, "800 34px", 6, opacity);
-          write(STAGES[stage].twist, WIDTH / 2, 165 + rise, "600 17px", 5, opacity);
+          const slide = animate ? (1 - Math.min(1, t * 8)) ** 2 * 70 : 0;
+          write(STAGES[stage].name, WIDTH / 2 + slide, 140, "800 40px", 5, opacity);
+          write(STAGES[stage].twist, WIDTH / 2 + slide * 1.6, 168, "600 17px", 5, opacity);
         }
         if (closeAt && now - closeAt.at < 750) {
           const t = (now - closeAt.at) / 750;
@@ -603,7 +743,7 @@ function createFlutter(canvas: HTMLCanvasElement, hooks: Hooks) {
       const count = String(Math.ceil(countdown / COUNT_STEPS));
       ctx.fillStyle = withAlpha(colors.background, 0.35);
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      ctx.font = "800 120px ui-sans-serif, system-ui, sans-serif";
+      ctx.font = `800 120px ${family}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineWidth = 10;

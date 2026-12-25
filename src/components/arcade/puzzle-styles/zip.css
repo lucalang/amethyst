@@ -1,0 +1,351 @@
+/*
+ * Art styles made only for Zip: "pixel" is a circuit board, "glass" a raked sand garden (markup in zip-art.tsx).
+ * Materials are mixed from the board's own colors, so board surfaces tint them. Rules the path cosmetics must
+ * win over (neon, rope, lava) use :where() to stay weaker than theirs.
+ */
+[data-look-style="pixel"]:not([data-look-board]) .zip-board {
+  --surface-raised: #0e4a30;
+  --foreground: #eef6ea;
+  --background: #0a2f1f;
+  --ink-rgb: 226 244 226;
+  --accent-rgb: 255 176 66;
+  --rose-rgb: 255 92 110;
+}
+[data-look-style="glass"]:not([data-look-board]) .zip-board {
+  --surface-raised: #e6d8b8;
+  --foreground: #33291b;
+  --background: #f7efdc;
+  --ink-rgb: 84 64 34;
+}
+[data-look-style="pixel"] .zip-board,
+[data-look-style="glass"] .zip-board {
+  isolation: isolate;
+  overflow: visible;
+  margin-block: 0.4rem;
+  border: 0;
+  border-radius: 0;
+}
+/* The scene hangs over the board's edge as its frame; clicks and sizes stay those of the grid. */
+.zip-art-ground,
+.zip-art-scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+.zip-art-scene {
+  inset: -3.4%;
+  width: 106.8%;
+  height: 106.8%;
+  max-width: none;
+}
+/* Shadow and solved ring belong around the frame, not around the grid. */
+:is([data-look-style="pixel"], [data-look-style="glass"]) .zip-board.puzzle-board {
+  box-shadow: none;
+}
+.zip-art-scene {
+  border-radius: 2.2%;
+  box-shadow: 0 0.6rem 1.1rem -0.2rem rgb(var(--shadow-rgb) / 0.5);
+  transition: box-shadow 0.4s ease;
+}
+.zip-solved .zip-art-scene {
+  box-shadow:
+    0 0 0 3px rgb(var(--accent-rgb) / 0.8),
+    0 0 28px rgb(var(--accent-rgb) / 0.45);
+}
+/* The wide path already shows what is covered, so its cells only warm up a little. */
+:is([data-look-style="pixel"], [data-look-style="glass"]) .zip-cell-on {
+  background: color-mix(in srgb, var(--zip-tint) 8%, rgb(255 255 255 / 0.05));
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .zip-cell-flash {
+  background: rgb(var(--rose-rgb) / 0.55);
+}
+:is([data-look-style="pixel"], [data-look-style="glass"]) .zip-board .puzzle-hinted {
+  box-shadow:
+    inset 0 0 0 3px rgb(var(--accent-rgb)),
+    inset 0 0 16px rgb(var(--accent-rgb) / 0.55);
+}
+:is(.zip-art-shadow, .zip-art-edge, .zip-art-shine, .zip-art-rake) {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Circuit board ---- */
+[data-look-style="pixel"] .zip-cell {
+  border-color: rgb(var(--ink-rgb) / 0.17);
+}
+[data-look-style="pixel"] .zip-art-ground {
+  background:
+    radial-gradient(120% 90% at 22% 8%, rgb(255 255 255 / 0.13), transparent 60%),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px);
+}
+.zip-pcb-edge {
+  fill: color-mix(in srgb, var(--surface-raised) 45%, #c9b27a);
+}
+.zip-pcb-rim {
+  fill: color-mix(in srgb, var(--surface-raised) 88%, black);
+}
+.zip-etched {
+  fill: none;
+  stroke: color-mix(in srgb, var(--surface-raised) 84%, var(--foreground));
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.zip-etched-dark {
+  stroke: color-mix(in srgb, var(--surface-raised) 78%, black);
+  translate: 1.5px 2.5px;
+}
+.zip-via {
+  fill: color-mix(in srgb, var(--surface-raised) 40%, black);
+  stroke: #c59a3f;
+  stroke-width: 4;
+}
+.zip-silk {
+  fill: none;
+  stroke: var(--foreground);
+  stroke-opacity: 0.6;
+  stroke-width: 2.5;
+}
+.zip-hole {
+  fill: #101512;
+  stroke: url(#zip-gold);
+  stroke-width: 5;
+}
+.zip-part-pad {
+  fill: none;
+  stroke: var(--foreground);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+}
+:where([data-look-style="pixel"]) .zip-path-glow {
+  stroke: color-mix(in srgb, var(--surface-raised) 48%, black);
+  stroke-width: 0.52;
+}
+[data-look-style="pixel"] .zip-solved .zip-path-glow {
+  stroke: rgb(var(--accent-rgb) / 0.6);
+  stroke-width: 0.56;
+}
+[data-look-style="pixel"] .zip-art-shadow {
+  stroke: rgb(0 0 0 / 0.45);
+  stroke-width: 0.38;
+  translate: 0.035px 0.055px;
+}
+[data-look-style="pixel"] .zip-art-edge {
+  stroke: #d28f58;
+  stroke-width: 0.38;
+}
+:where([data-look-style="pixel"]) .zip-path {
+  stroke-width: 0.28;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+[data-look-style="pixel"] .zip-art-end {
+  r: 0.14px;
+}
+[data-look-style="pixel"] .zip-art-shine {
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 0.04;
+  translate: -0.055px -0.065px;
+}
+[data-look-style="pixel"] .zip-head {
+  stroke: #ffe3a1;
+}
+[data-look-style="pixel"] .zip-seat {
+  fill: color-mix(in srgb, var(--surface-raised) 48%, black);
+}
+/* Drilled gold pads; once the path reaches one it is filled with solder. */
+[data-look-style="pixel"] .zip-dot {
+  fill: url(#zip-drill);
+  stroke: url(#zip-gold);
+  stroke-width: 0.1;
+}
+[data-look-style="pixel"] .zip-dot-on {
+  fill: url(#zip-solder);
+}
+[data-look-style="pixel"] g.zip-dot {
+  fill: #e2ad47;
+  stroke: none;
+}
+[data-look-style="pixel"] g.zip-dot-on {
+  fill: #e6ebef;
+}
+[data-look-style="pixel"] .zip-dot-facet {
+  fill: rgb(255 255 255 / 0.22);
+}
+[data-look-style="pixel"] .zip-number {
+  fill: #fff3d0;
+}
+[data-look-style="pixel"] :is(.zip-dot-on ~ .zip-number, g.zip-dot ~ .zip-number) {
+  fill: #14181b;
+}
+.zip-chip-shadow {
+  fill: rgb(0 0 0 / 0.45);
+}
+.zip-chip-leg {
+  fill: #dfe4e8;
+}
+.zip-chip {
+  fill: url(#zip-chip);
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 0.012;
+}
+.zip-chip-lit {
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-width: 0.018;
+}
+.zip-chip-dot {
+  fill: #c9ced3;
+}
+
+/* ---- Raked sand ---- */
+[data-look-style="glass"] .zip-cell {
+  border-color: rgb(var(--ink-rgb) / 0.2);
+}
+[data-look-style="glass"] .zip-art-ground {
+  background:
+    radial-gradient(110% 90% at 20% 5%, rgb(255 255 255 / 0.28), transparent 60%),
+    url("/cosmetics/zip/sand-1.webp") 0 0 / 200px;
+}
+.zip-raked {
+  fill: none;
+  stroke: color-mix(in srgb, var(--surface-raised) 76%, #3d2a10);
+  stroke-opacity: 0.62;
+  stroke-width: 4;
+}
+.zip-raked-lit {
+  stroke: color-mix(in srgb, var(--surface-raised) 60%, white);
+}
+/* The frame's shadow on the sand. */
+.zip-sand-shade {
+  fill: none;
+  stroke: rgb(40 26 8 / 0.22);
+  stroke-width: 18;
+}
+.zip-joint {
+  fill: #7a6329;
+}
+.zip-joint-lit {
+  stroke: rgb(255 246 206 / 0.6);
+  stroke-width: 2.5;
+}
+.zip-lashing {
+  stroke: #33261a;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+:where([data-look-style="glass"]) .zip-path-glow {
+  stroke: color-mix(in srgb, var(--surface-raised) 55%, white);
+  stroke-width: 0.82;
+}
+[data-look-style="glass"] .zip-art-shadow {
+  stroke: color-mix(in srgb, var(--surface-raised) 58%, #2e1d08);
+  stroke-width: 0.7;
+  translate: -0.012px -0.02px;
+}
+[data-look-style="glass"] .zip-art-edge {
+  stroke: color-mix(in srgb, var(--surface-raised) 86%, #2e1d08);
+  stroke-width: 0.66;
+}
+/* `color` carries the trail color, so the tint can be mixed with the sand. */
+:where([data-look-style="glass"]) .zip-path {
+  stroke: color-mix(in srgb, currentColor 72%, var(--surface-raised));
+  stroke-width: 0.64;
+  stroke-linecap: butt;
+}
+[data-look-style="glass"] .zip-art-end {
+  r: 0.32px;
+  fill: color-mix(in srgb, currentColor 72%, var(--surface-raised));
+}
+[data-look-style="glass"] .zip-art-rake {
+  stroke: rgb(46 24 6 / 0.36);
+  stroke-width: 0.035;
+  stroke-linecap: butt;
+}
+[data-look-style="glass"] .zip-art-rake-lit {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 0.028;
+  translate: 0.02px 0.03px;
+}
+/* These three finishes are narrow bands of their own and lie in the open groove. */
+:is([data-look-path="neon"], [data-look-path="rope"], [data-look-path="lava"]) .zip-path {
+  stroke: currentColor;
+}
+:is([data-look-path="neon"], [data-look-path="rope"], [data-look-path="lava"]) .zip-art-end {
+  r: 0.13px;
+  fill: currentColor;
+}
+[data-look-style="glass"]:is([data-look-path="neon"], [data-look-path="rope"], [data-look-path="lava"]) :is(.zip-art-edge, .zip-art-shadow) {
+  stroke-width: 0.5;
+}
+[data-look-style="glass"] .zip-head {
+  stroke: #fffaf0;
+}
+.zip-ripple {
+  fill: none;
+  stroke: color-mix(in srgb, var(--surface-raised) 70%, #3d2a10);
+  stroke-width: 0.022;
+}
+.zip-ripple-lit {
+  stroke: color-mix(in srgb, var(--surface-raised) 50%, white);
+  stroke-width: 0.016;
+}
+[data-look-style="glass"] .zip-seat {
+  fill: var(--surface-raised);
+}
+/* River stones: dark basalt, turning to pale marble once the path reaches them. */
+[data-look-style="glass"] .zip-dot {
+  fill: url(#zip-basalt);
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 0.026;
+  filter: drop-shadow(0.03px 0.05px 0.03px rgb(30 18 4 / 0.55));
+}
+[data-look-style="glass"] .zip-dot-on {
+  fill: url(#zip-marble);
+  stroke: rgb(70 50 25 / 0.55);
+}
+[data-look-style="glass"] circle.zip-dot {
+  scale: 1.12 1.02;
+}
+[data-look-style="glass"] g.zip-dot {
+  fill: #3b434c;
+  stroke: none;
+}
+[data-look-style="glass"] g.zip-dot-on {
+  fill: #f3eee4;
+}
+[data-look-style="glass"] .zip-dot-facet {
+  fill: rgb(255 255 255 / 0.2);
+}
+[data-look-style="glass"] .zip-number {
+  fill: #fffaf0;
+}
+[data-look-style="glass"] .zip-dot-on ~ .zip-number {
+  fill: #2a1f12;
+}
+.zip-rock-shadow {
+  fill: rgb(30 18 4 / 0.38);
+}
+.zip-rock {
+  fill: url(#zip-rock);
+  stroke: #1c1f1b;
+  stroke-width: 0.025;
+  stroke-linejoin: round;
+}
+.zip-rock-crown {
+  fill: #7b7f79;
+  stroke: #8f938c;
+  stroke-width: 0.02;
+  stroke-linejoin: round;
+}
+.zip-rock-crack {
+  stroke: rgb(20 22 18 / 0.4);
+  stroke-width: 0.01;
+}
+.zip-moss {
+  fill: #4f6b26;
+}
+.zip-moss-lit {
+  fill: #86a23f;
+}

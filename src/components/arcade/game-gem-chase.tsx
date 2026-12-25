@@ -5,12 +5,14 @@ import { Heart, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MotionLevel } from "@/lib/preferences";
 import { fitWorld, observeCanvas, startLoop, swipeDirection, withAlpha, type CanvasSize } from "./engine";
+import { blit } from "./canvas-blit";
 import { GAME_PALETTES } from "./palettes";
 import { useArcadeRun } from "./coin-reward";
 import { EndScreen } from "./end-screen";
 import { focusQuietly, GameOverlay, GameShell, Stat, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords, keyDirection } from "./game-shell";
 import type { SoundName } from "./sound";
 import { drawGemBody, drawGlimmer, drawShadeBody, drawSpark, gemChaseTheme, paintMaze, type GemChaseTheme, type SparkShape } from "./gem-chase-look";
+import { FEAR, FEAR_FLASH, type WorldGem, type WorldShade } from "./gem-chase-figures";
 import "./minigames.css";
 
 /**
@@ -162,7 +164,10 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
   let trailTime = 0;
   let flash = 0;
   let frightTotal = 1;
-  let wallCache: Record<string, HTMLCanvasElement> = {};
+  /** Finished mazes, longest unused first. */
+  const wallCache = new Map<string, HTMLCanvasElement>();
+  let jobs: (() => void)[] = [];
+  let jobsFor = "";
 
   const setPhase = (next: Phase) => {
     phase = next;
@@ -203,7 +208,6 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
   function loadMaze() {
     const maze = MAZES[(level - 1) % MAZES.length];
     grid = maze.map((row) => [...row]);
-    wallCache = {};
     // Only glimmers the Gem can reach count, so every board can be cleared.
     let start = { x: 9, y: 15 };
     grid.forEach((row, y) => row.forEach((c, x) => c === "P" && (start = { x, y })));
@@ -526,15 +530,16 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
     collide();
   }
 
+  const mouth = (now: number, animate: boolean) => (animate && phase === "playing" && player.dir ? (Math.sin(now / 55) + 1) * 0.22 : 0.12);
+
   function drawGem(x: number, y: number, r: number, now: number, animate: boolean) {
     if (!ctx) return;
     const dir = player.dir ?? "right";
     const angle = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[dir];
-    const open = animate && phase === "playing" && player.dir ? (Math.sin(now / 55) + 1) * 0.22 : 0.12;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    drawGemBody(ctx, hooks.live().theme, r, open, now, animate);
+    drawGemBody(ctx, hooks.live().theme, r, mouth(now, animate), now, animate);
     ctx.restore();
   }
 
@@ -548,7 +553,7 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
       ctx.beginPath();
       ctx.ellipse(x, y + r * 0.95, r * 0.78, r * 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
-      drawShadeBody(ctx, x, y, r, base, animate ? Math.sin(now / 90 + shade.id) * r * 0.12 : 0, animate, hooks.live().theme.style, hooks.live().theme.shadeKind);
+      drawShadeBody(ctx, x, y, r, base, animate ? Math.sin(now / 90 + shade.id) * r * 0.12 : 0, animate, hooks.live().theme.shadeKind);
       if (shade.frightened) {
         ctx.strokeStyle = flashing ? "#ff5f8f" : "#f6f0ff";
         ctx.lineWidth = 1.5;
@@ -578,27 +583,48 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
   }
 
-  function wallLayer(color: string) {
-    const { maze, style } = hooks.live().theme;
-    const cacheKey = `${color}|${maze.surface}|${maze.floor}|${maze.texture ?? ""}|${style}`;
-    const cached = wallCache[cacheKey];
+  function wallLayer(color: string, k: number, index = (level - 1) % MAZES.length) {
+    const { maze, scene, accent, key } = hooks.live().theme;
+    // An art style or world is made at the size of the screen's own dots, up to a sensible limit.
+    const scale = scene ? Math.min(2.5, k) : 2;
+    const cacheKey = `${index}|${scale}|${scene ? key : `${color}|${maze.surface}|${maze.floor}|${maze.texture ?? ""}`}`;
+    const cached = wallCache.get(cacheKey);
     if (cached) return cached;
-    const scale = 2;
     const layer = document.createElement("canvas");
-    layer.width = WIDTH * scale;
-    layer.height = ROWS * TILE * scale;
-    wallCache[cacheKey] = layer;
+    layer.width = Math.round(WIDTH * scale);
+    layer.height = Math.round(ROWS * TILE * scale);
+    if (wallCache.size > 5) wallCache.delete(wallCache.keys().next().value!);
+    wallCache.set(cacheKey, layer);
     const g = layer.getContext("2d");
     if (!g) return layer;
     g.scale(scale, scale);
-    paintMaze(g, grid, TILE, maze, color, (x, y) => solid(tile(x, y)), style);
+    const plan = MAZES[index].map((row) => [...row]);
+    if (scene) scene.paint(g, plan, TILE, accent);
+    else paintMaze(g, plan, TILE, maze, color, (x, y) => solid(plan[y]?.[wrapX(x)] ?? " "));
     return layer;
+  }
+
+  /** Makes the pictures an art style will need while nobody is steering, so play never has to wait for one. */
+  function prepare(k: number) {
+    const { theme } = hooks.live();
+    if (!theme.scene) return;
+    const name = `${theme.key}|${k}`;
+    if (jobsFor !== name) {
+      jobsFor = name;
+      jobs = theme.scene.warm?.(Math.min(3, Math.round(k * 1000) / 1000), theme.gem, theme.shades) ?? [];
+      for (let i = 1; i < MAZES.length; i += 1) jobs.push(() => wallLayer(theme.maze.wall, k, (level - 1 + i) % MAZES.length));
+    }
+    // Mazes come last and take longest, so they wait for a real pause.
+    const heavy = MAZES.length - 1;
+    const until = performance.now() + 6;
+    while (jobs.length && performance.now() < until && (jobs.length > heavy || phase === "ready" || phase === "paused" || phase === "cleared")) jobs.shift()!();
   }
 
   function draw() {
     if (!ctx || grid.length === 0) return;
     const { effects, theme } = hooks.live();
-    const maze = theme.maze;
+    const { maze, scene } = theme;
+    const font = scene?.font ?? "ui-sans-serif, system-ui, sans-serif";
     const animate = effects !== "off";
     const now = performance.now();
     const { width, height, dpr } = size;
@@ -612,23 +638,34 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
     ctx.beginPath();
     ctx.rect(0, 0, WIDTH, HEIGHT);
     ctx.clip();
-    const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 20, WIDTH / 2, HEIGHT / 2, HEIGHT * 0.7);
-    glow.addColorStop(0, withAlpha(maze.wall, 0.12));
-    glow.addColorStop(1, withAlpha(maze.wall, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    if (!scene) {
+      const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 20, WIDTH / 2, HEIGHT / 2, HEIGHT * 0.7);
+      glow.addColorStop(0, withAlpha(maze.wall, 0.12));
+      glow.addColorStop(1, withAlpha(maze.wall, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+    if (phase !== "playing" && phase !== "dying") prepare(ctx.getTransform().a);
+    /** Text in the style's own lettering, or plain. */
+    const write = (text: string, x: number, y: number, px: number, color: string, align: "left" | "center") => {
+      if (scene?.label) return scene.label(ctx, text, x, y, px, color, align);
+      ctx.textAlign = align;
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+    };
 
     // HUD
-    ctx.fillStyle = maze.foreground;
-    ctx.font = "700 18px ui-sans-serif, system-ui, sans-serif";
+    ctx.font = `700 18px ${font}`;
     ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    ctx.fillText(`SCORE ${score}`, 10, HUD / 2);
-    ctx.textAlign = "center";
-    ctx.fillStyle = colors.muted;
-    ctx.fillText(`LEVEL ${level}`, WIDTH / 2, HUD / 2);
+    write(`SCORE ${score}`, 10, HUD / 2, 18, maze.foreground, "left");
+    write(`LEVEL ${level}`, WIDTH / 2, HUD / 2, 18, scene?.muted ?? colors.muted, "center");
     for (let i = 0; i < Math.min(lives, 6); i += 1) {
       const lx = WIDTH - 16 - i * 22;
+      if (scene?.spark) {
+        // Lives are small copies of the equipped gem, made like the rest.
+        scene.gem(ctx, { x: lx, y: HUD / 2, r: 7.5, dir: "right", open: 0.46, moving: false, colors: theme.gem }, now, false);
+        continue;
+      }
       ctx.fillStyle = theme.gem.glow;
       ctx.shadowColor = theme.gem.glow;
       ctx.shadowBlur = animate ? 6 : 0;
@@ -649,8 +686,35 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
     ctx.translate(0, HUD);
     const cleared = phase === "cleared" && animate && Math.floor(timer / 0.2) % 2 === 0;
     const wallColor = cleared ? maze.foreground : maze.wall;
-    ctx.drawImage(wallLayer(wallColor), 0, 0, WIDTH, ROWS * TILE);
-    if (frightLeft > 0) {
+    const center = (m: Mover) => {
+      const p = posOf(m);
+      return { x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 };
+    };
+    const pc = center(player);
+    // Who is where, for an art style or world: its light needs that before the maze is drawn.
+    const bodies: WorldShade[] = [];
+    let worldGem: WorldGem | null = null;
+    if (scene) {
+      for (const shade of shades) {
+        const eyesOnly = shade.mode === "eyes";
+        if ((phase === "dying" && timer > 0.4) || (eyesOnly && !scene.spark)) continue;
+        const c = center(shade);
+        const flashing = shade.frightened && frightLeft < 2 && animate && Math.floor(now / 180) % 2 === 0;
+        const color = shade.frightened ? (flashing ? FEAR_FLASH : FEAR) : theme.shades[shade.id];
+        const bob = shade.mode === "house" && animate ? Math.sin(shade.bob) * 3 : 0;
+        bodies.push({ id: shade.id, x: c.x, y: c.y + bob, r: TILE * 0.42, color, dir: shade.dir, frightened: shade.frightened && !eyesOnly, flashing, eyesOnly });
+      }
+      if (phase !== "dying") worldGem = { ...pc, r: TILE * 0.42, dir: player.dir ?? "right", open: mouth(now, animate) + 0.04, moving: animate && phase === "playing" && player.dir !== null, colors: theme.gem };
+    }
+    const setting = { grid, tile: TILE, gem: worldGem, shades: bodies, accent: theme.accent };
+    const layer = wallLayer(wallColor, ctx.getTransform().a);
+    if (scene?.under) scene.under(ctx, setting, layer, now, animate);
+    else blit(ctx, layer, 0, 0, WIDTH, ROWS * TILE);
+    if (cleared && scene) {
+      ctx.fillStyle = withAlpha(maze.foreground, 0.22);
+      ctx.fillRect(0, 0, WIDTH, ROWS * TILE);
+    }
+    if (frightLeft > 0 && !scene) {
       ctx.fillStyle = withAlpha("#3d5cff", 0.07 + (animate ? Math.sin(now / 200) * 0.025 : 0));
       ctx.fillRect(0, 0, WIDTH, ROWS * TILE);
     }
@@ -660,13 +724,16 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
         const px = x * TILE;
         const py = y * TILE;
         if (c === "-") {
+          if (scene?.spark) continue;
           ctx.fillStyle = withAlpha(maze.foreground, 0.5);
           ctx.fillRect(px + 2, py + TILE / 2 - 2, TILE - 4, 4);
+        } else if (scene && (c === "." || c === "o")) {
+          scene[c === "." ? "glimmer" : "prism"](ctx, px + TILE / 2, py + TILE / 2, now, animate);
         } else if (c === ".") {
           const s = 2.6 + (animate ? Math.sin(now / 320 + x * 1.7 + y * 2.3) * 0.7 : 0);
           const gx = px + TILE / 2;
           const gy = py + TILE / 2;
-          drawGlimmer(ctx, gx, gy, s, maze.glimmer, theme.style);
+          drawGlimmer(ctx, gx, gy, s, maze.glimmer);
           // A quick four-point glint on some glimmers, at their own moments, so the maze feels alive.
           const glint = animate ? (Math.sin(now / 260 + x * 3.1 + y * 1.3) + 1) / 2 : 0;
           if (glint > 0.82) {
@@ -714,19 +781,16 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
     }
 
-    const center = (m: Mover) => {
-      const p = posOf(m);
-      return { x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 };
-    };
-
     for (const shade of shades) {
       if (phase === "dying" && timer > 0.4) continue;
       const c = center(shade);
       const bob = shade.mode === "house" && animate ? Math.sin(shade.bob) * 3 : 0;
+      if (scene && (shade.mode !== "eyes" || scene.spark)) continue;
       drawShade(shade, c.x, c.y + bob, TILE * 0.42, now, animate);
     }
 
-    const pc = center(player);
+    if (scene) for (const body of bodies) scene.shade(ctx, body, now, animate);
+
     if (phase === "dying") {
       const t = Math.min(1, timer / 1.2);
       if (animate) {
@@ -738,27 +802,44 @@ function createGemChase(canvas: HTMLCanvasElement, hooks: Hooks) {
           ctx.fill();
         }
       }
-    } else drawGem(pc.x, pc.y, TILE * 0.42, now, animate);
+    } else if (scene && worldGem) scene.gem(ctx, worldGem, now, animate);
+    else drawGem(pc.x, pc.y, TILE * 0.42, now, animate);
+    scene?.over?.(ctx, setting, now, animate);
 
-    ctx.globalCompositeOperation = "lighter";
-    for (const s of sparks) drawSpark(ctx, s.shape, s.x, s.y, s.size, s.color, s.age / s.life, s.spin, theme.style);
+    if (!scene) ctx.globalCompositeOperation = "lighter";
+    const spark = scene?.spark ?? drawSpark;
+    for (const s of sparks) spark(ctx, s.shape, s.x, s.y, s.size, s.color, s.age / s.life, s.spin);
     ctx.globalCompositeOperation = "source-over";
     if (flash > 0) {
       ctx.fillStyle = withAlpha("#ffffff", flash * 0.18);
       ctx.fillRect(0, 0, WIDTH, ROWS * TILE);
     }
 
-    ctx.font = "700 13px ui-sans-serif, system-ui, sans-serif";
+    ctx.font = `700 13px ${font}`;
     ctx.textAlign = "center";
+    // Some worlds have a pale floor, so text on the maze gets a dark edge there.
+    const edge = (text: string, x: number, y: number, alpha: number) => {
+      if (!scene || scene.label) return;
+      ctx.strokeStyle = withAlpha("#1d1512", alpha);
+      ctx.lineWidth = 4;
+      ctx.lineJoin = "round";
+      ctx.strokeText(text, x, y);
+    };
     for (const popup of popups) {
-      ctx.fillStyle = withAlpha("#ffffff", 1 - popup.age);
-      ctx.fillText(popup.text, popup.x * TILE + TILE / 2, popup.y * TILE + TILE / 2 - (animate ? popup.age * 12 : 0));
+      const [px, py] = [popup.x * TILE + TILE / 2, popup.y * TILE + TILE / 2 - (animate ? popup.age * 12 : 0)];
+      edge(popup.text, px, py, 1 - popup.age);
+      if (scene?.label) {
+        ctx.globalAlpha = Math.max(0, 1 - popup.age);
+        write(popup.text, px, py, 14, "#ffffff", "center");
+        ctx.globalAlpha = 1;
+      } else write(popup.text, px, py, 13, withAlpha("#ffffff", 1 - popup.age), "center");
     }
 
     if (phase === "starting") {
-      ctx.font = "800 20px ui-sans-serif, system-ui, sans-serif";
-      ctx.fillStyle = colors.accent2;
-      ctx.fillText(level > 1 && lives > 0 ? `LEVEL ${level}` : "READY!", WIDTH / 2, 11.5 * TILE + TILE / 2 + 2);
+      ctx.font = `800 20px ${font}`;
+      const text = level > 1 && lives > 0 ? `LEVEL ${level}` : "READY!";
+      edge(text, WIDTH / 2, 11.5 * TILE + TILE / 2 + 2, 1);
+      write(text, WIDTH / 2, 11.5 * TILE + TILE / 2 + 2, 20, scene?.foreground ?? colors.accent2, "center");
     }
     ctx.restore();
   }

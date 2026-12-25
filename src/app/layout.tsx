@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bungee, Caveat, Cinzel, Fredoka, JetBrains_Mono, Literata, Manrope, Patrick_Hand, Permanent_Marker, Playfair_Display, Press_Start_2P, Special_Elite, Syne, VT323 } from "next/font/google";
+import { Anybody, Bungee, Caveat, Cinzel, Fredoka, JetBrains_Mono, Literata, Manrope, Patrick_Hand, Permanent_Marker, Playfair_Display, Press_Start_2P, Special_Elite, Syne, VT323 } from "next/font/google";
 import { Providers } from "@/components/layout/providers";
 import "./globals.css";
 import "./surfaces.css";
@@ -22,6 +22,8 @@ const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin"], displa
 const specialElite = Special_Elite({ variable: "--font-special-elite", weight: "400", subsets: ["latin"], display: "swap", preload: false });
 const permanentMarker = Permanent_Marker({ variable: "--font-permanent-marker", weight: "400", subsets: ["latin"], display: "swap", preload: false });
 const bungee = Bungee({ variable: "--font-bungee", weight: "400", subsets: ["latin"], display: "swap", preload: false });
+// The standard 2048 digits: the width axis lets every number fill its tile.
+const anybody = Anybody({ variable: "--font-anybody", subsets: ["latin"], axes: ["wdth"], display: "swap", preload: false });
 const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], display: "swap", preload: false });
 const patrickHand = Patrick_Hand({ variable: "--font-patrick-hand", weight: "400", subsets: ["latin"], display: "swap", preload: false });
 // The Vault's engraved display face, only downloaded on the Vault.
@@ -29,7 +31,7 @@ const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], display: 
 // The Admin Dashboard's Flashy (Geode) display face, only downloaded there.
 const syne = Syne({ variable: "--font-syne", subsets: ["latin"], display: "swap", preload: false });
 
-const FONT_VARIABLES = [manrope, literata, jetbrains, playfair, vt323, pressStart, fredoka, specialElite, permanentMarker, bungee, caveat, patrickHand, cinzel, syne]
+const FONT_VARIABLES = [manrope, literata, jetbrains, playfair, vt323, pressStart, fredoka, specialElite, permanentMarker, anybody, bungee, caveat, patrickHand, cinzel, syne]
   .map((font) => font.variable)
   .join(" ");
 

@@ -3,10 +3,17 @@
 import type { GameLook } from "@/lib/game-cosmetics";
 import { withAlpha } from "./engine";
 import { GAME_PALETTES } from "./palettes";
+import { artWorld, type Technique } from "./space-blaster-art";
+import { comic } from "./space-blaster-comic";
+import { neon } from "./space-blaster-neon";
+import { pixel } from "./space-blaster-pixel";
+import { pulp } from "./space-blaster-pulp";
+import { sketch } from "./space-blaster-sketch";
+import { BLASTER_WORLDS, type BlasterWorld } from "./space-blaster-worlds";
 
 /**
  * Space Blaster cosmetics: ship hull paint, engine trails, laser colors and sector backdrops with
- * matching boss plating. Drawing only: ship shape and hitbox, upgrade ramps (each weapon keeps
+ * matching boss plating, plus art styles and worlds that redraw everything. Drawing only: ship shape and hitbox, upgrade ramps (each weapon keeps
  * three clearly brighter tiers), overdrive gold, enemy fire and the enraged boss red never change.
  */
 
@@ -21,11 +28,11 @@ type Trail = { flame: string; cycle: readonly string[] | null; sparks: boolean; 
 type Weapon = { tiers: [string, string, string]; core: string; width: number; length: number; shape?: "crescent" | "star" | "orb" };
 type Sector = { base: string; tints: string[]; dust: string; plating: [string, string, string]; core: string; lights: string; feature?: "spiral" | "giant" | "binary" };
 
-export type BlasterArtStyle = "" | "pixel" | "crt" | "comic" | "hyperglow" | "vhs";
-const ART_STYLES: readonly BlasterArtStyle[] = ["pixel", "crt", "comic", "hyperglow", "vhs"];
-const INK = "#0b0716";
+const ART_STYLES: Record<string, Technique> = { comic, crt: neon, hyperglow: sketch, vhs: pulp, pixel };
+const WORLDS: Record<string, BlasterWorld> = { "world-star-atlas": BLASTER_WORLDS.atlas, "world-deep-dive": BLASTER_WORLDS.deep, "world-sky-ace": BLASTER_WORLDS.sky };
 
-export type BlasterTheme = { key: string; style: BlasterArtStyle; hull: Hull; trail: Trail; weapon: Weapon; sector: Sector };
+/** `world` draws everything itself: an equipped world, or else the art style. `accent` is the equipped sector's color for it, null for the default sector. */
+export type BlasterTheme = { key: string; world: BlasterWorld | null; accent: string | null; hull: Hull; trail: Trail; weapon: Weapon; sector: Sector };
 
 const HULLS: Record<string, Hull> = {
   "": { wingEdge: "#26346a", wingMid: "#7f9de0", bodyEdge: "#8ea2d8", bodyLight: "#f2f7ff", bodyShade: "#5a6ca8", stripe: accent, glassTop: "#e9fbff", glassBottom: "#1a6f9a", outline: accent },
@@ -95,15 +102,77 @@ export function blasterTheme(look: GameLook): BlasterTheme {
   const trail = look.trail ?? "";
   const weapon = look.weapon ?? "";
   const sector = look.sector ?? "";
-  const style = ART_STYLES.find((s) => s === look.style) ?? "";
+  const weaponLook = WEAPONS[weapon] ?? WEAPONS[""];
+  const sectorLook = SECTORS[sector] ?? SECTORS[""];
+  const art = look.style && ART_STYLES[look.style];
   return {
-    key: [hull, trail, weapon, sector, style].join("|"),
-    style,
+    key: [hull, trail, weapon, sector, look.style ?? "", look.world ?? ""].join("|"),
+    world: (look.world && WORLDS[look.world]) || (art ? artWorld(art, weaponLook, sectorLook, sector) : null),
+    accent: sector && SECTORS[sector] ? SECTORS[sector].tints[0] : null,
     hull: HULLS[hull] ?? HULLS[""],
     trail: TRAILS[trail] ?? TRAILS[""],
-    weapon: WEAPONS[weapon] ?? WEAPONS[""],
-    sector: SECTORS[sector] ?? SECTORS[""],
+    weapon: weaponLook,
+    sector: sectorLook,
   };
+}
+
+/**
+ * Small jobs that draw everything a world or art style will need, one figure at a time and far outside the picture. Run
+ * before play and while idle, they leave only finished pictures to copy during a fight.
+ */
+export function warmUp(theme: BlasterTheme): ((c: Ctx) => void)[] {
+  const { world, weapon, trail, hull, sector } = theme;
+  if (!world) return [];
+  const jobs: ((c: Ctx) => void)[] = [];
+  const add = (paint: (c: Ctx) => void) =>
+    jobs.push((c) => {
+      c.save();
+      c.translate(-4000, 0);
+      paint(c);
+      c.restore();
+    });
+  for (const bank of [0, 0.34, 0.67, 1]) for (const now of [0, 60, 120, 200]) add((c) => world.ship(c, hull, trail.flame, bank, now, true));
+  for (const flame of ["#ffd84a", ...(trail.cycle ?? [])]) for (const now of [0, 60, 120]) add((c) => world.ship(c, hull, flame, 0, now, true));
+  for (const flash of [false, true])
+    for (const now of [0, 200]) {
+      add((c) => world.raider(c, flash, now));
+      add((c) => world.diver(c, false, flash, now));
+      add((c) => world.diver(c, true, flash, now));
+      add((c) => world.gunship(c, flash, now));
+      for (const core of [sector.core, ENRAGED]) add((c) => world.boss(c, core, flash, now));
+    }
+  add((c) => {
+    world.drone(c, 0);
+    world.shield?.(c, 0, true);
+    world.shield?.(c, 200, true);
+    world.pickup?.(c, "#ff6b8a", true);
+    world.pickup?.(c, "#ffd84a", false);
+    for (const color of [...weapon.tiers, "#ffe27a"]) world.shot(c, color, weapon.core, weapon.length, false);
+    world.shot(c, "#b6ff5c", "#ffffff", 10, true);
+    for (const color of ["#ff6b6b", "#ffb347", "#ff7ad9"]) world.enemyShot(c, 4.5, color, 0);
+    world.enemyShot(c, 5, "#ffb347", 0);
+  });
+  if (world.missile) for (let i = 0; i < 16; i += 1) add((c) => world.missile?.(c, (i / 16) * Math.PI * 2));
+  // The flash of every size of explosion, through its whole life.
+  if (world.particle)
+    for (const scale of [0.3, 0.45, 0.5, 0.85, 0.9, 1.2, 1.6, 2.4, 3.2])
+      for (const angle of [0.1, 1.8, 2.6, 5.1])
+        add((c) => {
+          for (const life of [0.95, 0.75, 0.5, 0.25, 0.05]) world.particle?.(c, { kind: "glow", x: 0, y: 0, vx: 0, vy: 0, life, max: 1, size: 34 * scale + 14, color: "#fff3c4", angle }, false);
+        });
+  // Its puffs and smoke, in the colors of everything that can blow up.
+  if (world.particle)
+    for (const [kind, color, from, to] of [["smoke", "#262b48", 4, 20], ["smoke", "#3a3f60", 3, 5], ...["#9b96bd", "#ff8a3d", "#ffb347", "#c77dff", GAME_PALETTES["space-blaster"].accent2, "#ff7ad9"].map((c) => ["glow", c, 7, 16] as const)] as const)
+      for (let size = from; size <= to; size += 2)
+        add((c) => {
+          for (const angle of [0.1, 1.8, 2.6, 5.1]) for (const life of [0.95, 0.75, 0.5, 0.25, 0.05]) world.particle?.(c, { kind, x: 0, y: 0, vx: 0, vy: 0, life, max: 1, size, color, angle }, kind === "smoke");
+        });
+  for (const flash of [false, true])
+    for (const molten of [false, true])
+      for (const r of [28, 18, 11])
+        for (const seed of [0.1, 0.5, 0.9])
+          for (let i = 0; i < (world.particle ? 16 : 1); i += 1) add((c) => world.rock(c, { r, angle: (i / 16) * Math.PI * 2 + 0.01, molten, seed }, flash, 0));
+  return jobs;
 }
 
 /** Current engine flame color (overdrive gold always wins so the power-up stays readable). */
@@ -317,13 +386,6 @@ export function drawShipBody(c: Ctx, theme: BlasterTheme, bank: number, flame: s
   c.lineTo(-23, 11);
   c.closePath();
   c.fill();
-  const comic = theme.style === "comic";
-  if (comic) {
-    c.strokeStyle = INK;
-    c.lineWidth = 3;
-    c.lineJoin = "round";
-    c.stroke();
-  }
   c.strokeStyle = withAlpha(h.outline, 0.8);
   c.lineWidth = 1.2;
   c.stroke();
@@ -338,11 +400,6 @@ export function drawShipBody(c: Ctx, theme: BlasterTheme, bank: number, flame: s
   c.lineTo(-7, 15);
   c.bezierCurveTo(-8, 0, -6, -15, 0, -25);
   c.fill();
-  if (comic) {
-    c.strokeStyle = INK;
-    c.lineWidth = 2.4;
-    c.stroke();
-  }
   if (h.decal) drawDecal(c, h.decal);
   c.fillStyle = h.stripe;
   c.fillRect(-1, -2, 2, 14);
@@ -404,7 +461,7 @@ export function drawLaser(c: Ctx, weapon: Weapon, x: number, y: number, color: s
 }
 
 /** Boss hull centered at the origin. `flash` whitens it when hit. */
-export function drawBossBody(c: Ctx, sector: Sector, enraged: boolean, flash: boolean, now: number, style: BlasterArtStyle = "") {
+export function drawBossBody(c: Ctx, sector: Sector, enraged: boolean, flash: boolean, now: number) {
   const core = enraged ? ENRAGED : sector.core;
   c.globalCompositeOperation = "lighter";
   glow(c, 0, 0, 90, core, 0.25 + Math.sin(now / 160) * 0.08);
@@ -430,12 +487,6 @@ export function drawBossBody(c: Ctx, sector: Sector, enraged: boolean, flash: bo
   c.lineTo(-70, 22);
   c.closePath();
   c.fill();
-  if (style === "comic") {
-    c.strokeStyle = INK;
-    c.lineWidth = 6;
-    c.lineJoin = "round";
-    c.stroke();
-  }
   c.strokeStyle = withAlpha(core, 0.6);
   c.lineWidth = 2;
   c.stroke();
@@ -470,151 +521,4 @@ export function drawBossBody(c: Ctx, sector: Sector, enraged: boolean, flash: bo
   c.beginPath();
   c.arc(0, 6, 16 * pulse, 0, Math.PI * 2);
   c.fill();
-}
-
-const scratch: Partial<Record<"small" | "pattern" | "red" | "cyan", HTMLCanvasElement>> = {};
-const patterns = new Map<string, CanvasPattern | null>();
-
-function scratchCanvas(name: "small" | "pattern" | "red" | "cyan", width: number, height: number) {
-  let canvas = scratch[name];
-  if (!canvas) {
-    canvas = document.createElement("canvas");
-    scratch[name] = canvas;
-  }
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  return canvas;
-}
-
-function overlayPattern(c: Ctx, kind: "scanlines" | "halftone", unit: number) {
-  const key = `${kind}:${unit}`;
-  if (patterns.has(key)) return patterns.get(key) ?? null;
-  const tile = document.createElement("canvas");
-  const g = tile.getContext("2d");
-  if (kind === "scanlines") {
-    tile.width = 1;
-    tile.height = unit * 3;
-    if (g) {
-      g.fillStyle = "rgba(0, 0, 0, 0.32)";
-      g.fillRect(0, unit * 2, 1, unit);
-    }
-  } else {
-    tile.width = unit * 4;
-    tile.height = unit * 4;
-    if (g) {
-      g.fillStyle = "rgba(0, 0, 0, 0.22)";
-      for (const [x, y] of [[1, 1], [3, 3]]) {
-        g.beginPath();
-        g.arc(x * unit, y * unit, unit * 0.7, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-  }
-  const pattern = c.createPattern(tile, "repeat");
-  patterns.set(key, pattern);
-  return pattern;
-}
-
-/**
- * Restyles everything already drawn on `c`'s canvas (call before the HUD). Hues are kept, so pickups,
- * enemy fire and upgrade tiers stay recognizable.
- */
-export function applyArtStyle(c: Ctx, style: BlasterArtStyle, now: number, animate: boolean) {
-  if (!style) return;
-  const { width, height } = c.canvas;
-  if (!width || !height) return;
-  const unit = Math.max(1, Math.round(height / 360));
-  c.save();
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.globalAlpha = 1;
-  if (style === "pixel" || style === "hyperglow") {
-    const block = style === "pixel" ? unit * 3 : unit * 6;
-    const small = scratchCanvas("small", Math.ceil(width / block), Math.ceil(height / block));
-    const g = small.getContext("2d");
-    if (g) {
-      g.imageSmoothingEnabled = true;
-      g.clearRect(0, 0, small.width, small.height);
-      g.drawImage(c.canvas, 0, 0, small.width, small.height);
-      if (style === "pixel") {
-        c.imageSmoothingEnabled = false;
-        c.drawImage(small, 0, 0, small.width * block, small.height * block);
-      } else {
-        // A blurred copy screened on top blooms the bright lights without shifting their colors.
-        c.imageSmoothingEnabled = true;
-        c.globalCompositeOperation = "screen";
-        c.globalAlpha = 0.55;
-        c.drawImage(small, 0, 0, small.width * block, small.height * block);
-      }
-    }
-  } else if (style === "crt") {
-    const lines = overlayPattern(c, "scanlines", unit);
-    if (lines) {
-      c.fillStyle = lines;
-      c.fillRect(0, 0, width, height);
-    }
-    if (animate) {
-      const band = ((now / 6) % (height + 120)) - 60;
-      const roll = c.createLinearGradient(0, band - 60, 0, band + 60);
-      roll.addColorStop(0, "rgba(255, 255, 255, 0)");
-      roll.addColorStop(0.5, "rgba(255, 255, 255, 0.04)");
-      roll.addColorStop(1, "rgba(255, 255, 255, 0)");
-      c.fillStyle = roll;
-      c.fillRect(0, band - 60, width, 120);
-    }
-    const vignette = c.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.75);
-    vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-    vignette.addColorStop(1, "rgba(0, 0, 0, 0.45)");
-    c.fillStyle = vignette;
-    c.fillRect(0, 0, width, height);
-  } else if (style === "vhs") {
-    // Split the picture into red and cyan copies and re-add them slightly apart (hues are kept).
-    const shift = unit * 2 + (animate ? Math.round(Math.sin(now / 420) * unit) : 0);
-    const red = scratchCanvas("red", width, height);
-    const cyan = scratchCanvas("cyan", width, height);
-    const r = red.getContext("2d");
-    const b = cyan.getContext("2d");
-    if (r && b) {
-      for (const [g, tint] of [[r, "#ff0000"], [b, "#00ffff"]] as const) {
-        g.globalCompositeOperation = "copy";
-        g.drawImage(c.canvas, 0, 0);
-        g.globalCompositeOperation = "multiply";
-        g.fillStyle = tint;
-        g.fillRect(0, 0, width, height);
-      }
-      c.globalCompositeOperation = "copy";
-      c.drawImage(cyan, 0, 0);
-      c.globalCompositeOperation = "lighter";
-      c.drawImage(red, shift, 0);
-      c.globalCompositeOperation = "source-over";
-    }
-    const lines = overlayPattern(c, "scanlines", unit);
-    if (lines) {
-      c.globalAlpha = 0.5;
-      c.fillStyle = lines;
-      c.fillRect(0, 0, width, height);
-      c.globalAlpha = 1;
-    }
-    if (animate) {
-      // A band of tracking noise drifting down the tape.
-      const band = ((now / 9) % (height + 80)) - 40;
-      for (let i = 0; i < 14; i += 1) {
-        const v = Math.sin(i * 91.7 + Math.floor(now / 50) * 13.1) * 0.5 + 0.5;
-        c.fillStyle = `rgba(255, 255, 255, ${0.04 + v * 0.08})`;
-        c.fillRect(v * width * 0.6, band + i * unit * 2, width * (0.2 + v * 0.5), unit);
-      }
-    }
-    c.fillStyle = "rgba(255, 255, 255, 0.75)";
-    c.font = `600 ${unit * 11}px ui-monospace, monospace`;
-    c.textBaseline = "bottom";
-    c.fillText("PLAY \u25B6", unit * 10, height - unit * 10);
-  } else if (style === "comic") {
-    const dots = overlayPattern(c, "halftone", unit * 2);
-    if (dots) {
-      c.fillStyle = dots;
-      c.fillRect(0, 0, width, height);
-    }
-  }
-  c.restore();
 }

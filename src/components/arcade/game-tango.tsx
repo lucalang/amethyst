@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { keyDirection, useArcade, useGameKeys } from "./game-shell";
 import { PuzzleFrame, usePuzzleSession, type PuzzleSession, type PuzzleSpec } from "./puzzle-shell";
 import { CELEBRATIONS, TangoSymbol } from "./puzzle-looks";
+import { TangoDefs } from "./puzzle-styles/tango-defs";
 
 const NAMES = ["empty", "sun", "moon"] as const;
 /** New mistakes are only shown once the player stops changing the board for this long. */
@@ -173,6 +174,7 @@ function TangoPlay({ session }: { session: PuzzleSession<TangoPuzzle> }) {
       }
     >
       <div className={cn("puzzle-board tango-board relative mx-auto aspect-square w-full", solved && "puzzle-board-solved tango-solved", effects !== "off" && "tango-fx")}>
+        {look.style === "glass" ? <TangoDefs /> : null}
         <div role="grid" aria-label="Tango grid" className="grid size-full gap-1" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${n}, minmax(0, 1fr))` }}>
           {Array.from({ length: n }, (_, r) => (
             <div key={r} role="row" className="contents">
@@ -203,6 +205,7 @@ function TangoPlay({ session }: { session: PuzzleSession<TangoPuzzle> }) {
                     )}
                     style={{ "--tango-d": r + c } as CSSProperties}
                   >
+                    <span aria-hidden className="tango-scene" />
                     {flash?.cells.has(cell) ? <span key={flash.id} aria-hidden className="tango-flash" /> : null}
                     {value === 0 && !given && !locked ? <TangoSymbol side="sun" pair={look.icons} className="tango-ghost col-start-1 row-start-1 size-[62%] text-[var(--tango-sun)]" /> : null}
                     {value !== 0 ? (

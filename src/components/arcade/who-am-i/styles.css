@@ -1,0 +1,1026 @@
+/* Who Am I?: art styles. Each one redraws the whole table in its material: the ground, every panel, the portraits, the
+ * question, the answer stamps, the log and the buttons. Pictures come from public/cosmetics/who-am-i (script:
+ * ~/tools/panel-cosmetics/textures.mjs).
+ *
+ * Panels are .wai-board, .wai-log, .wai-stage, .wai-player, .wai-result and .wai-note. How they stay clear and mix with
+ * other cosmetics:
+ * - every panel gets its own ink colors, so text on paper is dark whatever table theme is equipped;
+ * - an equipped table keeps its scenery (panels start lower, so it shows above them) and dyes the panels in its accent
+ *   (--dye); without one the style lays its own ground;
+ * - turn, yes, no and winner recolor the panel (--sheet) and keep their words and icons;
+ * - card frames, question effects, markers and reveals keep their own look: defaults are restyled only while nothing
+ *   from that category is equipped.
+ */
+
+.wai-table[data-wai-style] {
+  --dye: 0%;
+  --dye-ink: rgb(var(--accent-rgb));
+  position: relative;
+  isolation: isolate;
+  padding: 0.75rem;
+  border-radius: 1rem;
+}
+.wai-table[data-wai-style][data-wai-table] {
+  --dye: 24%;
+  padding-top: 4rem;
+}
+.waip .wai-table[data-wai-style][data-wai-table] {
+  padding-top: 2.75rem;
+}
+@media (min-width: 640px) {
+  .wai-table[data-wai-style] {
+    padding: 1rem;
+  }
+}
+[data-wai-style] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  position: relative;
+  color: var(--foreground);
+}
+
+/* ---- Inks for panels made of paper: dark text, and the state colors Tailwind uses in a darker print. ---- */
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"])
+  :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --foreground: #241a16;
+  --muted-foreground: #54463d;
+  --ink-rgb: 36 26 22;
+  --paper-rgb: 255 250 238;
+  --background: #fffaf0;
+  --surface: #fff8ea;
+  --surface-raised: #fffaf0;
+  --border: rgb(36 26 22 / 0.34);
+  --input: rgb(36 26 22 / 0.4);
+  --amethyst-foreground: #ffffff;
+  --ring: #241a16;
+  --color-emerald-300: #0a5c3e;
+  --color-emerald-400: #1c9a68;
+  --color-rose-300: #a01231;
+  --color-rose-400: #d02c4b;
+  --color-sky-300: #0b527c;
+  --color-sky-400: #4fa9dd;
+  --color-amber-300: #7c4200;
+  --color-amber-400: #a85c00;
+  --paper: color-mix(in oklab, var(--sheet), var(--dye-ink) var(--dye));
+  color-scheme: light;
+}
+/* These two cast light, which needs a dark place to fall on. */
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"]):is(
+    [data-wai-question="spotlight"],
+    [data-wai-question="crystal-mist"]
+  )
+  .wai-q {
+  overflow: hidden;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  color: #fffbea;
+  background: #1b1530;
+}
+/* So do fireworks, lanterns and stars: their banner turns to night. */
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"]):is(
+    [data-wai-reveal="fireworks-finale"],
+    [data-wai-reveal="lantern-release"],
+    [data-wai-reveal="constellation-crown"]
+  )
+  .wai-result.wai-result-won {
+  --sheet: #12402f;
+  --dots: #1c7a55;
+  --foreground: #f4fff4;
+  --muted-foreground: #cfe6d6;
+  --color-emerald-300: #8df0c0;
+}
+/* Yes and no in a deeper print; a stamp of plain ink uses it too, and chalk brings its slate. */
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"]) :is(.wai-mark-yes, .wai-stamp-yes) {
+  --mkd: 8 94 64;
+}
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"]) :is(.wai-mark-no, .wai-stamp-no) {
+  --mkd: 156 22 50;
+}
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"])[data-wai-marker="chalk-scrawl"]
+  :is(.wai-mark, .wai-stamp) {
+  background: #1f2623;
+}
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"])[data-wai-marker="rubber-stamp"]
+  :is(.wai-mark, .wai-stamp) {
+  --mk: var(--mkd);
+}
+[data-wai-style]:not([data-wai-marker]) :is(.wai-stamp-other, .wai-stamp-unsure, .wai-stamp-none) {
+  --mkd: 84 74 66;
+}
+
+/* The gem badge keeps a dark rim, because these backdrops are strong in the gem's own color. */
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"]) .wai-pt-gem {
+  filter: drop-shadow(0 0 1.1px rgb(16 8 20 / 0.95)) drop-shadow(0 0 0.8px rgb(16 8 20 / 0.95));
+}
+/* Crossed out stays a shade darker on paper, where fading runs toward white. */
+:is([data-wai-style="cut-paper"], [data-wai-style="comic-panel"], [data-wai-style="illuminated"], [data-wai-style="art-nouveau"]) .wai-tile-out {
+  opacity: 0.5;
+}
+
+/* ============================================================================
+ * Cut-Paper Diorama: sheets of sugar paper stacked with room between them, portraits built from cut pieces.
+ * ========================================================================== */
+[data-wai-style="cut-paper"]:not([data-wai-table]) {
+  --dye-ink: #f08a5d;
+  background: url("/cosmetics/who-am-i/diorama-1.webp") 50% 0 / max(100%, 44rem) auto no-repeat, #17414f;
+}
+[data-wai-style="cut-paper"] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --sheet: #fdf1dc;
+  --edge-1: #f08a5d;
+  --edge-2: #2f7f8c;
+  --amethyst: #a3401b;
+  border: 0;
+  border-radius: 13px 10px 15px 9px / 10px 14px 9px 13px;
+  background: url("/cosmetics/who-am-i/paper-1.webp") 0 0 / 200px, var(--paper);
+  background-blend-mode: multiply;
+  /* Two more sheets underneath, then the drop to the table. */
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 2px 3px rgb(20 20 30 / 0.4),
+    1px 4px 0 1px var(--edge-1),
+    1px 6px 3px 1px rgb(20 20 30 / 0.4),
+    -1px 8px 0 2px var(--edge-2),
+    0 14px 14px 2px rgb(6 18 26 / 0.5);
+  font-family: var(--font-fredoka), ui-rounded, sans-serif;
+}
+[data-wai-style="cut-paper"][data-wai-table] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --edge-2: color-mix(in oklab, var(--dye-ink) 70%, #1b1420);
+}
+[data-wai-style="cut-paper"] .wai-log {
+  --sheet: #d5e8df;
+  --edge-1: #e8b64c;
+}
+[data-wai-style="cut-paper"] .wai-player {
+  --sheet: #f6d9c4;
+  --edge-1: #fdf1dc;
+}
+[data-wai-style="cut-paper"] .wai-player-active {
+  --sheet: #fbdf9d;
+  --edge-1: #d9573f;
+}
+[data-wai-style="cut-paper"] .wai-player.border-emerald-400 {
+  --sheet: #bfe6c5;
+  --edge-1: #2c8f66;
+}
+[data-wai-style="cut-paper"] .wai-stage {
+  --sheet: #fbdf9d;
+  --edge-1: #d9573f;
+}
+[data-wai-style="cut-paper"] .wai-stage[data-tone="plain"] {
+  --sheet: #dfe4ee;
+}
+[data-wai-style="cut-paper"] :is(.wai-stage[data-tone="yes"], .wai-result-won) {
+  --sheet: #bfe6c5;
+  --edge-1: #2c8f66;
+}
+[data-wai-style="cut-paper"] :is(.wai-stage[data-tone="no"], .wai-result-lost) {
+  --sheet: #f9c8c0;
+  --edge-1: #c43a50;
+}
+[data-wai-style="cut-paper"] :is(.wai-board, .wai-stage) {
+  padding: 1rem;
+}
+[data-wai-style="cut-paper"] :is(.wai-board, .wai-log) {
+  padding-top: 1.35rem;
+}
+/* Held on with washi tape. */
+[data-wai-style="cut-paper"] :is(.wai-board, .wai-log)::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  left: 50%;
+  width: 5.5rem;
+  height: 1.5rem;
+  translate: -50% 0;
+  rotate: -2deg;
+  pointer-events: none;
+  background: url("/cosmetics/who-am-i/tape-1.webp") 50% / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+[data-wai-style="cut-paper"] .wai-log::before {
+  rotate: 3deg;
+  left: 30%;
+}
+[data-wai-style="cut-paper"] :is(h2, .wai-question) {
+  font-weight: 600;
+}
+/* The portrait: a window cut in the sheet, a backdrop of three card layers in the gem's color, pieces standing off it. */
+[data-wai-style="cut-paper"] .wai-pt-bg {
+  display: none;
+}
+[data-wai-style="cut-paper"] .wai-pt {
+  background:
+    radial-gradient(circle at 50% 46%, transparent 0 35.5%, rgb(10 6 24 / 0.34) 36.5%, transparent 43%) 0 1px,
+    radial-gradient(circle at 50% 46%, color-mix(in oklab, var(--gem) 52%, #fff6e2) 0 36%, transparent 36.6%),
+    radial-gradient(circle at 50% 46%, transparent 0 53.5%, rgb(10 6 24 / 0.3) 54.5%, transparent 61%) 0 1px,
+    radial-gradient(circle at 50% 46%, color-mix(in oklab, var(--gem) 88%, #fff6e2) 0 54%, transparent 54.6%),
+    var(--gem-dark);
+}
+[data-wai-style="cut-paper"] .wai-pt-figure > * {
+  filter: drop-shadow(0 1.3px 0.7px rgb(20 10 20 / 0.42));
+}
+[data-wai-style="cut-paper"] .wai-portrait {
+  border-radius: 0.55rem 0.7rem 0.5rem 0.65rem;
+  box-shadow:
+    0 0 0 2.5px #fffaf0,
+    0 3px 4px 1px rgb(20 20 30 / 0.42);
+}
+[data-wai-style="cut-paper"] .wai-log-item {
+  border: 0;
+  border-radius: 7px 9px 6px 10px;
+  background: #fffaf0;
+  box-shadow: 0 1.5px 2.5px rgb(20 30 30 / 0.35);
+}
+[data-wai-style="cut-paper"]:not([data-wai-marker]) .wai-stamp {
+  border: 0;
+  border-radius: 1.1rem 0.8rem 1.2rem 0.75rem;
+  color: #fff;
+  background: url("/cosmetics/who-am-i/paper-1.webp") 0 0 / 200px, rgb(var(--mkd));
+  background-blend-mode: multiply;
+  box-shadow:
+    0 2px 2px rgb(20 20 30 / 0.4),
+    2px 4px 0 1px #fffaf0,
+    2px 7px 5px 1px rgb(20 20 30 / 0.45);
+  rotate: -3deg;
+}
+[data-wai-style="cut-paper"]:not([data-wai-marker]) .wai-stamp-icon {
+  color: rgb(var(--mkd));
+  background: #fffaf0;
+  box-shadow: 0 1.5px 2px rgb(0 0 0 / 0.4);
+}
+
+/* ============================================================================
+ * Comic Panel: a printed page. White gutters, brushed black frames, dot screens, balloons and a starburst answer.
+ * ========================================================================== */
+[data-wai-style="comic-panel"]:not([data-wai-table]) {
+  --dye-ink: #ffd23f;
+  background:
+    url("/cosmetics/who-am-i/newsprint-1.webp") 0 0 / 220px,
+    #fbf6e8;
+  background-blend-mode: multiply;
+}
+[data-wai-style="comic-panel"] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --sheet: #fffdf5;
+  --dots: #35b3e6;
+  --foreground: #111014;
+  --muted-foreground: #45414a;
+  --border: #111014;
+  --amethyst: #c3202f;
+  border: 3px solid #111014;
+  border-width: 3px 4px 4px 3px;
+  border-radius: 3px 5px 2px 6px / 5px 2px 6px 3px;
+  /* The screen fades from the lower right corner, where no text sits on full dots. */
+  background:
+    linear-gradient(130deg, var(--paper) 34%, transparent 135%),
+    radial-gradient(circle, var(--dots) 0 1.9px, transparent 2.3px) 0 0 / 7px 7px,
+    radial-gradient(circle, var(--dots) 0 1.9px, transparent 2.3px) 3.5px 3.5px / 7px 7px,
+    var(--paper);
+  box-shadow: none;
+}
+[data-wai-style="comic-panel"][data-wai-table] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --dots: color-mix(in oklab, var(--dye-ink) 78%, #fff);
+  box-shadow: 0 0 0 3px #fffdf5;
+}
+[data-wai-style="comic-panel"] .wai-log {
+  --dots: #f58fb4;
+}
+[data-wai-style="comic-panel"] .wai-stage {
+  --sheet: #ffe45c;
+  --dots: #ff9d2e;
+}
+[data-wai-style="comic-panel"] .wai-stage[data-tone="plain"] {
+  --sheet: #e6eef5;
+}
+[data-wai-style="comic-panel"] :is(.wai-stage[data-tone="yes"], .wai-result-won) {
+  --sheet: #b9f2b1;
+  --dots: #42c46b;
+}
+[data-wai-style="comic-panel"] :is(.wai-stage[data-tone="no"], .wai-result-lost) {
+  --sheet: #ffc4c0;
+  --dots: #f0566a;
+}
+[data-wai-style="comic-panel"] .wai-player-active {
+  --sheet: #ffe45c;
+  --dots: #ff9d2e;
+}
+[data-wai-style="comic-panel"] .wai-player.border-emerald-400 {
+  --sheet: #b9f2b1;
+  --dots: #42c46b;
+}
+[data-wai-style="comic-panel"] :is(h2:not(.sr-only), .wai-player p:nth-child(2), .wai-result p:first-child) {
+  font-family: var(--font-bungee), Impact, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+/* Captions sit in a box of their own. */
+[data-wai-style="comic-panel"] h2:not(.sr-only) {
+  width: fit-content;
+  padding: 0.12rem 0.5rem;
+  border: 2px solid #111014;
+  background: #fff;
+  box-shadow: 2px 2px 0 #111014;
+  rotate: -0.8deg;
+}
+[data-wai-style="comic-panel"] .wai-pt-bg {
+  display: none;
+}
+[data-wai-style="comic-panel"] .wai-pt {
+  background:
+    radial-gradient(circle, color-mix(in oklab, var(--gem-dark) 75%, var(--gem)) 0 1.1px, transparent 1.5px) 0 0 / 4.6px 4.6px,
+    linear-gradient(200deg, color-mix(in oklab, var(--gem) 55%, #fff), var(--gem) 60%);
+}
+[data-wai-style="comic-panel"] .wai-pt-figure {
+  filter: url("#wai-ink-comic-panel");
+}
+[data-wai-style="comic-panel"] .wai-portrait {
+  border-radius: 2px 4px 2px 3px;
+  box-shadow: 0 0 0 2.5px #111014;
+}
+[data-wai-style="comic-panel"] .wai-tile span:last-child {
+  font-weight: 700;
+}
+[data-wai-style="comic-panel"]:not([data-wai-question]) .wai-q {
+  margin-bottom: 0.7rem;
+  padding: 0.6rem 0.95rem;
+  border: 3px solid #111014;
+  border-radius: 1.6rem / 1.4rem;
+  background: #fff;
+}
+[data-wai-style="comic-panel"]:not([data-wai-question]) .wai-q::before,
+[data-wai-style="comic-panel"]:not([data-wai-question]) .wai-q::after {
+  content: "";
+  position: absolute;
+  left: 1.6rem;
+  bottom: -0.95rem;
+  width: 1.3rem;
+  height: 1rem;
+  background: #111014;
+  clip-path: polygon(0 0, 100% 0, 5% 100%);
+}
+[data-wai-style="comic-panel"]:not([data-wai-question]) .wai-q::after {
+  left: 1.82rem;
+  bottom: -0.55rem;
+  width: 0.85rem;
+  height: 0.65rem;
+  background: #fff;
+}
+[data-wai-style="comic-panel"] .wai-log-item {
+  border: 2px solid #111014;
+  border-radius: 0.9rem 0.9rem 0.9rem 0.15rem;
+  background: #fff;
+}
+/* The answer explodes. */
+[data-wai-style="comic-panel"]:not([data-wai-marker]) .wai-stamp {
+  position: relative;
+  isolation: isolate;
+  margin: 0.45rem 0.9rem 0.8rem;
+  border: 0;
+  color: #fff;
+  background: none;
+  font-family: var(--font-bungee), Impact, sans-serif;
+  rotate: -5deg;
+}
+[data-wai-style="comic-panel"]:not([data-wai-marker]) .wai-stamp::before,
+[data-wai-style="comic-panel"]:not([data-wai-marker]) .wai-stamp::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem -1.15rem;
+  background: rgb(var(--mkd));
+  clip-path: polygon(50% 5%, 57% 17%, 70% 3%, 72% 19%, 88% 8%, 84% 26%, 100% 26%, 90% 41%, 99% 55%, 88% 62%, 97% 80%, 80% 77%, 78% 96%, 65% 83%, 55% 99%, 46% 84%, 32% 97%, 29% 80%, 12% 91%, 15% 73%, 1% 70%, 11% 56%, 0 42%, 13% 37%, 4% 17%, 21% 22%, 26% 4%, 39% 17%);
+}
+[data-wai-style="comic-panel"]:not([data-wai-marker]) .wai-stamp::before {
+  z-index: -2;
+  background: #111014;
+  scale: 1.07 1.13;
+  translate: 2px 3px;
+}
+[data-wai-style="comic-panel"]:not([data-wai-marker]) .wai-stamp-word {
+  font-weight: 400;
+  text-shadow:
+    2px 2px 0 #111014,
+    -1px -1px 0 #111014,
+    1px -1px 0 #111014,
+    -1px 1px 0 #111014;
+}
+[data-wai-style="comic-panel"]:not([data-wai-marker]) .wai-stamp-icon {
+  color: #111014;
+  background: #ffe45c;
+  box-shadow: 0 0 0 2px #111014;
+}
+
+/* ============================================================================
+ * Illuminated Manuscript: leaves of vellum in a painted border, laid on a red goatskin binding.
+ * ========================================================================== */
+[data-wai-style="illuminated"]:not([data-wai-table]) {
+  --dye-ink: #d6b25e;
+  background: radial-gradient(120% 70% at 50% 0, rgb(255 220 170 / 0.16), rgb(20 4 4 / 0.4)), url("/cosmetics/who-am-i/leather-1.webp") 0 0 / 230px;
+  box-shadow:
+    inset 0 0 0 2px #2a0b0a,
+    inset 0 0 0 4px #c9983a,
+    inset 0 0 0 5px #2a0b0a;
+}
+[data-wai-style="illuminated"] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --sheet: #ffffff;
+  --foreground: #2a1a10;
+  --muted-foreground: #4a3623;
+  --ink-rgb: 42 26 16;
+  --surface: #f9efd6;
+  --surface-raised: #fbf3df;
+  --background: #fbf3df;
+  --border: rgb(90 52 20 / 0.42);
+  --amethyst: #7e190d;
+  --color-rose-300: #800c24;
+  border: 0;
+  border-radius: 3px;
+  background: url("/cosmetics/who-am-i/vellum-1.webp") 0 0 / 420px, var(--paper);
+  background-blend-mode: multiply;
+  box-shadow:
+    inset 0 0 26px rgb(120 78 30 / 0.28),
+    0 1px 0 #fff3d6,
+    0 7px 14px -3px rgb(10 2 0 / 0.7);
+  font-family: var(--font-literata), Georgia, serif;
+}
+[data-wai-style="illuminated"] :is(.wai-board, .wai-stage) {
+  padding: 1.7rem 1.6rem;
+}
+.waip [data-wai-style="illuminated"] :is(.wai-board, .wai-stage) {
+  padding: 1.35rem 1.3rem;
+}
+[data-wai-style="illuminated"] :is(.wai-board, .wai-stage)::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  border: 30px solid transparent;
+  border-image: url("/cosmetics/who-am-i/vine-1.webp") 84 / 30px round;
+}
+.waip [data-wai-style="illuminated"] :is(.wai-board, .wai-stage)::before {
+  border-width: 24px;
+  border-image-width: 24px;
+}
+/* Smaller leaves are ruled in red and gold. */
+[data-wai-style="illuminated"] :is(.wai-log, .wai-player, .wai-result, .wai-note) {
+  border: 6px double #b98224;
+  outline: 1.5px solid #9c2418;
+  outline-offset: -8px;
+}
+[data-wai-style="illuminated"] .wai-log {
+  padding: 1.1rem;
+}
+[data-wai-style="illuminated"] .wai-player-active {
+  --sheet: #ffe2a4;
+  outline-width: 3px;
+}
+[data-wai-style="illuminated"] .wai-stage[data-tone="yes"],
+[data-wai-style="illuminated"] :is(.wai-result-won, .wai-player.border-emerald-400) {
+  --sheet: #cfeec4;
+  outline-color: #17734d;
+}
+[data-wai-style="illuminated"] .wai-stage[data-tone="no"],
+[data-wai-style="illuminated"] .wai-result-lost {
+  --sheet: #ffc9ba;
+}
+[data-wai-style="illuminated"] :is(h2:not(.sr-only), .wai-player p:nth-child(2), .wai-result p:first-child) {
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-weight: 700;
+  color: #741509;
+}
+[data-wai-style="illuminated"]:not([data-wai-question]) .wai-question {
+  font-family: var(--font-literata), Georgia, serif;
+}
+/* The initial: burnished gold on lapis. */
+[data-wai-style="illuminated"]:not([data-wai-question]) .wai-question::first-letter {
+  float: left;
+  margin: 0.06em 0.12em 0 0;
+  padding: 0.09em 0.16em 0.05em;
+  border: 2px solid #b98224;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1.85em;
+  line-height: 0.85;
+  color: #ffe7a0;
+  background: radial-gradient(circle at 20% 20%, #4a74cf 0 8%, transparent 9%), radial-gradient(circle at 82% 82%, #4a74cf 0 8%, transparent 9%), #1b3d86;
+  box-shadow: 0 0 0 1px #2a1a10;
+}
+/* Portraits stand before gold leaf, in a painted frame of the gem's color. */
+[data-wai-style="illuminated"] .wai-pt-bg {
+  display: none;
+}
+[data-wai-style="illuminated"] .wai-pt {
+  background:
+    radial-gradient(circle at 50% 44%, transparent 0 41%, #6d3f10 41.6% 42.6%, transparent 43.2% 46.5%, #6d3f10 47% 48%, transparent 48.6%),
+    linear-gradient(transparent 66%, color-mix(in srgb, var(--gem-dark) 62%, transparent)),
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--gem) 72%, transparent) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--gem) 72%, transparent) 0 2px, transparent 2px 9px),
+    url("/cosmetics/who-am-i/leaf-1.webp") 40% 30% / 170px;
+}
+[data-wai-style="illuminated"] .wai-pt-figure {
+  filter: url("#wai-ink-illuminated");
+}
+[data-wai-style="illuminated"] .wai-portrait {
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px #2a1a10,
+    0 0 0 3px #d9a63c,
+    0 0 0 4px #2a1a10;
+}
+[data-wai-style="illuminated"] .wai-log-item {
+  border: 0;
+  border-bottom: 1px solid rgb(156 36 24 / 0.45);
+  border-radius: 0;
+  background: none;
+}
+[data-wai-style="illuminated"] .wai-log-item::first-letter {
+  color: #741509;
+}
+/* The answer: a wax seal pressed on a ribbon. */
+[data-wai-style="illuminated"]:not([data-wai-marker]) .wai-stamp {
+  border: 0;
+  border-radius: 2px;
+  color: #fff7df;
+  background: linear-gradient(rgb(255 255 255 / 0.2), transparent 45%, rgb(0 0 0 / 0.2)), rgb(var(--mkd));
+  box-shadow:
+    inset 0 0 0 2px #e2b64c,
+    inset 0 0 0 3px #2a1a10,
+    0 0 0 1px #2a1a10,
+    0 4px 7px -1px rgb(30 8 0 / 0.55);
+  font-family: var(--font-cinzel), Georgia, serif;
+}
+[data-wai-style="illuminated"]:not([data-wai-marker]) .wai-stamp-icon {
+  color: #2a1a10;
+  background: url("/cosmetics/who-am-i/leaf-1.webp") 0 0 / 120px;
+  box-shadow: 0 0 0 1px #2a1a10;
+}
+
+/* ============================================================================
+ * Phosphor Terminal: one color of light on dark glass, in a moulded housing. The table's accent picks the phosphor.
+ * ========================================================================== */
+[data-wai-style="phosphor-terminal"] {
+  --ph: #62ff9b;
+  --ph-rgb: 98 255 155;
+}
+[data-wai-style="phosphor-terminal"][data-wai-table] {
+  --ph: color-mix(in oklab, rgb(var(--accent-rgb)) 82%, #fff);
+  --ph-rgb: var(--accent-rgb);
+}
+[data-wai-style="phosphor-terminal"]:not([data-wai-table]) {
+  background:
+    url("/cosmetics/who-am-i/paper-1.webp") 0 0 / 130px,
+    linear-gradient(165deg, #cfc6ae, #9f967f);
+  background-blend-mode: multiply;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.6),
+    inset 0 -3px 0 rgb(40 32 16 / 0.5);
+}
+[data-wai-style="phosphor-terminal"] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --foreground: color-mix(in oklab, var(--ph) 78%, #fff);
+  --muted-foreground: color-mix(in oklab, var(--ph) 80%, #06120b);
+  --ink-rgb: var(--ph-rgb);
+  --background: #020a06;
+  --surface: #04130b;
+  --surface-raised: #06190f;
+  --border: rgb(var(--ph-rgb) / 0.42);
+  --input: rgb(var(--ph-rgb) / 0.5);
+  --amethyst: var(--ph);
+  --amethyst-foreground: #02110a;
+  --ring: #ffffff;
+  --glow: var(--ph-rgb);
+  overflow: clip;
+  border: 0;
+  border-radius: 14px / 12px;
+  /* Glass: a room reflected at the top, light spreading from the middle. */
+  background:
+    linear-gradient(168deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.03) 5.5rem, transparent 5.6rem),
+    radial-gradient(110% 100% at 50% 45%, rgb(var(--glow) / 0.15), rgb(var(--glow) / 0.03) 72%, rgb(0 0 0 / 0.5)),
+    #020a06;
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--glow) / 0.28),
+    inset 0 0 22px rgb(0 0 0 / 0.9),
+    0 0 0 3px #1b1a17,
+    0 0 0 4px rgb(255 255 255 / 0.28);
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  letter-spacing: -0.035em;
+}
+[data-wai-style="phosphor-terminal"] :is(.wai-board, .wai-log, .wai-stage) {
+  padding: 1rem;
+}
+/* Scan lines run over the picture and the text alike. */
+[data-wai-style="phosphor-terminal"] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result)::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px);
+}
+[data-wai-style="phosphor-terminal"] .wai-stage[data-tone="yes"],
+[data-wai-style="phosphor-terminal"] :is(.wai-result-won, .wai-player.border-emerald-400) {
+  --glow: 52 211 153;
+  box-shadow:
+    inset 0 0 0 2px #34d399,
+    inset 0 0 26px rgb(52 211 153 / 0.35),
+    0 0 0 3px #1b1a17;
+}
+[data-wai-style="phosphor-terminal"] .wai-stage[data-tone="no"],
+[data-wai-style="phosphor-terminal"] .wai-result-lost {
+  --glow: 251 113 133;
+  box-shadow:
+    inset 0 0 0 2px #fb7185,
+    inset 0 0 26px rgb(251 113 133 / 0.35),
+    0 0 0 3px #1b1a17;
+}
+[data-wai-style="phosphor-terminal"] .wai-player-active {
+  box-shadow:
+    inset 0 0 0 2px var(--ph),
+    inset 0 0 18px rgb(var(--ph-rgb) / 0.4),
+    0 0 0 3px #1b1a17;
+}
+/* Titles are inverse video. */
+[data-wai-style="phosphor-terminal"] h2:not(.sr-only) {
+  width: fit-content;
+  padding: 0 0.45rem;
+  font-family: var(--font-vt323), monospace;
+  font-size: 1.15rem;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #02110a;
+  background: var(--ph);
+  box-shadow: 0 0 12px rgb(var(--ph-rgb) / 0.45);
+}
+.waip [data-wai-style="phosphor-terminal"] h2 {
+  font-size: 0.95rem;
+}
+[data-wai-style="phosphor-terminal"] :is(.wai-player p:nth-child(2), .wai-result p:first-child) {
+  font-family: var(--font-vt323), monospace;
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 8px rgb(var(--ph-rgb) / 0.6);
+}
+[data-wai-style="phosphor-terminal"]:not([data-wai-question]) .wai-question {
+  font-family: var(--font-vt323), monospace;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 9px rgb(var(--ph-rgb) / 0.6);
+}
+[data-wai-style="phosphor-terminal"]:not([data-wai-question]) .wai-question::before {
+  content: "> ";
+}
+[data-wai-style="phosphor-terminal"]:not([data-wai-question]) .wai-question::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.75em;
+  margin-left: 0.15em;
+  background: var(--ph);
+}
+/* Portraits come in as a scanned picture: their own colors, drawn in lines on a measuring grid. */
+[data-wai-style="phosphor-terminal"] .wai-pt-bg {
+  display: none;
+}
+[data-wai-style="phosphor-terminal"] .wai-pt {
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--gem) 55%, transparent), transparent 68%),
+    linear-gradient(rgb(var(--ph-rgb) / 0.3) 1px, transparent 1px) 0 0 / 100% 12.5%,
+    linear-gradient(90deg, rgb(var(--ph-rgb) / 0.3) 1px, transparent 1px) 0 0 / 12.5% 100%,
+    #020a06;
+}
+[data-wai-style="phosphor-terminal"] .wai-portrait {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(var(--ph-rgb) / 0.75);
+}
+[data-wai-style="phosphor-terminal"] .wai-pt-figure {
+  filter: brightness(1.22) contrast(1.08) saturate(1.1);
+}
+[data-wai-style="phosphor-terminal"] .wai-log-item {
+  border: 0;
+  border-left: 2px solid rgb(var(--ph-rgb) / 0.7);
+  border-radius: 0;
+  background: rgb(var(--ph-rgb) / 0.06);
+}
+[data-wai-style="phosphor-terminal"]:not([data-wai-marker]) .wai-stamp {
+  border: 2px solid rgb(var(--mk));
+  border-radius: 2px;
+  color: #02110a;
+  background: rgb(var(--mk));
+  box-shadow: 0 0 18px rgb(var(--mk) / 0.55);
+  font-family: var(--font-vt323), monospace;
+}
+[data-wai-style="phosphor-terminal"]:not([data-wai-marker]) .wai-stamp-icon {
+  border-radius: 0;
+  color: rgb(var(--mk));
+  background: #020a06;
+}
+[data-wai-style="phosphor-terminal"][data-wai-marker="paint-blot"] :is(.wai-mark, .wai-stamp) {
+  color: #02110a;
+  background: rgb(var(--mk));
+}
+[data-wai-style="phosphor-terminal"]:not([data-wai-marker]) .wai-mark {
+  border-radius: 0;
+}
+
+/* ============================================================================
+ * Art Nouveau: a color lithograph. Cream paper, whiplash stems with lilies, arched portraits with a halo of tiles.
+ * ========================================================================== */
+[data-wai-style="art-nouveau"]:not([data-wai-table]) {
+  --dye-ink: #7f9a5c;
+  background: linear-gradient(rgb(8 30 30 / 0.12), rgb(8 30 30 / 0.4)), url("/cosmetics/who-am-i/lilies-1.webp") 50% 0 / 150px;
+}
+[data-wai-style="art-nouveau"] :is(.wai-board, .wai-log, .wai-stage, .wai-player, .wai-result, .wai-note) {
+  --sheet: #f7ebcf;
+  --foreground: #2b2a1f;
+  --muted-foreground: #575039;
+  --ink-rgb: 43 42 31;
+  --surface: #fbf3de;
+  --surface-raised: #fcf5e3;
+  --background: #fcf5e3;
+  --border: rgb(70 78 48 / 0.5);
+  --amethyst: #2f5b45;
+  border: 0;
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(130% 90% at 50% 0, rgb(255 255 255 / 0.5), transparent 60%),
+    url("/cosmetics/who-am-i/newsprint-1.webp") 0 0 / 220px,
+    linear-gradient(var(--paper), color-mix(in oklab, var(--paper) 86%, #c98f55));
+  background-blend-mode: normal, multiply, normal;
+  box-shadow: 0 8px 16px -4px rgb(4 18 18 / 0.65);
+  font-family: var(--font-literata), Georgia, serif;
+}
+[data-wai-style="art-nouveau"] :is(.wai-board, .wai-stage, .wai-log) {
+  padding: 1.55rem 1.5rem;
+}
+.waip [data-wai-style="art-nouveau"] :is(.wai-board, .wai-stage, .wai-log) {
+  padding: 1.35rem 1.2rem 1.2rem;
+}
+[data-wai-style="art-nouveau"] :is(.wai-board, .wai-stage, .wai-log)::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  border: 46px solid transparent;
+  border-image: url("/cosmetics/who-am-i/whiplash-1.webp") 108 / 46px stretch;
+}
+.waip [data-wai-style="art-nouveau"] :is(.wai-board, .wai-stage, .wai-log)::before {
+  border-width: 30px;
+  border-image-width: 30px;
+}
+[data-wai-style="art-nouveau"] :is(.wai-player, .wai-result, .wai-note) {
+  box-shadow:
+    inset 0 0 0 2px #2d3a2a,
+    inset 0 0 0 5px #d3a34a,
+    inset 0 0 0 6.5px #2d3a2a,
+    0 6px 12px -4px rgb(4 18 18 / 0.65);
+}
+[data-wai-style="art-nouveau"] .wai-player {
+  padding: 0.6rem;
+  border-radius: 2rem 0.8rem 0.8rem 0.8rem;
+}
+[data-wai-style="art-nouveau"] .wai-stage {
+  --sheet: #f3dcc0;
+}
+[data-wai-style="art-nouveau"] .wai-player-active {
+  --sheet: #f2c58d;
+}
+[data-wai-style="art-nouveau"] .wai-stage[data-tone="plain"] {
+  --sheet: #e3e6cf;
+}
+[data-wai-style="art-nouveau"] :is(.wai-stage[data-tone="yes"], .wai-result-won, .wai-player.border-emerald-400) {
+  --sheet: #c6dfb8;
+}
+[data-wai-style="art-nouveau"] :is(.wai-stage[data-tone="no"], .wai-result-lost) {
+  --sheet: #f0bdae;
+}
+[data-wai-style="art-nouveau"] :is(h2:not(.sr-only), .wai-player p:nth-child(2), .wai-result p:first-child) {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.005em;
+}
+[data-wai-style="art-nouveau"]:not([data-wai-question]) .wai-question {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-style: italic;
+}
+[data-wai-style="art-nouveau"] .wai-pt-bg {
+  display: none;
+}
+[data-wai-style="art-nouveau"] .wai-pt {
+  background:
+    radial-gradient(circle at 50% 42%, transparent 0 34%, #33291c 34.6% 36%, transparent 36.6% 46.5%, #33291c 47% 48.4%, transparent 49%),
+    radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--gem) 34%, #fbf0d8) 0 35%, transparent 35.5%),
+    repeating-conic-gradient(from 0deg at 50% 42%, #33291c 0 1.4deg, #e3b65c 1.4deg 11deg, #33291c 11deg 12.4deg, var(--gem) 12.4deg 22.5deg),
+    #e3b65c;
+}
+[data-wai-style="art-nouveau"] .wai-pt-figure {
+  filter: url("#wai-ink-art-nouveau");
+}
+[data-wai-style="art-nouveau"] .wai-portrait {
+  border-radius: 50% 50% 0.4rem 0.4rem / 42% 42% 0.4rem 0.4rem;
+  box-shadow:
+    0 0 0 1px #33291c,
+    0 0 0 3px #d3a34a,
+    0 0 0 4px #33291c;
+}
+[data-wai-style="art-nouveau"] .wai-log-item {
+  border: 1px solid rgb(45 58 42 / 0.5);
+  border-radius: 0.9rem 0.3rem 0.9rem 0.3rem;
+  background: rgb(255 252 240 / 0.6);
+}
+[data-wai-style="art-nouveau"]:not([data-wai-marker]) .wai-stamp {
+  border: 0;
+  border-radius: 1.8rem 0.6rem;
+  color: #fff8e6;
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), rgb(var(--mkd));
+  box-shadow:
+    inset 0 0 0 2px #33291c,
+    inset 0 0 0 4px #e3b65c,
+    inset 0 0 0 5px #33291c,
+    0 4px 8px -2px rgb(20 20 10 / 0.6);
+  font-family: var(--font-playfair), Georgia, serif;
+  font-style: italic;
+}
+[data-wai-style="art-nouveau"]:not([data-wai-marker]) .wai-stamp-icon {
+  color: #33291c;
+  background: #e3b65c;
+}
+[data-wai-style="art-nouveau"]:not([data-wai-marker]) .wai-stamp-word {
+  text-transform: none;
+}
+
+/* ============================================================================
+ * Pieces every style draws in its own colors: the hidden card, small tags, chips and buttons.
+ * ========================================================================== */
+[data-wai-style]:not([data-wai-card]) .wai-back-facet {
+  opacity: 0.3;
+}
+[data-wai-style="cut-paper"] {
+  --bk-hi: #2f7f8c;
+  --bk-lo: #1d5a68;
+  --bk-body: #d9573f;
+  --bk-head: #f7b267;
+  --bk-mark: #17323d;
+}
+[data-wai-style="comic-panel"] {
+  --bk-hi: #ffe45c;
+  --bk-lo: #ffb52e;
+  --bk-body: #111014;
+  --bk-head: #111014;
+  --bk-mark: #ffffff;
+}
+[data-wai-style="illuminated"] {
+  --bk-hi: #2b55ab;
+  --bk-lo: #17336f;
+  --bk-body: #9c2418;
+  --bk-head: #e2b64c;
+  --bk-mark: #2a1a10;
+}
+[data-wai-style="phosphor-terminal"] {
+  --bk-hi: #041b10;
+  --bk-lo: #010703;
+  --bk-body: rgb(var(--ph-rgb) / 0.35);
+  --bk-head: rgb(var(--ph-rgb) / 0.35);
+  --bk-mark: var(--ph);
+}
+[data-wai-style="art-nouveau"] {
+  --bk-hi: #3f6f66;
+  --bk-lo: #24504d;
+  --bk-body: #7f9a5c;
+  --bk-head: #f2d9ab;
+  --bk-mark: #33291c;
+}
+[data-wai-style] .wai-back-hi {
+  stop-color: var(--bk-hi);
+}
+[data-wai-style] .wai-back-lo {
+  stop-color: var(--bk-lo);
+}
+[data-wai-style] .wai-back-body {
+  fill: var(--bk-body);
+}
+[data-wai-style] .wai-back-head {
+  fill: var(--bk-head);
+}
+[data-wai-style] .wai-back-mark {
+  fill: var(--bk-mark);
+}
+[data-wai-style] .wai-back-facet {
+  fill: var(--bk-head);
+}
+
+/* Buttons and chips: the look sits in variables, so one set of rules covers every state. */
+[data-wai-style="cut-paper"] {
+  --bt: #a3401b;
+  --bt-ink: #fffaf0;
+  --bt2: #fffaf0;
+  --bt2-ink: #241a16;
+  --bt-line: 0 solid transparent;
+  --bt-round: 11px 9px 12px 8px;
+  --bt-shadow: 0 1.5px 2px rgb(20 20 30 / 0.45), 1px 3px 0 #e8b64c, 1px 5px 4px rgb(20 20 30 / 0.4);
+  --bt-font: var(--font-fredoka), ui-rounded, sans-serif;
+}
+[data-wai-style="comic-panel"] {
+  --bt: #c3202f;
+  --bt-ink: #ffffff;
+  --bt2: #ffffff;
+  --bt2-ink: #111014;
+  --bt-line: 2.5px solid #111014;
+  --bt-round: 4px 7px 3px 6px;
+  --bt-shadow: 3px 3px 0 #111014;
+  --bt-font: var(--font-bungee), Impact, sans-serif;
+}
+[data-wai-style="illuminated"] {
+  --bt: #1b3d86;
+  --bt-ink: #fff3cf;
+  --bt2: #fbf3df;
+  --bt2-ink: #2a1a10;
+  --bt-line: 1px solid #2a1a10;
+  --bt-round: 2px;
+  --bt-shadow: inset 0 0 0 2px #d9a63c, 0 2px 4px rgb(40 16 0 / 0.45);
+  --bt-font: var(--font-cinzel), Georgia, serif;
+}
+[data-wai-style="phosphor-terminal"] {
+  --bt: var(--ph);
+  --bt-ink: #02110a;
+  --bt2: #020a06;
+  --bt2-ink: var(--ph);
+  --bt-line: 1.5px solid rgb(var(--ph-rgb) / 0.85);
+  --bt-round: 2px;
+  --bt-shadow: 0 0 12px rgb(var(--ph-rgb) / 0.3);
+  --bt-font: var(--font-jetbrains), ui-monospace, monospace;
+}
+[data-wai-style="art-nouveau"] {
+  --bt: #2f5b45;
+  --bt-ink: #fff6df;
+  --bt2: #fcf5e3;
+  --bt2-ink: #2b2a1f;
+  --bt-line: 1.5px solid #2d3a2a;
+  --bt-round: 1.3rem 0.55rem;
+  --bt-shadow: inset 0 0 0 1.5px #d3a34a, 0 2px 5px rgb(20 26 10 / 0.4);
+  --bt-font: var(--font-playfair), Georgia, serif;
+}
+[data-wai-style] [data-slot="button"] {
+  font-family: var(--bt-font);
+  font-weight: 650;
+}
+[data-wai-style="comic-panel"] [data-slot="button"] {
+  font-weight: 400;
+}
+[data-wai-style] [data-slot="button"]:is([data-variant="default"], [data-variant="outline"]) {
+  border: var(--bt-line);
+  border-radius: var(--bt-round);
+  color: var(--bt-ink);
+  background: var(--bt);
+  box-shadow: var(--bt-shadow);
+}
+[data-wai-style] [data-slot="button"][data-variant="outline"] {
+  color: var(--bt2-ink);
+  background: var(--bt2);
+}
+[data-wai-style] [data-slot="button"]:hover {
+  filter: brightness(1.07);
+}
+[data-wai-style] [data-slot="button"]:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 3px;
+}
+/* A disabled button lies flat and pale; its words stay readable. */
+[data-wai-style] [data-slot="button"]:disabled {
+  opacity: 0.62;
+  box-shadow: none;
+}
+[data-wai-style] :is(.wai-chip, .wai-board [role="tab"]) {
+  border-radius: var(--bt-round);
+}
+[data-wai-style] .wai-chip:not(.wai-chip-active, :disabled) {
+  border: var(--bt-line);
+  color: var(--bt2-ink);
+  background: var(--bt2);
+  box-shadow: 0 1.5px 2px rgb(20 14 10 / 0.3);
+}
+[data-wai-style="cut-paper"] .wai-chip:not(.wai-chip-active, :disabled) {
+  border: 1px solid transparent;
+}
+[data-wai-style="comic-panel"] .wai-chip:not(.wai-chip-active, :disabled) {
+  border-width: 2px;
+  box-shadow: 2px 2px 0 #111014;
+}
+[data-wai-style="phosphor-terminal"] .wai-chip:not(.wai-chip-active, :disabled) {
+  box-shadow: none;
+}
+[data-wai-style] .wai-chip-active {
+  border: var(--bt-line);
+  color: var(--bt-ink);
+  background: var(--bt);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--bt);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wai-fx[data-wai-style="phosphor-terminal"]:not([data-wai-question]) .wai-question::after {
+    animation: wai-blink 1s steps(1) infinite;
+  }
+}

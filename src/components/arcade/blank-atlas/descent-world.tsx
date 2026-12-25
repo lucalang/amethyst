@@ -1,8 +1,10 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { DIVES, METRES_PER_POINT, MAX_SCORE, ZONES, diveOf, hash, type Dive, type Round } from "@/lib/minigames/blank-atlas";
+import { Drawn, drawn, useSheets, type Pen } from "../ink-plate";
 import { Lantern, MarkBadge, worldAttributes, type DescentLook } from "./look";
+import { DESCENT_PENS, DESCENT_SHADES, DESCENT_SHEETS } from "./pens";
 import { SCENERY, WALL_KINDS, Wall, ZONE_LIGHT, type Scene } from "./world-art";
 
 /*
@@ -86,12 +88,15 @@ const FAR = 0.6;
 /** The foreground fog moves this much faster than the camera. */
 const FORE = 1.3;
 
-function ScenePiece({ scene, top }: { scene: Scene; top: number }) {
+/** Which zone a depth belongs to: some art styles change their inks from zone to zone. */
+const zoneAt = (m: number) => ZONES.reduce((found, zone, i) => (zone.m <= m ? i : found), 0);
+
+function ScenePiece({ scene, top, pen }: { scene: Scene; top: number; pen?: Pen }) {
   const position: CSSProperties =
     scene.side === "c" ? { left: "50%", translate: "-50% -50%" } : scene.side === "l" ? { left: `${scene.inset ?? 0}cqw`, translate: "0 -50%" } : { right: `${scene.inset ?? 0}cqw`, translate: "0 -50%" };
   return (
     <div aria-hidden className="dw-scene" data-bleed={scene.bleed || undefined} style={{ top, width: `${scene.width}cqw`, ...position }}>
-      {scene.art}
+      {drawn(scene.art, pen, { zone: zoneAt(scene.m) })}
     </div>
   );
 }
@@ -103,7 +108,10 @@ export const PLUNGE_MS: Record<Dive | "miss", number> = { miss: 500, familiar: 9
 
 export function DescentWorld({ round, shown, depth, plunge, final, look = {} }: { round: Round; shown: number; depth: number; plunge: Plunge | null; final: boolean; look?: DescentLook }) {
   const y = yOf(depth);
-  const gradient = `linear-gradient(180deg, ${SHADES.map(([m, color]) => `${color} ${Math.round(yOf(m))}px`).join(", ")})`;
+  const box = useRef<HTMLDivElement>(null);
+  const pen = look.style ? DESCENT_PENS[look.style] : undefined;
+  useSheets(box, look.style, look.style ? DESCENT_SHEETS[look.style] : undefined);
+  const gradient = `linear-gradient(180deg, ${(pen ? DESCENT_SHADES[pen.id] : SHADES).map(([m, color]) => `${color} ${Math.round(yOf(m))}px`).join(", ")})`;
 
   // Each answered round: where it started and landed, for the trail and its marker.
   const marks = round.stops.slice(0, shown).map((stop, i, all) => {
@@ -122,33 +130,33 @@ export function DescentWorld({ round, shown, depth, plunge, final, look = {} }: 
   } as CSSProperties;
 
   return (
-    <div className="dw" data-plunge={plunge?.dive ?? undefined} data-final={final || undefined} style={style} {...worldAttributes(look)}>
+    <div ref={box} className="dw" data-plunge={plunge?.dive ?? undefined} data-final={final || undefined} style={style} {...worldAttributes(look)}>
       {/* Back to front: the water and each zone's light, the far scenery (slower, for depth), then the world itself. */}
-      <div aria-hidden className="dw-world" style={{ height: WORLD_H, background: gradient }}>
+      <div aria-hidden className="dw-world" style={{ height: WORLD_H, backgroundImage: pen ? `var(--ink-ground, none), ${gradient}` : gradient }}>
         {ZONE_LIGHT.map((light) => (
           <span key={light.from} className="dw-light" style={{ top: yOf(light.from), height: (light.to - light.from) * PX, "--light": light.color } as CSSProperties} />
         ))}
       </div>
       <div aria-hidden className="dw-far" style={{ height: WORLD_H }}>
         {SCENERY.filter((scene) => scene.layer === "far").map((scene) => (
-          <ScenePiece key={`far-${scene.m}`} scene={scene} top={SURF + (yOf(scene.m) - SURF) * FAR} />
+          <ScenePiece key={`far-${scene.m}`} scene={scene} top={SURF + (yOf(scene.m) - SURF) * FAR} pen={pen} />
         ))}
       </div>
 
       <div className="dw-world" style={{ height: WORLD_H }}>
-        <Sanctum round={round} shown={shown} final={final} />
-        {WALL_SPANS.map((span) => (
+        <Sanctum round={round} shown={shown} final={final} pen={pen} />
+        {WALL_SPANS.map((span, zone) => (
           <div key={span.kind} aria-hidden className="dw-walls" data-kind={span.kind} style={{ top: span.top, height: span.height }}>
             <div className="dw-wall" data-side="l">
-              <Wall kind={span.kind} height={span.height} side="l" />
+              {drawn(<Wall kind={span.kind} height={span.height} side="l" />, pen, { zone })}
             </div>
             <div className="dw-wall" data-side="r">
-              <Wall kind={span.kind} height={span.height} side="r" />
+              {drawn(<Wall kind={span.kind} height={span.height} side="r" />, pen, { zone })}
             </div>
           </div>
         ))}
         {SCENERY.filter((scene) => scene.layer === "near").map((scene) => (
-          <ScenePiece key={`near-${scene.m}`} scene={scene} top={yOf(scene.m)} />
+          <ScenePiece key={`near-${scene.m}`} scene={scene} top={yOf(scene.m)} pen={pen} />
         ))}
 
         {BANKS.map((bank, k) => (
@@ -191,7 +199,7 @@ export function DescentWorld({ round, shown, depth, plunge, final, look = {} }: 
             data-side={mark.side > 0 ? "r" : "l"}
             style={{ top: yOf(mark.to) + (mark.to === mark.from ? 18 * (mark.i % 3) : 0), "--dv": mark.dive ? DIVE_COLOR[mark.dive] : "#7d808a" } as CSSProperties}
           >
-            <MarkBadge kind={look.marker} number={mark.i + 1} />
+            <MarkBadge kind={look.marker} number={mark.i + 1} pen={pen} rev={mark.dive ?? "miss"} />
             <span className="dw-mark-text">
               <strong>{mark.stop.answer ?? (mark.stop.timedOut ? "Out of time" : "Lost in the fog")}</strong>
               <span>{mark.dive ? `${DIVES[mark.dive].name} · +${mark.stop.points}` : "+0"}</span>
@@ -202,7 +210,7 @@ export function DescentWorld({ round, shown, depth, plunge, final, look = {} }: 
         <div aria-hidden className="dw-lantern">
           {/* Keyed per plunge so its streak replays; the lantern itself stays mounted and glides. */}
           <span key={plunge?.key ?? "still"} className="dw-lantern-trail" />
-          <Lantern kind={look.lantern} />
+          {drawn(<Lantern kind={look.lantern} />, pen, { prop: true, live: ".dw-flame", rev: look.lantern })}
         </div>
       </div>
 
@@ -236,7 +244,7 @@ export function DescentWorld({ round, shown, depth, plunge, final, look = {} }: 
 }
 
 /** The hall above the fog: crimson moon, pillars, the bronze table with seven chairs lit by the round's answers. */
-function Sanctum({ round, shown, final }: { round: Round; shown: number; final: boolean }) {
+function Sanctum({ round, shown, final, pen }: { round: Round; shown: number; final: boolean; pen?: Pen }) {
   const CHAIRS = [
     { x: 262, y: 366, s: 1.15 },
     { x: 538, y: 366, s: 1.15 },
@@ -282,6 +290,7 @@ function Sanctum({ round, shown, final }: { round: Round; shown: number; final: 
           <feGaussianBlur stdDeviation="6" />
         </filter>
       </defs>
+      <Drawn pen={pen} rev={String(final)}>
       <rect width="800" height="470" fill="url(#dw-sky)" />
       {stars.map((star, k) => (
         <circle key={k} className="dw-star" cx={star.x} cy={star.y} r={star.r} style={{ animationDelay: `${-star.d}s` }} />
@@ -365,12 +374,13 @@ function Sanctum({ round, shown, final }: { round: Round; shown: number; final: 
           ))}
         </g>
       ))}
+      </Drawn>
       {CHAIRS.map((chair, i) => {
         const stop = i < shown ? round.stops[i] : null;
         const dive = stop ? diveOf(stop.question, stop.answer, stop.tier) : null;
         return (
+          <Drawn key={i} pen={pen} rev={dive ?? (stop ? "miss" : "")}>
           <g
-            key={i}
             className="dw-chair"
             data-lit={stop ? (dive ?? "miss") : undefined}
             transform={`translate(${chair.x} ${chair.y}) scale(${chair.s})`}
@@ -381,14 +391,17 @@ function Sanctum({ round, shown, final }: { round: Round; shown: number; final: 
             <circle cy="-49" r="2.4" fill="#6e5a3a" />
             <path transform="translate(0 -62)" d="M0 -8 L2.4 -2.4 L8 -2.4 L3.6 1.2 L5.2 7 L0 3.6 L-5.2 7 L-3.6 1.2 L-8 -2.4 L-2.4 -2.4 Z" className="dw-chair-star" />
           </g>
+          </Drawn>
         );
       })}
+      <Drawn pen={pen}>
       <path d="M0 400 L80 410 L150 404 L230 416 L330 406 L420 418 L520 405 L610 414 L700 403 L800 412 V396 H0 Z" fill="#2a282e" />
       <g filter="url(#dw-soft)">
         <path className="dw-wave dw-wave-a" d={wave(408, 16, 0)} />
         <path className="dw-wave dw-wave-b" d={wave(432, 22, 1)} />
         <path className="dw-wave dw-wave-c" d={wave(458, 18, 2)} />
       </g>
+      </Drawn>
       {final ? <circle cx="400" cy="232" r="2" className="dw-final-spark" /> : null}
     </svg>
   );

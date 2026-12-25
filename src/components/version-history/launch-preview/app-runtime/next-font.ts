@@ -15,6 +15,7 @@ function font(family: string) {
 }
 
 export const Barlow_Semi_Condensed = font("Barlow_Semi_Condensed");
+export const Anybody = font("Anybody");
 export const Bungee = font("Bungee");
 export const Caveat = font("Caveat");
 export const Cinzel = font("Cinzel");

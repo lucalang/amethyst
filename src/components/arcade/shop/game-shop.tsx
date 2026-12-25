@@ -18,16 +18,22 @@ import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { catalogMatcher, ownershipMatches, type Ownership } from "@/lib/catalog-search";
 import type { GameShopData } from "@/lib/data/shop";
-import { GAME_SHOPS, type GameCategory, type GameLook } from "@/lib/game-cosmetics";
+import { GAME_SHOPS, cosmeticSetId, setPrice, type GameCategory, type GameLook } from "@/lib/game-cosmetics";
 import { seasonRewardSource } from "@/lib/season-rewards";
 import { cn } from "@/lib/utils";
 import { useUiSound } from "@/components/layout/ui-sound";
 import { CATEGORY_ICONS } from "./category-icons";
 import "@/components/inventory/inventory.css";
+import { GameThumb } from "@/components/inventory/game-thumb";
 import { CosmeticPreview } from "./preview";
 
-type Entry = { slug: string | null; id: string | null; name: string; description: string; price: number; available: boolean; owned: boolean; equipped: boolean };
+type Entry = { slug: string | null; id: string | null; name: string; description: string; price: number; available: boolean; owned: boolean; equipped: boolean; set?: SetParts };
+/** What a set is made of, what the missing pieces would cost one by one, and the look they make together. */
+type SetParts = { pieces: { id: string; category: string; name: string; owned: boolean; equipped: boolean }[]; missing: number; full: number; look: GameLook };
 type Purchase = { entry: Entry; category: GameCategory; stage: "confirm" | "done"; already?: boolean; error?: string | null };
+
+/** Sets sit next to the categories, but are bought and worn as a whole. */
+const SETS: GameCategory = { id: "sets", label: "Sets", icon: "layers", blurb: "", default: { name: "", description: "" }, items: [] };
 
 const coinsText = (value: number) => `${value.toLocaleString("en")} coin${value === 1 ? "" : "s"}`;
 
@@ -77,6 +83,18 @@ function StateBadge({ entry }: { entry: Entry }) {
         {entry.slug ? "Owned" : "Free"}
       </span>
     );
+  if (entry.set && entry.available)
+    return (
+      <span className="inline-flex items-center gap-1.5 text-sm">
+        {entry.set.full > entry.price ? (
+          <s className="text-xs text-muted-foreground tabular-nums">
+            <span className="sr-only">instead of </span>
+            {entry.set.full.toLocaleString("en")}
+          </s>
+        ) : null}
+        <Price value={entry.price} />
+      </span>
+    );
   if (!entry.available) return <span className="idx-status">{entry.id && seasonRewardSource(entry.id) ? "Season reward" : "Unavailable"}</span>;
   return <Price value={entry.price} className="text-sm" />;
 }
@@ -87,8 +105,9 @@ function StateBadge({ entry }: { entry: Entry }) {
  */
 export function GameShop({ data, onLook, compact = false }: { data: GameShopData; onLook?: (look: GameLook) => void; compact?: boolean }) {
   const shop = GAME_SHOPS[data.game];
+  const categories = shop.sets ? [SETS, ...shop.categories] : shop.categories;
   const effects = useMotionLevel();
-  const [categoryId, setCategoryId] = useState(shop.categories[0].id);
+  const [categoryId, setCategoryId] = useState(categories[0].id);
   // Preview choices per category (null = the free default); they change nothing until equipped.
   const [trying, setTrying] = useState<Record<string, string | null>>({});
   const [balance, setBalance] = useState(data.balance);
@@ -103,9 +122,32 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
   const previewRef = useRef<HTMLElement>(null);
 
   const states = new Map(data.items.map((item) => [item.id, item]));
-  const category = shop.categories.find((entry) => entry.id === categoryId) ?? shop.categories[0];
+  const category = categories.find((entry) => entry.id === categoryId) ?? categories[0];
+
+  function setEntries(): Entry[] {
+    return (shop.sets ?? []).map((set) => {
+      const pieces = Object.entries(set.look).map(([category, slug]) => {
+        const entry = entriesOf(shop.categories.find((cat) => cat.id === category) as GameCategory).find((piece) => piece.slug === slug) as Entry;
+        return { id: entry.id as string, category, name: entry.name, owned: entry.owned, equipped: entry.equipped, available: entry.available, price: entry.price };
+      });
+      const missing = pieces.filter((piece) => !piece.owned);
+      const prices = missing.map((piece) => piece.price);
+      return {
+        slug: set.slug,
+        id: cosmeticSetId(data.game, set.slug),
+        name: set.name,
+        description: set.description,
+        price: setPrice(prices),
+        available: missing.every((piece) => piece.available),
+        owned: !missing.length,
+        equipped: pieces.every((piece) => piece.equipped),
+        set: { pieces, missing: missing.length, full: prices.reduce((sum, price) => sum + price, 0), look: set.look },
+      };
+    });
+  }
 
   function entriesOf(cat: GameCategory): Entry[] {
+    if (cat.id === SETS.id) return setEntries();
     const equipped = look[cat.id] ?? null;
     return [
       { slug: null, id: null, ...cat.default, price: 0, available: true, owned: true, equipped: equipped === null },
@@ -130,20 +172,21 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
   const match = catalogMatcher(query);
   const filtering = match !== null || ownership !== "all";
   const visibleIn = (cat: GameCategory) =>
-    entriesOf(cat).filter((entry) => ownershipMatches(ownership, entry.owned) && (!match || match(entry.name, entry.description, cat.label, entry.slug ? null : "default free")));
+    entriesOf(cat).filter((entry) => ownershipMatches(ownership, entry.owned) && (!match || match(entry.name, entry.description, cat.label, entry.slug ? null : "default free", ...(entry.set?.pieces.map((piece) => piece.name) ?? []))));
   const shown = filtering ? visibleIn(category) : entries;
-  const elsewhere = filtering && !shown.length ? shop.categories.flatMap((cat) => (cat.id === category.id ? [] : [{ cat, count: visibleIn(cat).length }])).filter((hit) => hit.count) : [];
+  const elsewhere = filtering && !shown.length ? categories.flatMap((cat) => (cat.id === category.id ? [] : [{ cat, count: visibleIn(cat).length }])).filter((hit) => hit.count) : [];
   const focusSlug = categoryId in trying ? trying[categoryId] : (look[categoryId] ?? null);
-  const focus = entries.find((entry) => entry.slug === focusSlug) ?? entries[0];
   const previewLook: GameLook = { ...look };
   for (const [cat, slug] of Object.entries(trying)) {
     if (slug === null) delete previewLook[cat];
     else previewLook[cat] = slug;
   }
+  // A set is in the preview when all of its pieces are; with none there, the panel shows what is equipped.
+  const focus = category.id === SETS.id ? entries.find((entry) => Object.entries(entry.set?.look ?? {}).every(([cat, slug]) => previewLook[cat] === slug)) : (entries.find((entry) => entry.slug === focusSlug) ?? entries[0]);
   const tryingOn = Object.entries(trying).filter(([cat, slug]) => (look[cat] ?? null) !== slug);
 
   function preview(entry: Entry) {
-    setTrying((current) => ({ ...current, [categoryId]: entry.slug }));
+    setTrying((current) => ({ ...current, ...(entry.set?.look ?? { [categoryId]: entry.slug }) }));
     if (window.matchMedia("(max-width: 1023px)").matches) previewRef.current?.scrollIntoView({ block: "nearest", behavior: effects === "off" ? "auto" : "smooth" });
   }
 
@@ -155,12 +198,12 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
     setBusy(entry.id);
     setPurchase({ ...purchase, error: null });
     try {
-      const result = await apiFetch<{ status: "purchased" | "owned"; balance: number }>("/api/shop/purchase", {
+      const result = await apiFetch<{ status: "purchased" | "owned"; balance: number }>(entry.set ? "/api/shop/set" : "/api/shop/purchase", {
         method: "POST",
-        json: { item: entry.id, price: entry.price },
+        json: entry.set ? { action: "buy", set: entry.id, price: entry.price } : { item: entry.id, price: entry.price },
       });
       setBalance(result.balance);
-      setBought((current) => [...current, entry.id as string]);
+      setBought((current) => [...current, ...(entry.set ? entry.set.pieces.map((piece) => piece.id) : [entry.id as string])]);
       setPurchase({ ...purchase, stage: "done", already: result.status === "owned" });
       if (result.status === "purchased") sound("purchase");
       window.dispatchEvent(new CustomEvent("archive:coins", { detail: result.balance }));
@@ -178,14 +221,16 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
     inFlight.current = true;
     setBusy(entry.id ?? `default:${cat.id}`);
     try {
-      await apiFetch("/api/shop/game", { method: "POST", json: { game: data.game, category: cat.id, item: entry.id } });
+      if (entry.set) await apiFetch("/api/shop/set", { method: "POST", json: { action: "equip", set: entry.id } });
+      else await apiFetch("/api/shop/game", { method: "POST", json: { game: data.game, category: cat.id, item: entry.id } });
       const next = { ...look };
-      if (entry.slug) next[cat.id] = entry.slug;
+      if (entry.set) Object.assign(next, entry.set.look);
+      else if (entry.slug) next[cat.id] = entry.slug;
       else delete next[cat.id];
       setLook(next);
       setTrying((current) => {
         const rest = { ...current };
-        delete rest[cat.id];
+        for (const id of entry.set ? Object.keys(entry.set.look) : [cat.id]) delete rest[id];
         return rest;
       });
       onLook?.(next);
@@ -216,7 +261,7 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
       return (
         <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void equip(category, entry)} aria-label={entry.slug ? `Equip ${entry.name}` : `Restore the default ${category.label.toLowerCase()}`} className={cn(wide && "w-full sm:w-auto")}>
           {working ? <Loader2 aria-hidden className="animate-spin" /> : entry.slug ? <Check aria-hidden /> : <RotateCcw aria-hidden />}
-          {entry.slug ? "Equip" : "Use default"}
+          {entry.set ? "Equip set" : entry.slug ? "Equip" : "Use default"}
         </Button>
       );
     }
@@ -239,7 +284,7 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
     return (
       <Button size="sm" disabled={busy !== null} onClick={() => setPurchase({ entry, category, stage: "confirm" })} aria-label={`Buy ${entry.name} for ${coinsText(entry.price)}`} className={cn(wide && "w-full sm:w-auto")}>
         <Coins aria-hidden />
-        Buy
+        {entry.set ? (entry.set.missing < entry.set.pieces.length ? "Complete set" : "Buy set") : "Buy"}
       </Button>
     );
   }
@@ -269,9 +314,10 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
       </div>
 
       <div role="group" aria-label={`${shop.title} cosmetic categories`} className="-mt-1 grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
-        {shop.categories.map((cat) => {
+        {categories.map((cat) => {
           const CatIcon = CATEGORY_ICONS[cat.icon];
-          const owned = entriesOf(cat).filter((entry) => entry.slug && entry.owned).length;
+          const items = entriesOf(cat).filter((entry) => entry.slug);
+          const owned = items.filter((entry) => entry.owned).length;
           const hits = filtering ? visibleIn(cat).length : null;
           const selected = cat.id === category.id;
           return (
@@ -291,9 +337,9 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
                     {hits}
                   </span>
                 ) : (
-                  <span className="inv-kind-count" aria-label={`${owned} of ${cat.items.length} owned`}>
+                  <span className="inv-kind-count" aria-label={`${owned} of ${items.length} owned`}>
                     {owned}
-                    <span className="text-sm font-medium text-muted-foreground">/{cat.items.length}</span>
+                    <span className="text-sm font-medium text-muted-foreground">/{items.length}</span>
                   </span>
                 )}
                 <span className="inv-kind-label">{cat.label}</span>
@@ -323,15 +369,15 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
               </button>
             ) : null}
           </h2>
-          <CosmeticPreview game={data.game} look={previewLook} focus={category.id} effects={effects} />
+          <CosmeticPreview game={data.game} look={previewLook} focus={category.id === SETS.id ? "scenery" : category.id} effects={effects} />
           <div aria-live="polite" className="mt-4">
             <p className="text-xs font-medium text-muted-foreground">{category.label}</p>
             <p className="mt-0.5 flex items-center justify-between gap-3 text-base font-semibold text-foreground">
-              {focus.name}
-              {focus.owned || (!focus.available && focus.price === 0) ? null : <Price value={focus.price} />}
+              {focus ? focus.name : "What you have equipped"}
+              {!focus || focus.owned || (!focus.available && focus.price === 0) ? null : <Price value={focus.price} />}
             </p>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">{action(focus, true)}</div>
+          {focus ? <div className="mt-3 flex flex-wrap items-center gap-2">{action(focus, true)}</div> : <p className="mt-1 text-xs leading-5 text-muted-foreground">Pick a set to see all of it together.</p>}
           <p className="mt-3 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
             Previewing is free and changes nothing. {tryingOn.length > 1 ? "The preview combines everything you’re trying on. " : ""}Cosmetics never change hitboxes, timing,
             scoring or rewards.
@@ -343,6 +389,11 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
             <Icon aria-hidden className="size-4 text-amethyst" />
             {category.label}
           </h2>
+          {category.id === SETS.id ? (
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              Pieces that belong together. Buying a set costs 20% less than its pieces, and you never pay again for one you own. Every piece can also be mixed with anything else.
+            </p>
+          ) : null}
           {shown.length === 0 ? (
             <div className="mt-4">
               <CatalogEmpty
@@ -370,9 +421,9 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
               </CatalogEmpty>
             </div>
           ) : null}
-          <ul className={cn("mt-4 grid grid-cols-1 gap-3", compact ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")}>
+          <ul className={cn("mt-4 grid grid-cols-1 gap-3", compact || category.id === SETS.id ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")}>
             {shown.map((entry) => {
-              const isFocus = entry.slug === focus.slug;
+              const isFocus = focus !== undefined && entry.slug === focus.slug;
               return (
                 <li key={entry.slug ?? "default"} className="min-w-0">
                   <article className="group/game-card inv-tile" data-selected={isFocus}>
@@ -389,6 +440,26 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
                         <StateBadge entry={entry} />
                       </span>
                       <span className="text-xs leading-5 text-muted-foreground">{entry.description}</span>
+                      {entry.set ? (
+                        <span className="mt-2 grid grid-cols-4 gap-2">
+                          {entry.set.pieces.map((piece) => (
+                            <span key={piece.id} className="flex min-w-0 flex-col gap-1.5">
+                              <span className="relative block aspect-square overflow-hidden rounded-lg border border-border bg-foreground/[0.03]">
+                                <GameThumb id={piece.id} eager={false} className="size-full object-cover" fallback={null} />
+                                {piece.owned ? (
+                                  <span className="absolute top-1 right-1 grid size-4 place-items-center rounded-full bg-amethyst text-background">
+                                    <Check aria-hidden className="size-3" />
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="text-[0.6875rem] leading-4 text-muted-foreground">
+                                {piece.name}
+                                {piece.owned ? <span className="sr-only"> (owned)</span> : null}
+                              </span>
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
                       {entry.slug ? null : <span className="text-xs font-medium text-muted-foreground">Default · free</span>}
                     </button>
                     <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
@@ -436,7 +507,8 @@ export function GameShop({ data, onLook, compact = false }: { data: GameShopData
                 ) : (
                   <>
                     {shop.title} · {purchase.category.label}. This costs <Price value={purchase.entry.price} className="text-foreground" />, leaving you{" "}
-                    {coinsText(Math.max(0, balance - purchase.entry.price))}. It’s a permanent unlock: equipping it or switching back is always free.
+                    {coinsText(Math.max(0, balance - purchase.entry.price))}.{" "}
+                    {purchase.entry.set ? `You get ${purchase.entry.set.pieces.filter((piece) => !piece.owned).map((piece) => piece.name).join(", ")}. ` : ""}It’s a permanent unlock: equipping it or switching back is always free.
                   </>
                 )}
               </AlertDialogDescription>

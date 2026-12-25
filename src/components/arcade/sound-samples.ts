@@ -129,6 +129,12 @@ const GAME_VOICES: Record<string, Voices> = {
   "2048": {
     move: [layer("wood-light", 0.15, { rate: 0.8 })],
     merge: [layer("wood-light", 0.22, { rate: 0.95 }), layer("marimba", 0.14, { tuned: true, rate: 0.75, delay: 0.015 })],
+    // Under a big merge, and when the 2048 tile lands.
+    thud: [layer("block-low", 0.2)],
+    // A new biggest tile.
+    perfect: [phrase("marimba-up", 0.13)],
+    // The full board locking up.
+    place: [layer("block-low", 0.13)],
   },
   // Real munching, and a hiss when it ends.
   snake: {

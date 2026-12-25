@@ -19,9 +19,9 @@ import { filterLibrary, type LibraryEntry, type LibrarySearch } from "@/lib/prog
 import { cn } from "@/lib/utils";
 
 const DENSITY_GRID: Record<LibraryDensity, string> = {
-  comfortable: "grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
-  compact: "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8",
-  large: "grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 xl:grid-cols-4",
+  comfortable: "cover-grid grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
+  compact: "cover-grid grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8",
+  large: "cover-grid grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 xl:grid-cols-4",
 };
 
 /** Shelf cards are wide rows, so the same densities use fewer columns and set the cover size. */

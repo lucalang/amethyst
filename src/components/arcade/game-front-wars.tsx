@@ -757,10 +757,13 @@ export default function FrontWarsGame({ records }: { records: Record<string, num
   /** Draw once on the next frame (while paused or between matches nothing runs continuously). */
   const requestDraw = useCallback(() => {
     if (drawRequest.current) return;
-    drawRequest.current = requestAnimationFrame(() => {
+    const frame = () => {
       drawRequest.current = 0;
       draw();
-    });
+      // An art style paints a new zoom over a few frames; keep going until it's done.
+      if (rendererRef.current?.pending && phaseRef.current !== "playing") drawRequest.current = requestAnimationFrame(frame);
+    };
+    drawRequest.current = requestAnimationFrame(frame);
   }, [draw]);
 
   useEffect(() => () => cancelAnimationFrame(drawRequest.current), []);

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import { PLAYABLE, type Character, type Gem, type Traits } from "@/lib/who-am-i";
 import { cn } from "@/lib/utils";
 
@@ -141,7 +141,15 @@ export const Portrait = memo(function Portrait({ character, className, label }: 
   const browColor = t.hair === "none" ? "#3a2a2a" : t.hairColor === "silver" ? "#9aa3b5" : hair.shade;
   const id = `wai-${character.id}`;
   return (
-    <svg viewBox="0 0 100 100" className={cn("block size-full", className)} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    // Art styles swap the backdrop (.wai-pt-bg, in the gem's color) for their own and draw the figure in their technique.
+    <svg
+      viewBox="0 0 100 100"
+      className={cn("wai-pt block size-full", className)}
+      style={{ "--gem": gem, "--gem-dark": gemDark } as CSSProperties}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
       <defs>
         <radialGradient id={`${id}-bg`} cx="50%" cy="40%" r="72%">
           <stop offset="0%" stopColor={gem} stopOpacity="0.62" />
@@ -161,10 +169,13 @@ export const Portrait = memo(function Portrait({ character, className, label }: 
         </clipPath>
       </defs>
       <g clipPath={`url(#${id}-frame)`}>
-        <rect width="100" height="100" fill="#140f28" />
-        <rect width="100" height="100" fill={`url(#${id}-bg)`} />
-        {/* Facets */}
-        <path d="M0 66 L24 42 L0 24 Z M100 62 L80 40 L100 20 Z M60 0 L72 12 L84 0 Z" fill={gem} opacity="0.16" />
+        <g className="wai-pt-bg">
+          <rect width="100" height="100" fill="#140f28" />
+          <rect width="100" height="100" fill={`url(#${id}-bg)`} />
+          {/* Facets */}
+          <path d="M0 66 L24 42 L0 24 Z M100 62 L80 40 L100 20 Z M60 0 L72 12 L84 0 Z" fill={gem} opacity="0.16" />
+        </g>
+        <g className="wai-pt-figure">
 
         {/* Long hair falls behind the shoulders */}
         {t.hair === "long" ? <path d="M28 46 Q25 17 50 16 Q75 17 72 46 L78 88 Q50 97 22 88 Z" fill={`url(#${id}-hair)`} /> : null}
@@ -319,8 +330,9 @@ export const Portrait = memo(function Portrait({ character, className, label }: 
           </g>
         ) : null}
 
+        </g>
         {/* Gem badge */}
-        <g transform="translate(14 15)">
+        <g className="wai-pt-gem" transform="translate(14 15)">
           <path d="M0 -10 L9 -1 L0 11 L-9 -1 Z" fill={gem} stroke="#fff" strokeWidth="1.4" strokeLinejoin="round" />
           <path d="M-9 -1 L9 -1 M0 -10 L-3.4 -1 L0 11 L3.4 -1 Z" fill="none" stroke="#fff" strokeOpacity="0.6" strokeWidth="0.8" />
           <path d="M-4.6 -5.2 L-2.2 -7.4" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" />
@@ -336,15 +348,15 @@ export function MysteryPortrait({ className }: { className?: string }) {
     <svg viewBox="0 0 100 100" aria-hidden className={cn("block size-full", className)}>
       <defs>
         <linearGradient id="wai-mystery" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#3a2470" />
-          <stop offset="100%" stopColor="#1a1233" />
+          <stop offset="0%" className="wai-back-hi" stopColor="#3a2470" />
+          <stop offset="100%" className="wai-back-lo" stopColor="#1a1233" />
         </linearGradient>
       </defs>
       <rect width="100" height="100" rx="10" fill="url(#wai-mystery)" />
-      <path d="M0 66 L24 42 L0 24 Z M100 62 L80 40 L100 20 Z" fill="#c084fc" opacity="0.14" />
-      <path d="M12 100 Q15 76 50 73 Q85 76 88 100 Z" fill="#2a2147" />
-      <path d="M31.5 44 Q31.5 25 50 25 Q68.5 25 68.5 44 Q68.5 60 59 66.5 Q50 71.5 41 66.5 Q31.5 60 31.5 44 Z" fill="#2f2552" />
-      <text x="50" y="58" textAnchor="middle" fontSize="30" fontWeight="800" fill="#e2d4ff" fontFamily="ui-sans-serif, system-ui">?</text>
+      <path d="M0 66 L24 42 L0 24 Z M100 62 L80 40 L100 20 Z" className="wai-back-facet" fill="#c084fc" opacity="0.14" />
+      <path d="M12 100 Q15 76 50 73 Q85 76 88 100 Z" className="wai-back-body" fill="#2a2147" />
+      <path d="M31.5 44 Q31.5 25 50 25 Q68.5 25 68.5 44 Q68.5 60 59 66.5 Q50 71.5 41 66.5 Q31.5 60 31.5 44 Z" className="wai-back-head" fill="#2f2552" />
+      <text x="50" y="58" textAnchor="middle" fontSize="30" fontWeight="800" className="wai-back-mark" fill="#e2d4ff" fontFamily="ui-sans-serif, system-ui">?</text>
     </svg>
   );
 }

@@ -10,6 +10,7 @@ import {
   CardBack,
   PortraitReveal,
   QuestionFlourish,
+  StyleInks,
   TableBackdrop,
   VictoryReveal,
   tableAttributes,
@@ -18,6 +19,7 @@ import {
 import { Portrait } from "./portrait";
 import "./who-am-i.css";
 import "./cosmetics.css";
+import "./styles.css";
 
 /**
  * Who Am I?'s shop preview: a small table built from the game's own classes. A question is asked (question
@@ -72,6 +74,7 @@ export function WhoAmIPreview({
         {...tableAttributes(look)}
       >
         <TableBackdrop kind={look.table} />
+        <StyleInks kind={look.style} />
         <div aria-hidden className="grid grid-cols-2 gap-2">
           <div
             className={cn(
@@ -132,6 +135,7 @@ export function WhoAmIPreview({
           <section
             key={`ask-${loop}`}
             aria-hidden
+            data-tone="accent"
             className="wai-stage rounded-xl border border-amethyst/60 bg-amethyst/[0.08] p-2.5"
           >
             <div className="mb-1.5 flex items-center gap-1.5">

@@ -23,11 +23,12 @@ import {
 } from "@/lib/who-am-i";
 import { cn } from "@/lib/utils";
 import { useArcade } from "../game-shell";
-import { CardBack, QuestionFlourish, TableBackdrop, tableAttributes, whoAmILook, type WhoAmILook } from "./look";
+import { CardBack, QuestionFlourish, StyleInks, TableBackdrop, tableAttributes, whoAmILook, type WhoAmILook } from "./look";
 import { Portrait } from "./portrait";
 import { QuestionPicker } from "./question-picker";
 import "./who-am-i.css";
 import "./cosmetics.css";
+import "./styles.css";
 
 /** What the table shows, whether the opponent is the bot or a Wager rival. */
 export type TableView = {
@@ -267,6 +268,7 @@ export function WhoAmITable({ view, actions, storageKey, banner, footer }: {
   return (
     <div className={cn("wai-table grid gap-3 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start", fx && "wai-fx", effects === "full" && "wai-fx-full")} {...tableAttributes(look)}>
       <TableBackdrop kind={look.table} />
+      <StyleInks kind={look.style} />
       <p aria-live="polite" className="sr-only">{announce(items.at(-1), view.names)}</p>
 
       {/* Players and the turn stage: on top on phones; a column that stays in view beside the board on desktop */}
@@ -556,6 +558,7 @@ function StageCard({ tone = "plain", label, icon, aside, children, stageKey }: {
     <section
       key={stageKey}
       aria-label={label}
+      data-tone={tone}
       className={cn(
         "wai-stage rounded-xl border p-3 sm:p-4",
         tone === "accent" && "border-amethyst/60 bg-amethyst/[0.08]",

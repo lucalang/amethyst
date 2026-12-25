@@ -1,7 +1,8 @@
 // Photographs every game cosmetic with the real shop preview, for the small cards in cases, Inventory, Index and Season Pass.
 // Every category is cropped to the part its items change, found by comparing them with the default look; effects are
 // caught at the moment they show most. Usage (dev server running, it supplies the stylesheet):
-//   node scripts/cosmetic-thumbs.mjs <out dir> [game or game/category, …] [--sample]   (--sample: three items each)
+//   node scripts/cosmetic-thumbs.mjs <out dir> [game or game/category, …] [--sample]   (--sample: three items each;
+//   ITEMS=slug,slug takes only those)
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -16,13 +17,13 @@ const sample = process.argv.includes("--sample");
 
 /** Categories that only show while something happens. */
 const MOVING = new Set(
-  "snake/effect 2048/merge flutter/trail fruit-slice/juice stacker/perfect gem-chase/collect space-blaster/trail space-blaster/weapon zip/finish patches/effect tango/place tango/finish queens/effect front-wars/attack front-wars/boat blank-atlas/trail the-ascent/growth sumbreak/merge who-am-i/reveal guess-the/guess guess-the/reveal guess-the/celebration".split(" "),
+  "snake/effect sudoku/finish 2048/merge flutter/trail fruit-slice/juice stacker/perfect gem-chase/collect space-blaster/trail space-blaster/weapon zip/finish patches/effect tango/place tango/finish queens/effect front-wars/attack front-wars/boat blank-atlas/trail the-ascent/growth sumbreak/merge who-am-i/reveal guess-the/guess guess-the/reveal guess-the/celebration".split(" "),
 );
 /** How much of the scene's height a card shows; everything else shows all of it. */
 const ZOOM = {
-  "snake/skin": 0.8, "snake/effect": 0.6, "2048/tiles": 0.78, "2048/font": 0.52, "2048/merge": 0.5, "flutter/character": 0.3, "flutter/trail": 0.42, "flutter/obstacle": 0.6,
-  "sudoku/font": 0.36, "sudoku/grid": 0.5, "sudoku/highlight": 0.6, "sudoku/theme": 0.6, "sudoku/style": 0.6, "fruit-slice/blade": 0.5, "fruit-slice/skin": 0.55, "fruit-slice/juice": 0.45, "fruit-slice/style": 0.7,
-  "stacker/blocks": 0.6, "stacker/perfect": 0.75, "gem-chase/gem": 0.34, "gem-chase/collect": 0.4, "gem-chase/shades": 0.36, "gem-chase/style": 0.7, "space-blaster/hull": 0.34, "space-blaster/trail": 0.42, "space-blaster/weapon": 0.36,
+  "snake/skin": 0.8, "snake/effect": 0.6, "2048/tiles": 0.78, "2048/font": 0.52, "2048/merge": 0.5, "flutter/character": 0.35, "flutter/trail": 0.32, "flutter/obstacle": 0.42,
+  "sudoku/font": 0.36, "sudoku/grid": 0.44, "sudoku/highlight": 0.72, "sudoku/theme": 1, "sudoku/style": 0.75, "sudoku/finish": 0.62, "fruit-slice/blade": 0.5, "fruit-slice/skin": 0.55, "fruit-slice/juice": 0.45, "fruit-slice/style": 0.7,
+  "stacker/blocks": 0.6, "stacker/perfect": 0.75, "gem-chase/gem": 0.34, "gem-chase/collect": 0.4, "gem-chase/shades": 0.36, "space-blaster/hull": 0.34, "space-blaster/trail": 0.42, "space-blaster/weapon": 0.36,
   "zip/marker": 0.42, "zip/finish": 0.8, "tango/finish": 0.8, "zip/path": 0.7, "patches/badge": 0.5, "patches/fill": 0.75, "patches/effect": 0.7, "tango/icons": 0.52, "tango/place": 0.5, "queens/crown": 0.42, "queens/effect": 0.6,
   "paper-trails/piece": 0.45, "paper-trails/pattern": 0.55, "paper-trails/trail": 0.55, "front-wars/pattern": 0.55, "front-wars/building": 0.35, "front-wars/attack": 0.5, "front-wars/boat": 0.3,
   "blank-atlas/lantern": 0.32, "blank-atlas/trail": 0.34, "blank-atlas/marker": 0.45, "the-ascent/stalk": 0.6, "the-ascent/climber": 0.36, "the-ascent/growth": 0.55, "the-ascent/garden": 0.45,
@@ -32,6 +33,7 @@ const ZOOM = {
 const LOOK = { skip: 0, step: 300, frames: 22 };
 const TIMING = {
   "2048/merge": { skip: 1700, step: 67, frames: 11 },
+  "sudoku/finish": { skip: 300, step: 120, frames: 14 },
   "zip/finish": { solved: true, step: 200, frames: 12 },
   "tango/finish": { solved: true, step: 200, frames: 12 },
   "patches/effect": { solved: true, step: 200, frames: 12 },
@@ -250,8 +252,11 @@ try {
             const at = spots.reduce((top, spot, i) => (spot.score > spots[top].score ? i : top), 0);
             return { at, spot: spots[at] };
           };
-          const shared = moving ? null : await locate([1, 4, 7].map((i) => items[i % items.length]));
-          for (const item of sample ? items.slice(2, 5) : items) {
+          // An art style that shows the whole board is centered: a new frame would pull the crop to one side.
+          const whole = category === "style" && !(key in ZOOM);
+          const middle = { at: 0, spot: { x: (width - size) / 2, y: (height - size) / 2 } };
+          const shared = moving ? null : whole ? middle : await locate([1, 4, 7].map((i) => items[i % items.length]));
+          for (const item of sample ? items.slice(2, 5) : items.filter((one) => !process.env.ITEMS || process.env.ITEMS.split(",").some((slug) => JSON.stringify(one).includes(`"${slug}"`)))) {
             const { at, spot } = shared ?? (await locate([item]));
             await show(item.slug);
             // The same steps as while comparing, so it is the same moment.

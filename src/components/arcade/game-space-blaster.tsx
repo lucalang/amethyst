@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent
 import { Bot, ChevronsUp, Crosshair, Flame, Gauge, Hexagon, Layers, Pause, Play, Rocket, Shield, Wrench, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MotionLevel } from "@/lib/preferences";
+import { blit } from "./canvas-blit";
 import { fitWorld, observeCanvas, startLoop, withAlpha, type CanvasSize } from "./engine";
 import { GAME_PALETTES } from "./palettes";
 import { formatDuration } from "@/lib/arcade";
@@ -11,7 +12,8 @@ import { useArcadeRun } from "./coin-reward";
 import { EndScreen } from "./end-screen";
 import { focusQuietly, GameOverlay, GameShell, Stat, useArcade, useAway, useGameAchievementTracking, useGameKeys, useRecords } from "./game-shell";
 import type { SoundName } from "./sound";
-import { applyArtStyle, blasterTheme, drawBossBody, drawLaser, drawShipBody, flameColor, glow, paintNebula, type BlasterTheme } from "./space-blaster-look";
+import { ENRAGED, blasterTheme, drawBossBody, drawLaser, drawShipBody, flameColor, glow, paintNebula, warmUp, type BlasterTheme } from "./space-blaster-look";
+import type { BlasterWorld } from "./space-blaster-worlds";
 import "./minigames.css";
 
 /**
@@ -1040,14 +1042,18 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
   /* ---------- drawing ---------- */
 
   function drawBackground(c: CanvasRenderingContext2D, now: number, animate: boolean) {
-    const sector = hooks.live().theme.sector;
+    const { sector, world, accent } = hooks.live().theme;
+    if (world) {
+      world.back(c, WIDTH, HEIGHT, scroll, accent, now, animate);
+      return;
+    }
     if (sector !== nebulaKey) {
       nebulaKey = sector;
       nebula = paintNebula(sector, WIDTH, HEIGHT);
     }
     const offset = (scroll * 0.12) % HEIGHT;
-    c.drawImage(nebula, 0, offset - HEIGHT, WIDTH, HEIGHT);
-    c.drawImage(nebula, 0, offset, WIDTH, HEIGHT);
+    blit(c, nebula, 0, offset - HEIGHT, WIDTH, HEIGHT);
+    blit(c, nebula, 0, offset, WIDTH, HEIGHT);
     const streak = animate ? warp * 30 : 0;
     for (const star of stars) {
       const y = (star.y + scroll * star.z) % HEIGHT;
@@ -1167,7 +1173,37 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     c.restore();
   }
 
-  function drawDiver(c: CanvasRenderingContext2D, e: Enemy, now: number) {
+  function placed(c: CanvasRenderingContext2D, x: number, y: number, paint: () => void) {
+    c.save();
+    c.translate(x, y);
+    paint();
+    c.restore();
+  }
+
+  /** The same enemies, drawn by the equipped art style or world. */
+  function drawWorldEnemy(c: CanvasRenderingContext2D, world: BlasterWorld, e: Enemy, now: number) {
+    const flash = e.flash > 0;
+    if (e.kind === "diver") {
+      if (!world.aim) drawAim(c, e, now);
+      else if (e.mode === 1) world.aim(c, e.x, e.y, e.aimX, e.aimY, now);
+    }
+    placed(c, e.x, e.y, () => {
+      if (e.kind === "rock") world.rock(c, { r: e.r, angle: e.angle, molten: e.molten, seed: Math.min(0.999, Math.max(0, (e.shape[0] - 0.78) / 0.27)) }, flash, now);
+      else if (e.kind === "diver") {
+        if (e.mode === 2) c.rotate(Math.atan2(e.vy, e.vx) - Math.PI / 2);
+        world.diver(c, e.mode !== 0, flash, now);
+      } else if (e.kind === "boss") world.boss(c, e.hp < e.maxHp * 0.5 ? ENRAGED : hooks.live().theme.sector.core, flash, now);
+      else world[e.kind](c, flash, now);
+    });
+    if (e.kind === "gunship" && e.hp < e.maxHp) (world.bar ?? healthBar)(c, e.x - 24, e.y - 34, 48, e.hp / e.maxHp, "#ffb347");
+  }
+
+  function drawEnemyShots(c: CanvasRenderingContext2D, world: BlasterWorld, now: number) {
+    for (const s of enemyShots) placed(c, s.x, s.y, () => world.enemyShot(c, s.r, s.color, now));
+  }
+
+  /** The dashed line a diver shows before it dives. */
+  function drawAim(c: CanvasRenderingContext2D, e: Enemy, now: number) {
     if (e.mode === 1) {
       const pulse = 0.25 + Math.sin(now / 50) * 0.15;
       c.save();
@@ -1181,6 +1217,10 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.stroke();
       c.restore();
     }
+  }
+
+  function drawDiver(c: CanvasRenderingContext2D, e: Enemy, now: number) {
+    drawAim(c, e, now);
     c.save();
     c.translate(e.x, e.y);
     if (e.mode === 2) c.rotate(Math.atan2(e.vy, e.vx) - Math.PI / 2);
@@ -1251,7 +1291,7 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
   function drawBoss(c: CanvasRenderingContext2D, e: Enemy, now: number) {
     c.save();
     c.translate(e.x, e.y);
-    drawBossBody(c, hooks.live().theme.sector, e.hp < e.maxHp * 0.5, e.flash > 0, now, hooks.live().theme.style);
+    drawBossBody(c, hooks.live().theme.sector, e.hp < e.maxHp * 0.5, e.flash > 0, now);
     c.restore();
   }
 
@@ -1267,11 +1307,20 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     const theme = hooks.live().theme;
     c.save();
     c.translate(ship.x, ship.y);
-    drawShipBody(c, theme, ship.bank, flameColor(theme.trail, ship.overdrive > 0, now), now, animate, blink ? 0.35 : 1);
+    const flame = flameColor(theme.trail, ship.overdrive > 0, now);
+    if (theme.world) {
+      c.globalAlpha = blink ? 0.35 : 1;
+      theme.world.ship(c, theme.hull, flame, ship.bank, now, animate);
+    } else drawShipBody(c, theme, ship.bank, flame, now, animate, blink ? 0.35 : 1);
     c.restore();
     c.globalAlpha = 1;
 
     for (const d of dronePositions(now)) {
+      if (theme.world) {
+        const world = theme.world;
+        placed(c, d.x, d.y, () => world.drone(c, now));
+        continue;
+      }
       c.globalCompositeOperation = "lighter";
       glow(c, d.x, d.y, 14, "#b6ff5c", 0.5);
       c.globalCompositeOperation = "source-over";
@@ -1289,7 +1338,8 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.stroke();
     }
 
-    if (ship.shield) {
+    if (ship.shield && theme.world?.shield) placed(c, ship.x, ship.y, () => theme.world?.shield?.(c, now, animate));
+    else if (ship.shield) {
       const pulse = animate ? Math.sin(now / 180) * 0.1 : 0;
       c.globalCompositeOperation = "lighter";
       glow(c, ship.x, ship.y, 34, "#8fe9ff", 0.18 + pulse * 0.5);
@@ -1303,6 +1353,11 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
 
   function drawParticles(c: CanvasRenderingContext2D, additive: boolean) {
+    const paint = hooks.live().theme.world?.particle;
+    if (paint) {
+      for (const p of particles) paint(c, p, !additive);
+      return;
+    }
     for (const p of particles) {
       const t = p.life / p.max;
       if (!additive) {
@@ -1341,19 +1396,22 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
 
   function drawHud(c: CanvasRenderingContext2D, now: number) {
+    // On a bright field everything that is normally white is written in the style's dark ink.
+    const ink = hooks.live().theme.world?.ink;
+    const faint = ink ? withAlpha(ink, 0.18) : "rgb(255 255 255 / 0.12)";
     c.textBaseline = "middle";
     c.textAlign = "center";
     c.font = "800 24px ui-sans-serif, system-ui, sans-serif";
-    c.fillStyle = "rgb(0 0 0 / 0.4)";
+    c.fillStyle = ink ? "rgb(0 0 0 / 0)" : "rgb(0 0 0 / 0.4)";
     c.fillText(String(score), WIDTH / 2 + 1, 30);
-    c.fillStyle = "#ffffff";
+    c.fillStyle = ink ?? "#ffffff";
     c.fillText(String(score), WIDTH / 2, 29);
 
     // Hull cells.
     const cells = maxHull();
     for (let i = 0; i < cells; i += 1) {
       const x = 16 + i * 16;
-      c.fillStyle = i < ship.hull ? (ship.hull === 1 ? "#ff4d6d" : "#ff8aa0") : "rgb(255 255 255 / 0.12)";
+      c.fillStyle = i < ship.hull ? (ship.hull === 1 ? "#ff4d6d" : ink ? "#d8405e" : "#ff8aa0") : faint;
       c.beginPath();
       c.moveTo(x, 22);
       c.lineTo(x + 6, 16);
@@ -1364,14 +1422,15 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
     if (levels.shield > 0) {
       const x = 22 + cells * 16;
-      c.strokeStyle = ship.shield ? "#8fe9ff" : "rgb(143 233 255 / 0.25)";
+      const shieldColor = ink ? "#2f8fb8" : "#8fe9ff";
+      c.strokeStyle = ship.shield ? shieldColor : withAlpha(shieldColor, 0.25);
       c.lineWidth = 2;
       c.beginPath();
       c.arc(x, 22, 6, 0, Math.PI * 2);
       c.stroke();
       if (!ship.shield) {
         const frac = 1 - Math.max(0, ship.shieldIn) / SHIELD_RECHARGE[levels.shield];
-        c.strokeStyle = "#8fe9ff";
+        c.strokeStyle = shieldColor;
         c.beginPath();
         c.arc(x, 22, 6, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
         c.stroke();
@@ -1381,17 +1440,17 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     // Wave and progress.
     c.textAlign = "right";
     c.font = "700 12px ui-sans-serif, system-ui, sans-serif";
-    c.fillStyle = withAlpha(colors.muted, 1);
+    c.fillStyle = ink ?? withAlpha(colors.muted, 1);
     c.fillText(isBossWave() ? `WAVE ${wave} · BOSS` : `WAVE ${wave}`, WIDTH - 14, 18);
     const progress = waveState === "intro" ? 0 : waveState === "spawning" ? 1 - budget / totalBudget : 1;
-    c.fillStyle = "rgb(255 255 255 / 0.12)";
+    c.fillStyle = faint;
     c.fillRect(WIDTH - 94, 27, 80, 3);
     c.fillStyle = colors.accent;
     c.fillRect(WIDTH - 94, 27, 80 * progress, 3);
 
     if (ship.overdrive > 0) {
       c.textAlign = "left";
-      c.fillStyle = PICKUPS.overdrive.color;
+      c.fillStyle = ink ? "#a86a00" : PICKUPS.overdrive.color;
       c.fillText(`OVERDRIVE ${ship.overdrive.toFixed(1)}s`, 14, 44);
     }
 
@@ -1399,7 +1458,7 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (boss) {
       c.textAlign = "center";
       c.font = "800 11px ui-sans-serif, system-ui, sans-serif";
-      c.fillStyle = "#ffb3c8";
+      c.fillStyle = ink ?? "#ffb3c8";
       c.fillText("MOTHERSHIP", WIDTH / 2, 52);
       healthBar(c, WIDTH / 2 - 130, 60, 260, boss.hp / boss.maxHp, boss.hp < boss.maxHp * 0.5 ? "#ff4d6d" : "#ff7ad9");
     }
@@ -1413,17 +1472,52 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
         c.fillRect(0, HEIGHT / 2 - 110, WIDTH, 70);
       }
       c.font = "900 38px ui-sans-serif, system-ui, sans-serif";
-      c.fillStyle = withAlpha(banner.warn ? "#ff4d6d" : colors.accent, a);
+      c.fillStyle = withAlpha(banner.warn ? (ink ? "#c81e40" : "#ff4d6d") : (ink ?? colors.accent), a);
       c.fillText(banner.title, WIDTH / 2, HEIGHT / 2 - 80);
       c.font = "600 14px ui-sans-serif, system-ui, sans-serif";
-      c.fillStyle = withAlpha("#eaf6ff", a * 0.85);
+      c.fillStyle = withAlpha(ink ?? "#eaf6ff", a * 0.85);
       c.fillText(banner.sub, WIDTH / 2, HEIGHT / 2 - 50);
     }
   }
 
+  /* ---------- preparing pictures ---------- */
+
+  let prepared = "";
+  let jobs: ReturnType<typeof warmUp> = [];
+  let waiting = 0;
+  const later = typeof requestIdleCallback === "function";
+
+  function prepare() {
+    const { theme } = hooks.live();
+    const scale = fitWorld(size, WIDTH, HEIGHT).scale * size.dpr;
+    const key = `${theme.key}|${scale}`;
+    if (key === prepared || size.width < 2) return;
+    prepared = key;
+    jobs = warmUp(theme);
+    if (jobs.length && !waiting) waiting = queue();
+  }
+
+  const queue = () => (later ? requestIdleCallback(warm, { timeout: 400 }) : window.setTimeout(() => warm(), 30));
+
+  function warm(idle?: IdleDeadline) {
+    waiting = 0;
+    if (!ctx) return;
+    const end = performance.now() + Math.min(12, idle?.timeRemaining() || 4);
+    const scale = fitWorld(size, WIDTH, HEIGHT).scale * size.dpr;
+    ctx.save();
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const c = hooks.live().theme.world?.begin?.(ctx) ?? ctx;
+    do jobs.shift()?.(c);
+    while (jobs.length && performance.now() < end);
+    ctx.restore();
+    if (jobs.length) waiting = queue();
+  }
+
   function draw() {
     if (!ctx) return;
-    const c = ctx;
+    prepare();
+    let c = ctx;
+    const { world } = hooks.live().theme;
     const effects = fx();
     const animate = effects !== "off";
     const now = performance.now();
@@ -1443,12 +1537,17 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     c.save();
     if (shakeSize > 0) c.translate(rand(-1, 1) * shakeSize, rand(-1, 1) * shakeSize);
 
+    c = world?.begin?.(ctx) ?? ctx;
     drawBackground(c, now, animate);
     drawParticles(c, false);
 
     for (const p of pickups) {
       const info = PICKUPS[p.kind];
       const bob = animate ? Math.sin(p.age * 6) * 2 : 0;
+      if (world?.pickup) {
+        placed(c, p.x, p.y + bob, () => world.pickup?.(c, info.color, p.kind === "repair"));
+        continue;
+      }
       c.globalCompositeOperation = "lighter";
       glow(c, p.x, p.y + bob, 22, info.color, 0.6);
       c.globalCompositeOperation = "source-over";
@@ -1467,17 +1566,22 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
 
     for (const e of enemies) {
-      if (e.kind === "rock") drawRock(c, e, now);
+      if (world) drawWorldEnemy(c, world, e, now);
+      else if (e.kind === "rock") drawRock(c, e, now);
       else if (e.kind === "raider") drawRaider(c, e);
       else if (e.kind === "diver") drawDiver(c, e, now);
       else if (e.kind === "gunship") drawGunship(c, e);
       else drawBoss(c, e, now);
     }
 
-    c.globalCompositeOperation = "lighter";
     const laser = shotColor();
     const weapon = hooks.live().theme.weapon;
-    for (const s of shots) {
+    if (world) {
+      for (const s of shots) placed(c, s.x, s.y, () => world.shot(c, s.drone ? "#b6ff5c" : laser, s.drone ? "#ffffff" : weapon.core, s.drone ? 10 : weapon.length, s.drone));
+      if (!world.particle) drawEnemyShots(c, world, now);
+    }
+    c.globalCompositeOperation = "lighter";
+    for (const s of world ? [] : shots) {
       if (s.drone) {
         glow(c, s.x, s.y, 6, "#b6ff5c", 0.9, 16);
         c.fillStyle = "#ffffff";
@@ -1486,15 +1590,21 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.globalCompositeOperation = "lighter";
     }
     for (const m of missiles) {
+      if (world?.missile) continue;
       glow(c, m.x, m.y, 10, "#ff8a5c", 0.9);
     }
-    for (const s of enemyShots) {
+    for (const s of world ? [] : enemyShots) {
       glow(c, s.x, s.y, s.r * 3, s.color, 0.85);
     }
     c.globalCompositeOperation = "source-over";
     for (const m of missiles) {
       c.save();
       c.translate(m.x, m.y);
+      if (world?.missile) {
+        world.missile(c, Math.atan2(m.vy, m.vx));
+        c.restore();
+        continue;
+      }
       c.rotate(Math.atan2(m.vy, m.vx));
       c.fillStyle = "#e8ecff";
       c.fillRect(-6, -2, 10, 4);
@@ -1503,7 +1613,7 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.restore();
     }
     c.fillStyle = "#ffffff";
-    for (const s of enemyShots) {
+    for (const s of world ? [] : enemyShots) {
       c.beginPath();
       c.arc(s.x, s.y, s.r * 0.55, 0, Math.PI * 2);
       c.fill();
@@ -1511,19 +1621,29 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
 
     if (phase !== "dying" && phase !== "over") drawShip(c, now, animate);
 
-    c.globalCompositeOperation = "lighter";
+    c.globalCompositeOperation = world?.particle ? "source-over" : "lighter";
     drawParticles(c, true);
     c.globalCompositeOperation = "source-over";
+    // Painted explosions are solid, so enemy fire comes after them and is never hidden.
+    if (world?.particle) drawEnemyShots(c, world, now);
+    c = ctx;
+    world?.over(c, WIDTH, HEIGHT, now, animate);
 
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.font = "800 14px ui-sans-serif, system-ui, sans-serif";
     for (const p of popups) {
+      if (world) {
+        // Some of them are bright, so the text gets a dark edge.
+        c.strokeStyle = withAlpha("#0b1020", Math.min(1, p.life * 2) * 0.85);
+        c.lineWidth = 3.5;
+        c.lineJoin = "round";
+        c.strokeText(p.text, p.x, p.y);
+      }
       c.fillStyle = withAlpha(p.color, Math.min(1, p.life * 2));
       c.fillText(p.text, p.x, p.y);
     }
     c.restore();
-    applyArtStyle(c, hooks.live().theme.style, now, animate);
 
     // Screen-space layers: damage vignette, HUD, countdown.
     const danger = ship.hull === 1 && phase === "playing" ? 0.25 + (animate ? Math.sin(now / 220) * 0.12 : 0) : 0;
@@ -1536,8 +1656,8 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.fillRect(0, 0, WIDTH, HEIGHT);
     }
     const shade = c.createLinearGradient(0, 0, 0, 70);
-    shade.addColorStop(0, "rgb(3 5 18 / 0.7)");
-    shade.addColorStop(1, "rgb(3 5 18 / 0)");
+    shade.addColorStop(0, world?.ink ? "rgb(255 250 238 / 0.85)" : "rgb(3 5 18 / 0.7)");
+    shade.addColorStop(1, world?.ink ? "rgb(255 250 238 / 0)" : "rgb(3 5 18 / 0)");
     c.fillStyle = shade;
     c.fillRect(0, 0, WIDTH, 70);
     drawHud(c, now);
@@ -1545,7 +1665,7 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (phase === "countdown") {
       c.textAlign = "center";
       c.font = "900 96px ui-sans-serif, system-ui, sans-serif";
-      c.fillStyle = "#ffffff";
+      c.fillStyle = world?.ink ?? "#ffffff";
       c.fillText(String(Math.ceil(countdown / COUNT_STEPS)), WIDTH / 2, HEIGHT / 2 - 40);
     }
     if ((phase === "dying" || phase === "over") && animate) {
@@ -1618,6 +1738,7 @@ function createBlaster(canvas: HTMLCanvasElement, hooks: Hooks) {
     destroy() {
       stopLoop();
       stopResize();
+      if (waiting) (later ? cancelIdleCallback : clearTimeout)(waiting);
     },
   };
 }

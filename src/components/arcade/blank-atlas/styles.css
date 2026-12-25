@@ -1,0 +1,567 @@
+/* The Descent's art styles: everything around the redrawn pictures. pens.ts draws the scenery, lanterns and markers in
+   each technique and paints the page textures used here (`--ink-ground`, `--ink-panel`, `--ink-mist`, `--ink-weave`);
+   this sheet does the page, the fog, the trails, the lettering and the panels. Each style sets a few colours:
+   `--ink` for text on the page, `--halo` behind it, `--p-*` for panels. */
+
+.dv[data-style] {
+  --serif: Georgia, "Times New Roman", serif;
+  /* Panels: background, text, quieter text, lines and what is typed into. */
+  --p-bg: #20140c;
+  --p-ink: #f2e4c4;
+  --p-soft: #cbb58c;
+  --p-line: #9a7444;
+  --p-field: #120b06;
+  --p-go: #e6d3aa;
+  --p-go-ink: #2a1709;
+  --p-alert: #f0a884;
+  --go-edge: transparent;
+}
+
+/* The pictures come finished: no live filters, no masks over the moving layers. */
+.dv[data-style] :is(.dw-world, .dw-far) .dw-scene {
+  filter: none;
+  mask-image: none;
+}
+.dv[data-style] .dw-walls {
+  mask-image: none;
+}
+.dv[data-style] .dw-far .dw-scene {
+  opacity: 0.6;
+}
+.dv[data-style] .dw-light {
+  display: none;
+}
+.dv[data-style] .dw-flame {
+  filter: none;
+}
+.dv[data-style] .dw-lantern::before {
+  background: radial-gradient(circle, var(--lamp-pool, rgb(255 224 160 / 0.5)), transparent 65%);
+}
+
+/* Mist. The default fog is a drawn sheet; an equipped fog keeps its own shapes and colours. */
+.dv[data-style] .dw:not([data-fog]) :is(.dw-bank, .dw-fore span) {
+  border-radius: 0;
+  background: var(--ink-mist, none) center / 100% 100% no-repeat;
+  filter: none;
+}
+
+.dv[data-style] .dw:not([data-fog]) .dw-bank {
+  opacity: 0.75;
+}
+.dv[data-style] .dw:not([data-fog]) .dw-fore span {
+  opacity: 0.5;
+}
+/* A style's frame lies over everything in the picture. */
+.dv[data-style] .dw-vignette {
+  z-index: 1;
+}
+
+/* Page lettering: captions keep a strip of bare page under them. */
+.dv[data-style] .dw-landmark {
+  border-radius: 2px;
+  padding: 0.05rem 0.4rem;
+  background: color-mix(in srgb, var(--halo) 72%, transparent);
+  color: var(--ink);
+  text-shadow: none;
+}
+.dv[data-style] .dw-landmark[data-zone] {
+  background: none;
+  text-shadow: 0 0 3px var(--halo), 0 0 6px var(--halo), 0 0 10px var(--halo);
+  color: var(--zone, var(--ink));
+}
+.dv[data-style] .dw-gauge span {
+  color: var(--ink);
+  opacity: 0.8;
+}
+.dv[data-style] .dw-mark-text {
+  padding: 0.2rem 0.55rem 0.25rem;
+  background: var(--tag-bg, var(--p-bg));
+  box-shadow: var(--tag-edge, none);
+}
+.dv[data-style] .dw-mark-text strong {
+  color: var(--tag-ink, var(--p-ink));
+  text-shadow: none;
+}
+.dv[data-style] .dw-mark-text span {
+  color: var(--tag-soft, var(--p-soft));
+}
+.dv[data-style] .dw-zone :is(span, strong) {
+  text-shadow: 0 0 6px var(--halo), 0 0 18px var(--halo), 0 0 34px var(--halo);
+}
+.dv[data-style] .dw-zone strong {
+  color: var(--zone, var(--ink));
+}
+.dv[data-style] .dw-zone span {
+  color: var(--ink);
+}
+
+/* Panels and pods share one material. */
+.dv[data-style] :is(.dv-ask, .dv-result, .dv-complete, .dv-pod) {
+  border-radius: 3px;
+  background: var(--ink-panel, none), var(--p-bg);
+  backdrop-filter: none;
+  color: var(--p-ink);
+}
+.dv[data-style] {
+  --dv-paper: var(--p-ink);
+}
+.dv[data-style] .dv-pod {
+  flex-shrink: 0;
+}
+.dv[data-style] .dv-pod strong {
+  white-space: nowrap;
+}
+/* The number on an equipped marker always sits on a clean spot. */
+.dv[data-style] .dw-mark-dot[data-art] b {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
+.dv[data-style]
+  :is(.dv-pod span, .dv-ask-meta, .dv-hint, .dv-total span, .dv-gem, .dv-log-q, .dv-sheet-tier p, .dv-fine, .dv-result[data-dive="miss"] .dv-result-name) {
+  color: var(--p-soft);
+}
+.dv[data-style] :is(.dv-band, .dv-gem strong) {
+  color: var(--p-accent, var(--p-ink));
+}
+.dv[data-style] :is(.dv-result-answer, .dv-result[data-burst] .dv-result-answer) {
+  color: var(--p-ink);
+  text-shadow: none;
+}
+.dv[data-style] .dv-warn {
+  color: var(--p-alert);
+}
+.dv[data-style] .dv-input {
+  border-radius: 2px;
+  border-color: var(--p-line);
+  background: var(--p-field);
+  color: var(--p-ink);
+}
+.dv[data-style] .dv-input::placeholder {
+  color: var(--p-soft);
+}
+.dv[data-style] .dv-input:focus {
+  border-color: var(--p-ink);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--p-line) 45%, transparent);
+}
+.dv[data-style] .dv-go {
+  border-radius: 3px;
+  background: var(--p-go);
+  color: var(--p-go-ink);
+  box-shadow: inset 0 0 0 1px var(--go-edge);
+}
+.dv[data-style] .dv-go:hover {
+  background: color-mix(in oklab, var(--p-go) 85%, white);
+}
+.dv[data-style] .dv-clock {
+  height: 6px;
+  background: color-mix(in oklab, var(--p-ink) 16%, transparent);
+}
+.dv[data-style] .dv-clock span {
+  background: var(--p-ink);
+}
+.dv[data-style] .dv-clock[data-urgent] span {
+  background: #d9263c;
+  box-shadow: none;
+}
+.dv[data-style] .dv-meter i {
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--p-ink) 16%, transparent);
+}
+.dv[data-style] .dv-meter i[data-on] {
+  background: var(--seg);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--p-ink) 60%, transparent);
+}
+.dv[data-style] .dv-log li {
+  border-color: color-mix(in oklab, var(--p-ink) 22%, transparent);
+}
+.dv[data-style] .dv-dots li {
+  background: var(--p-bg);
+  box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 2px var(--p-bg);
+}
+.dv[data-style] .dv-dots li[data-state="now"] {
+  background: var(--p-bg);
+  box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 2px var(--p-ink);
+}
+.dv[data-style] .dv-dots li:not([data-state="now"], [data-state="ahead"], [data-state="miss"]) {
+  background: var(--dv);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.dv[data-style] .dv-dots span {
+  color: var(--ink);
+  font-weight: 600;
+  text-shadow: 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo);
+}
+/* The title page floats over the hall on a sheet of the same material. */
+.dv[data-style] .dv-intro {
+  border-radius: 3px;
+  padding: 1.3rem 1.4rem 1.2rem;
+  background: var(--ink-panel, none), var(--p-bg);
+  color: var(--p-ink);
+}
+.dv[data-style] :is(.dv-title, .dv-tagline, .dv-rules) {
+  color: var(--p-ink);
+  text-shadow: none;
+}
+.dv[data-style] :is(.dv-relaxed, .dv-best) {
+  color: var(--p-soft);
+}
+
+/* Paper panels carry dark lettering: the dive colours are inked a little darker so that they stay readable. */
+.dv:is([data-style="etching"], [data-style="ukiyo-e"]) :is(.dv-result-name, .dv-log-score) {
+  color: color-mix(in oklab, var(--dv) 52%, #1c1206);
+}
+.dv:is([data-style="etching"], [data-style="ukiyo-e"]) .dv-result[data-dive="familiar"] .dv-result-name {
+  color: #4a4a50;
+}
+.dv:is([data-style="etching"], [data-style="ukiyo-e"]) .dv-sheet-tier li {
+  color: color-mix(in oklab, var(--dv) 40%, #1c1206);
+}
+.dv:is([data-style="etching"], [data-style="ukiyo-e"]) .dv-log-num[data-dive="miss"] {
+  background: #b9ac90;
+}
+
+/* ------------------------------------------------------------------------------------------ Copperplate Etching */
+.dv[data-style="etching"] {
+  --ink: #2a1709;
+  --halo: #dcc79c;
+  --zone: #2a1709;
+  --p-bg: #ead9b3;
+  --p-ink: #26140a;
+  --p-soft: #5f4426;
+  --p-line: #7a5630;
+  --p-field: #f4e8ca;
+  --p-go: #2a1709;
+  --p-go-ink: #f1e2bd;
+  --p-alert: #8c2414;
+  --p-accent: #7a3a10;
+  --lamp-pool: rgb(255 246 214 / 0.95);
+  --tag-edge: 0 0 0 1px #2a1709;
+  font-family: var(--serif);
+}
+.dv[data-style="etching"] .dv-stage {
+  background: #b4976c;
+}
+.dv[data-style="etching"] .dw:not([data-fog]) :is(.dw-bank, .dw-fore span) {
+  background: rgb(240 226 190 / 0.75);
+  mask-image: var(--ink-weave), radial-gradient(closest-side, #000 30%, transparent);
+  mask-composite: intersect;
+}
+.dv[data-style="etching"] .dw-dark {
+  background: radial-gradient(80% 60% at 50% var(--cam-at), transparent 40%, rgb(42 20 6 / 0.42));
+}
+.dv[data-style="etching"] .dw-vignette {
+  background: none;
+  box-shadow: inset 0 0 0 9px #e3d0a6, inset 0 0 0 10.5px #2a1709, inset 0 0 0 13px #e3d0a6, inset 0 0 0 13.8px #2a1709;
+}
+.dv[data-style="etching"] .dw-trail {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px #2a1709;
+}
+.dv[data-style="etching"] .dw-mark-dot:not([data-art]) {
+  background: #ead9b3;
+  color: #26140a;
+  border: 3px solid color-mix(in oklab, var(--dv) 82%, #2a1709);
+  box-shadow: 0 0 0 1.2px #2a1709, inset 0 0 0 1.2px #2a1709;
+}
+.dv[data-style="etching"] .dw-landmark {
+  font-family: var(--serif);
+}
+.dv[data-style="etching"] :is(.dv-intro, .dv-ask, .dv-result, .dv-complete) {
+  box-shadow:
+    inset 0 0 0 1.5px #2a1709,
+    inset 0 0 0 5px #ead9b3,
+    inset 0 0 0 5.8px #2a1709,
+    0 18px 30px -14px rgb(40 18 4 / 0.7);
+}
+.dv[data-style="etching"] .dv-pod {
+  box-shadow: inset 0 0 0 1.2px #2a1709, inset 0 0 0 3px #ead9b3, inset 0 0 0 3.6px #2a1709;
+}
+.dv[data-style="etching"] .dv-hud {
+  padding: 1.15rem;
+}
+
+/* ---------------------------------------------------------------------------------------------- Cathedral Glass */
+.dv[data-style="stained-glass"] {
+  --ink: #f4e9cd;
+  --halo: #0b0a16;
+  --zone: #ffd777;
+  --p-bg: #16132a;
+  --p-ink: #f8eed6;
+  --p-soft: #c9bfe0;
+  --p-line: #b98f3a;
+  --p-field: #0b0918;
+  --p-go: linear-gradient(180deg, #ffdf8a, #d99a2a);
+  --p-go-ink: #231204;
+  --p-alert: #ffb08a;
+  --p-accent: #ffd777;
+  --go-edge: #14121a;
+  --lamp-pool: rgb(255 214 120 / 0.55);
+  --tag-edge: 0 0 0 2px #14121a, 0 0 0 2.6px rgb(170 170 200 / 0.5);
+  font-family: var(--serif);
+}
+.dv[data-style="stained-glass"] .dv-go:hover {
+  background: linear-gradient(180deg, #ffe9ae, #e8ad42);
+}
+.dv[data-style="stained-glass"] .dv-stage {
+  background: #14121a;
+}
+.dv[data-style="stained-glass"] .dw-far .dw-scene {
+  opacity: 0.5;
+}
+.dv[data-style="stained-glass"] .dw-dark {
+  background: radial-gradient(75% 55% at 50% var(--cam-at), transparent 35%, rgb(6 4 22 / 0.55));
+}
+.dv[data-style="stained-glass"] .dw-vignette {
+  background: none;
+  box-shadow: inset 0 0 0 7px #14121a, inset 0 0 0 8px rgb(170 170 200 / 0.45), inset 0 0 0 11px #14121a;
+}
+.dv[data-style="stained-glass"] .dw-trail {
+  border-radius: 0;
+  box-shadow: 0 0 0 1.6px #14121a, 0 0 12px color-mix(in oklab, var(--dv) 60%, transparent);
+}
+.dv[data-style="stained-glass"] .dw-mark-dot:not([data-art]) {
+  border: 2px solid #14121a;
+  background: radial-gradient(circle at 40% 35%, color-mix(in oklab, var(--dv) 55%, white), color-mix(in oklab, var(--dv) 80%, #0c0a20));
+  color: #0d0a18;
+  box-shadow: 0 0 0 1px rgb(170 170 200 / 0.6), 0 0 0 2.6px #14121a;
+}
+.dv[data-style="stained-glass"] .dw-mark[data-dive="extraordinary"] .dw-mark-dot:not([data-art]) {
+  background: radial-gradient(circle at 40% 35%, #ffe9a0, #f2a02e 40%, #d01f38 75%);
+}
+.dv[data-style="stained-glass"] :is(.dv-intro, .dv-ask, .dv-result, .dv-complete) {
+  border-radius: 1.7rem 1.7rem 0.3rem 0.3rem;
+  background:
+    var(--ink-panel, none),
+    linear-gradient(180deg, rgb(110 62 170 / 0.45), transparent 5rem),
+    var(--p-bg);
+  box-shadow:
+    0 0 0 3px #14121a,
+    0 0 0 4px rgb(170 170 200 / 0.55),
+    0 0 0 6px #14121a,
+    inset 0 0 0 5px #a83246,
+    inset 0 0 0 7px #14121a,
+    inset 0 0 0 11px #c08a2e,
+    inset 0 0 0 13px #14121a,
+    0 26px 44px -12px rgb(0 0 0 / 0.8);
+  padding: 1.7rem 1.7rem 1.5rem;
+}
+.dv[data-style="stained-glass"] .dv-pod {
+  border-radius: 0.9rem 0.9rem 0.2rem 0.2rem;
+  box-shadow: 0 0 0 2px #14121a, 0 0 0 2.8px rgb(170 170 200 / 0.5), inset 0 0 0 2.5px #2c5cae, inset 0 0 0 4px #14121a;
+  padding: 0.55rem 0.85rem;
+}
+.dv[data-style="stained-glass"] .dv-hud {
+  padding: 1.1rem;
+}
+
+/* --------------------------------------------------------------------------------------- Shadow Puppet Theatre */
+.dv[data-style="shadow-theatre"] {
+  --ink: #3a1007;
+  --halo: #f3c274;
+  --zone: #6e1010;
+  --p-bg: #2b0e08;
+  --p-ink: #ffe2a8;
+  --p-soft: #dba566;
+  --p-line: #c07a34;
+  --p-field: #180603;
+  --p-go: #ffd38a;
+  --p-go-ink: #2b0e08;
+  --p-alert: #ffb27a;
+  --p-accent: #ffc65a;
+  --lamp-pool: rgb(255 248 214 / 0.7);
+  font-family: var(--serif);
+}
+.dv[data-style="shadow-theatre"] .dv-stage {
+  background: #e79c52;
+}
+.dv[data-style="shadow-theatre"] .dw-far .dw-scene {
+  opacity: 0.32;
+}
+/* The lamp hangs behind the cloth, just where the lantern is. */
+.dv[data-style="shadow-theatre"] .dw-dark {
+  background:
+    radial-gradient(60% 42% at 50% var(--cam-at), rgb(255 244 200 / 0.42), transparent 70%),
+    radial-gradient(95% 75% at 50% var(--cam-at), transparent 45%, rgb(66 14 4 / 0.62));
+}
+.dv[data-style="shadow-theatre"] .dv-stage[data-phase="intro"] .dw-dark {
+  opacity: 1;
+}
+/* Velvet drapes and a gilt fringe frame the cloth. */
+.dv[data-style="shadow-theatre"] .dw-vignette {
+  background:
+    radial-gradient(circle at 50% 0, #e9b552 0 2.4px, transparent 3px) 0 13px / 9px 9px repeat-x,
+    linear-gradient(180deg, #2c0408, #7d1420 8px, #5a0d16 13px, #d9a040 13px 15px, transparent 15px),
+    linear-gradient(90deg, #30050a 0, #8c1a26 5px, #4d0a12 10px, #821722 15px, #3a060c 20px, transparent 21px),
+    linear-gradient(270deg, #30050a 0, #8c1a26 5px, #4d0a12 10px, #821722 15px, #3a060c 20px, transparent 21px);
+}
+.dv[data-style="shadow-theatre"] .dv-hud {
+  padding: 1.75rem 1.9rem;
+}
+.dv[data-style="shadow-theatre"] .dw-gauge span {
+  right: 1.8rem;
+}
+.dv[data-style="shadow-theatre"] .dw-landmark[data-side="l"] {
+  left: 2.2rem;
+}
+.dv[data-style="shadow-theatre"] .dw-trail {
+  border-radius: 0;
+  box-shadow: 0 0 0 1.4px #2b0e08;
+}
+.dv[data-style="shadow-theatre"] .dw-mark-dot:not([data-art]) {
+  background: #2b0e08;
+  color: #ffe2a8;
+  border: 3px solid color-mix(in oklab, var(--dv) 88%, #ffd38a);
+  box-shadow: 0 0 0 1.6px #2b0e08;
+}
+.dv[data-style="shadow-theatre"] :is(.dv-intro, .dv-ask, .dv-result, .dv-complete, .dv-pod) {
+  border-radius: 5px;
+  outline: 2px dotted rgb(255 214 140 / 0.65);
+  outline-offset: -7px;
+  box-shadow: 0 16px 26px -10px rgb(50 10 2 / 0.75);
+}
+.dv[data-style="shadow-theatre"] .dv-pod {
+  outline-width: 1.6px;
+  outline-offset: -4px;
+  padding: 0.5rem 0.8rem;
+}
+
+/* -------------------------------------------------------------------------------------------- Cyanotype Plate */
+.dv[data-style="cyanotype"] {
+  --mono: ui-monospace, "Courier New", monospace;
+  --ink: #eaf5f8;
+  --halo: #0a3563;
+  --p-bg: #0b335f;
+  --p-ink: #f0f8f9;
+  --p-soft: #b4d2e2;
+  --p-line: #8fbdd4;
+  --p-field: #06264a;
+  --p-go: #eaf3f2;
+  --p-go-ink: #0a2f58;
+  --p-alert: #ffd9b8;
+  --p-accent: #d8f0f4;
+  --lamp-pool: rgb(238 248 250 / 0.42);
+  --tag-edge: 0 0 0 1px rgb(234 245 248 / 0.75);
+}
+.dv[data-style="cyanotype"] .dv-stage {
+  background: #123f70;
+}
+.dv[data-style="cyanotype"] .dw:not([data-fog]) :is(.dw-bank, .dw-fore span) {
+  background: radial-gradient(closest-side, rgb(224 240 246 / 0.34), rgb(224 240 246 / 0.12) 60%, transparent);
+}
+.dv[data-style="cyanotype"] .dw-far .dw-scene {
+  opacity: 0.5;
+}
+.dv[data-style="cyanotype"] .dw-dark {
+  background: radial-gradient(80% 60% at 50% var(--cam-at), transparent 40%, rgb(3 18 42 / 0.5));
+}
+/* The brushed edge of the sensitised paper. */
+.dv[data-style="cyanotype"] .dw-vignette {
+  background: none;
+  box-shadow: inset 0 0 0 10px #eef1ea, inset 0 0 6px 13px rgb(238 241 234 / 0.55), inset 0 0 22px 14px rgb(4 26 56 / 0.55);
+}
+.dv[data-style="cyanotype"] .dv-hud {
+  padding: 1.4rem;
+}
+.dv[data-style="cyanotype"] :is(.dw-landmark, .dw-gauge span, .dv-ask-meta, .dv-pod, .dv-hint, .dw-mark-text span, .dv-dots span) {
+  font-family: var(--mono);
+  font-style: normal;
+}
+.dv[data-style="cyanotype"] .dw-landmark:not([data-zone]) {
+  font-size: 0.8125rem;
+}
+.dv[data-style="cyanotype"] .dw-trail {
+  box-shadow: 0 0 0 1px rgb(234 245 248 / 0.8);
+}
+.dv[data-style="cyanotype"] .dw-mark-dot:not([data-art]) {
+  background: #0b335f;
+  box-shadow: 0 0 0 1.4px #eaf5f8;
+}
+.dv[data-style="cyanotype"] :is(.dv-intro, .dv-ask, .dv-result, .dv-complete) {
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 7px #eef1ea, inset 0 0 5px 9px rgb(238 241 234 / 0.4), 0 20px 34px -14px rgb(0 10 30 / 0.85);
+  padding: 1.5rem;
+}
+.dv[data-style="cyanotype"] .dv-pod {
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 3px #eef1ea, inset 0 0 3px 4px rgb(238 241 234 / 0.35);
+  padding: 0.5rem 0.8rem;
+}
+
+/* ------------------------------------------------------------------------------------------- Ukiyo-e Woodblock */
+.dv[data-style="ukiyo-e"] {
+  --ink: #1b2036;
+  --halo: #e6dbbb;
+  --zone: #a32c22;
+  --p-bg: #efe4c6;
+  --p-ink: #1b2036;
+  --p-soft: #57506a;
+  --p-line: #45425a;
+  --p-field: #faf3dd;
+  --p-go: #b23a2a;
+  --p-go-ink: #fdf4dc;
+  --p-alert: #a32c22;
+  --p-accent: #a32c22;
+  --go-edge: #1b2036;
+  --lamp-pool: rgb(255 240 190 / 0.9);
+  --tag-edge: 0 0 0 1.4px #1b2036;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+.dv[data-style="ukiyo-e"] .dv-stage {
+  background: #c9bcb4;
+}
+.dv[data-style="ukiyo-e"] .dw-far .dw-scene {
+  opacity: 0.62;
+}
+.dv[data-style="ukiyo-e"] .dw-dark {
+  background: linear-gradient(180deg, rgb(24 40 84 / 0.62), transparent 24%, transparent 82%, rgb(24 32 66 / 0.5));
+}
+.dv[data-style="ukiyo-e"] .dv-stage[data-phase="intro"] .dw-dark {
+  opacity: 1;
+}
+.dv[data-style="ukiyo-e"] .dw-vignette {
+  background: none;
+  box-shadow: inset 0 0 0 8px #efe4c6, inset 0 0 0 10px #1b2036;
+}
+.dv[data-style="ukiyo-e"] .dv-hud {
+  padding: 1.15rem;
+}
+.dv[data-style="ukiyo-e"] .dw-trail {
+  border-radius: 0;
+  box-shadow: 0 0 0 1.5px #1b2036;
+}
+.dv[data-style="ukiyo-e"] .dw-mark-dot:not([data-art]) {
+  border: 2.5px solid #1b2036;
+  background: color-mix(in oklab, var(--dv) 78%, #efe4c6);
+  color: #14182b;
+  box-shadow: 0 0 0 2px #efe4c6;
+}
+.dv[data-style="ukiyo-e"] .dw-mark[data-dive="extraordinary"] .dw-mark-dot:not([data-art]) {
+  background: linear-gradient(180deg, #f2c14e 45%, #d8322e 55%);
+}
+.dv[data-style="ukiyo-e"] :is(.dv-intro, .dv-ask, .dv-result, .dv-complete) {
+  border-radius: 1px;
+  background:
+    linear-gradient(180deg, #2f4f86, rgb(90 122 160 / 0.6) 0.9rem, transparent 2.6rem) 0 0 / 100% 2.6rem no-repeat,
+    var(--ink-panel, none),
+    var(--p-bg);
+  box-shadow: inset 0 0 0 2px #1b2036, 0 0 0 5px #efe4c6, 0 0 0 6.5px #1b2036, 0 20px 30px -10px rgb(20 20 40 / 0.6);
+  padding-top: 2rem;
+}
+.dv[data-style="ukiyo-e"] .dv-pod {
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1.6px #1b2036, 0 0 0 2.5px #efe4c6, 0 0 0 3.6px #1b2036;
+}
+
+@media (max-width: 640px) {
+  .dv[data-style] .dv-hud {
+    padding: 0.9rem;
+  }
+  .dv[data-style="shadow-theatre"] .dv-hud {
+    padding: 1.5rem 1.5rem 0;
+  }
+}

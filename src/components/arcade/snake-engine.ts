@@ -7,6 +7,7 @@ import { mix, observeCanvas, startLoop, withAlpha, type CanvasSize } from "./eng
 import {
   FRUIT_COLORS,
   INK,
+  isPainted,
   PAIR_HUES,
   drawBrick,
   drawCrate,
@@ -22,7 +23,10 @@ import {
   drawTarget,
   setSnakeArtStyle,
 } from "./snake-art";
-import { eatLife, drawEatEffect, paintGround, paintRim, paintSnakeBody, paintSnakeHead, snakeColors, type Point, type Seg, type SnakePath, type SnakeTheme } from "./snake-look";
+import { paintRocks, paintWalls } from "./snake-court";
+import { boardPad, mapStone, eatLife, drawEatEffect, paintGround, paintRim, paintSnakeBody, paintSnakeHead, snakeColors, type Point, type Seg, type SnakePath, type SnakeTheme } from "./snake-look";
+import { beginCrisp, dotScreen, endCrisp, pixelDanger, pixelLight, pixelShade, pixelText } from "./snake-pixel";
+import { DOTS } from "./snake-pixel-art";
 import type { SoundName } from "./sound";
 
 export const START_LENGTH = 3;
@@ -237,7 +241,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
   const screen = canvas.getContext("2d");
   // Drawing goes to the screen, or to a low-resolution buffer for the pixel art style.
   let ctx = screen as CanvasRenderingContext2D;
-  let pixelCanvas: HTMLCanvasElement | null = null;
+  let dots: ReturnType<typeof dotScreen> | null = null;
   let lightCanvas: HTMLCanvasElement | null = null;
   // The board and everything that never moves are painted once into this layer and reused.
   let boardCanvas: HTMLCanvasElement | null = null;
@@ -1329,35 +1333,40 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     const theme = hooks.live().theme;
     setSnakeArtStyle(theme.style);
     if (theme.style !== "pixel") return render(alpha, size.dpr, theme);
-    // Pixel art: draw at a coarse resolution, then scale up without smoothing.
-    const { width, height, dpr } = size;
-    const unit = Math.max(1.5, Math.min(width, height) / grid / 10);
-    pixelCanvas ??= document.createElement("canvas");
-    const pw = Math.ceil(width / unit);
-    const ph = Math.ceil(height / unit);
-    if (pixelCanvas.width !== pw || pixelCanvas.height !== ph) {
-      pixelCanvas.width = pw;
-      pixelCanvas.height = ph;
-    }
-    const low = pixelCanvas.getContext("2d");
-    if (!low) return;
-    low.imageSmoothingEnabled = false;
-    ctx = low;
-    render(alpha, 1 / unit, theme);
+    // Pixel art: the whole board is drawn on a small screen of 16 dots to a cell, then enlarged with hard edges.
+    const real = size;
+    const side = (grid + 2 * boardPad(theme)) * DOTS;
+    dots ??= dotScreen();
+    dots.resize(side, side);
+    ctx = dots.ctx;
+    size = { width: side, height: side, dpr: 1 };
+    render(alpha, 1, theme);
     ctx = screen;
+    size = real;
     screen.setTransform(1, 0, 0, 1, 0, 0);
     screen.clearRect(0, 0, canvas.width, canvas.height);
-    screen.imageSmoothingEnabled = false;
-    screen.drawImage(pixelCanvas, 0, 0, pw * unit * dpr, ph * unit * dpr);
-    screen.imageSmoothingEnabled = true;
+    const board = Math.min(real.width, real.height) * real.dpr;
+    dots.show(screen, (real.width * real.dpr - board) / 2, (real.height * real.dpr - board) / 2, board, board);
+  }
+
+  /** Runs a smooth drawing around (x, y); in the pixel style it is turned into hard dots. */
+  function crisp(theme: SnakeTheme, x: number, y: number, half: number, paint: () => void) {
+    if (theme.style !== "pixel") return paint();
+    const keep = ctx;
+    ctx = beginCrisp(x, y, half);
+    paint();
+    ctx = keep;
+    endCrisp(ctx, x, y);
   }
 
   function render(alpha: number, scale: number, theme: SnakeTheme) {
     if (!ctx) return;
     const { width, height, dpr } = size;
+    const pixel = theme.style === "pixel";
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const cell = Math.min(width, height) / grid;
+    const pad = boardPad(theme);
+    const cell = Math.min(width, height) / (grid + 2 * pad);
     const board = cell * grid;
     const ox = (width - board) / 2;
     const oy = (height - board) / 2;
@@ -1369,6 +1378,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     const full = effects === "full";
     const lost = phase === "over" && (reason === "crash" || reason === "boom");
     const corner = Math.min(16, cell * 0.7);
+    const cartoon = isPainted(theme.style);
     const pop = (born: number) => (moving ? easeOutBack((now - born) / 260) : 1);
     const bob = (seed: number) => (full && phase !== "over" ? Math.sin(now / 320 + seed) * 0.035 : 0);
     // Simulation runs in fixed steps; motion is drawn between them so it stays smooth at any refresh rate.
@@ -1380,7 +1390,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     const sinceDeath = now - diedAt;
     const shake = lost && full && sinceDeath < 320 ? Math.sin(now / 16) * cell * 0.08 * (1 - sinceDeath / 320) : 0;
     ctx.save();
-    ctx.translate(shake, 0);
+    ctx.translate(pixel ? Math.round(shake * 1.5) : shake, 0);
 
     // Board and settled scenery come from a cached layer that is repainted only when they change.
     let matured = 0;
@@ -1403,6 +1413,11 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       const k = pop(m.born);
       const x0 = ox + (m.x - 1) * cell;
       const y0 = oy + (m.y - 1) * cell;
+      if (pixel) {
+        pixelDanger(ctx, x0, y0, occupied && pulse > 0.5);
+        drawMine(ctx, cx(m.x), cy(m.y), cell * 0.8 * k, full ? (Math.sin(now / 150) + 1) / 2 : 1);
+        continue;
+      }
       ctx.save();
       ctx.translate(x0 + cell * 1.5, y0 + cell * 1.5);
       ctx.scale(k, k);
@@ -1422,6 +1437,8 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       }
       ctx.stroke();
       ctx.restore();
+      ctx.beginPath();
+      ctx.roundRect(x0 + 2, y0 + 2, cell * 3 - 4, cell * 3 - 4, cell * 0.45);
       ctx.setLineDash([cell * 0.3, cell * 0.2]);
       ctx.strokeStyle = "#e03a1e";
       ctx.lineWidth = Math.max(1.5, cell * 0.09);
@@ -1454,41 +1471,47 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       const k = winged ? easeOut((vclock - f.movedAt) / WING_MS) : 1;
       const x = cx(f.from.x + (f.x - f.from.x) * k);
       const y = cy(f.from.y + (f.y - f.from.y) * k);
-      const sz = cell * 0.9 * pop(f.born) * (1 + bob(f.x * 1.3 + f.y * 0.7));
+      const sz = cell * (cartoon ? 1.06 : 0.9) * pop(f.born) * (1 + bob(f.x * 1.3 + f.y * 0.7));
       const away = layer !== null && f.layer !== layer;
       ctx.globalAlpha = fadeIn * (away ? 0.4 : 1);
-      if (away) {
-        ctx.beginPath();
-        ctx.arc(x, y, cell * 0.44, 0, Math.PI * 2);
-        ctx.setLineDash([cell * 0.15, cell * 0.12]);
-        ctx.strokeStyle = LAYER_HUES[f.layer];
-        ctx.lineWidth = Math.max(1, cell * 0.07);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
+      if (away)
+        crisp(theme, x, y, cell * 0.6, () => {
+          ctx.beginPath();
+          ctx.arc(x, y, cell * 0.44, 0, Math.PI * 2);
+          ctx.setLineDash([cell * 0.15, cell * 0.12]);
+          ctx.strokeStyle = LAYER_HUES[f.layer];
+          ctx.lineWidth = Math.max(1, cell * 0.07);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
       if (f.lock !== null) {
         drawLockBox(ctx, x, y, cell * 0.96, f.kind, hueOf(f.lock));
         continue;
       }
-      ctx.fillStyle = "rgb(60 40 10 / 0.18)";
-      ctx.beginPath();
-      ctx.ellipse(x, y + cell * 0.38, Math.max(0, sz * 0.3), Math.max(0, sz * 0.08), 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (pixel) pixelShade(ctx, x, y);
+      else if (!cartoon) {
+        ctx.fillStyle = "rgb(60 40 10 / 0.18)";
+        ctx.beginPath();
+        ctx.ellipse(x, y + cell * 0.38, Math.max(0, sz * 0.3), Math.max(0, sz * 0.08), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       if (winged) {
         const flap = full ? Math.sin(now / 70 + f.x) * 0.35 : 0;
-        for (const side of [-1, 1]) {
-          ctx.save();
-          ctx.translate(x + side * cell * 0.3, y - cell * 0.12);
-          ctx.rotate(side * (0.5 + flap));
-          ctx.beginPath();
-          ctx.ellipse(side * cell * 0.12, 0, cell * 0.2, cell * 0.11, 0, 0, Math.PI * 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.fill();
-          ctx.lineWidth = Math.max(1, cell * 0.05);
-          ctx.strokeStyle = INK;
-          ctx.stroke();
-          ctx.restore();
-        }
+        crisp(theme, x, y, cell, () => {
+          for (const side of [-1, 1]) {
+            ctx.save();
+            ctx.translate(x + side * cell * 0.3, y - cell * 0.12);
+            ctx.rotate(side * (0.5 + flap));
+            ctx.beginPath();
+            ctx.ellipse(side * cell * 0.12, 0, cell * 0.2, cell * 0.11, 0, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+            ctx.lineWidth = Math.max(1, cell * 0.05);
+            ctx.strokeStyle = INK;
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
       }
       drawFruit(ctx, f.kind, x, y, sz);
     }
@@ -1535,14 +1558,17 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
           lc.globalCompositeOperation = "source-over";
           lc.clearRect(0, 0, width, height);
           lc.fillStyle = `rgb(6 4 12 / ${0.94 * (1 - lift)})`;
-          lc.fillRect(ox, oy, board, board);
+          lc.beginPath();
+          lc.roundRect(ox - pad * cell, oy - pad * cell, board + 2 * pad * cell, board + 2 * pad * cell, pad * cell * 0.7);
+          lc.fill();
           lc.globalCompositeOperation = "destination-out";
-          for (const h of playerHeads) {
+          if (pixel) pixelLight(lc, playerHeads);
+          else for (const h of playerHeads) {
             const glow = lc.createRadialGradient(h.x, h.y, cell * 1.6, h.x, h.y, cell * 3.6);
             glow.addColorStop(0, "rgb(0 0 0 / 1)");
             glow.addColorStop(1, "rgb(0 0 0 / 0)");
             lc.fillStyle = glow;
-            lc.fillRect(ox, oy, board, board);
+            lc.fillRect(0, 0, width, height);
           }
           ctx.drawImage(lightCanvas, 0, 0, width, height);
           ctx.fillStyle = `rgb(255 240 200 / ${0.55 * (1 - lift)})`;
@@ -1583,12 +1609,14 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       const h = heads[i];
       const left = Math.max(0, FUSE_MS - s.fuse);
       const urgent = left < 500;
-      ctx.beginPath();
-      ctx.arc(h.x, h.y, cell * 0.75, -Math.PI / 2, -Math.PI / 2 + (left / FUSE_MS) * Math.PI * 2);
-      ctx.strokeStyle = urgent ? "#ff3b3b" : "#ffb020";
-      ctx.lineWidth = Math.max(2, cell * 0.14);
-      ctx.lineCap = "round";
-      ctx.stroke();
+      crisp(theme, h.x, h.y, cell, () => {
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, cell * 0.75, -Math.PI / 2, -Math.PI / 2 + (left / FUSE_MS) * Math.PI * 2);
+        ctx.strokeStyle = urgent ? "#ff3b3b" : "#ffb020";
+        ctx.lineWidth = Math.max(2, cell * 0.14);
+        ctx.lineCap = "round";
+        ctx.stroke();
+      });
       label((left / 1000).toFixed(1), h.x, h.y - cell * 1.05, Math.max(12, cell * 0.62), urgent ? "#ff3b3b" : "#ffb020");
     });
 
@@ -1614,7 +1642,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     ctx.restore();
 
     // Frame: an inked wall, a dashed line when edges wrap, colored by layer in Dimension.
-    paintRim(ctx, theme, ox, oy, board, board, corner, cell, wrap, layer !== null ? LAYER_HUES[layer] : null);
+    paintRim(ctx, theme, ox, oy, board, board, corner, cell, wrap, layer !== null ? LAYER_HUES[layer] : null, modes.has("light") && phase !== "over" ? null : full ? now : 0);
     ctx.restore();
   }
 
@@ -1638,8 +1666,14 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
 
     paintGround(b, theme, ox, oy, cell, grid, grid, corner, tint);
 
-    for (const c of stones) drawStone(b, cx(c % grid), cy(Math.floor(c / grid)), cell * 0.98, c);
-    for (const [c, born] of bricks) if (settled(born)) drawBrick(b, cx(c % grid), cy(Math.floor(c / grid)), cell * 0.96);
+    const cartoon = isPainted(theme.style);
+    const { stone, dusk } = mapStone(theme);
+    if (cartoon && stones.size) paintRocks(b, stones, grid, ox, oy, cell, stone, dusk);
+    else for (const c of stones) drawStone(b, cx(c % grid), cy(Math.floor(c / grid)), cell * 0.98, c);
+    // The walls of a Maze stand from the start and join up; bricks laid by fruit stay single blocks.
+    const masonry = cartoon && modes.has("maze") && !modes.has("wall");
+    if (masonry) paintWalls(b, new Set([...bricks].filter(([, born]) => settled(born)).map(([c]) => c)), grid, ox, oy, cell, stone, dusk);
+    else for (const [c, born] of bricks) if (settled(born)) drawBrick(b, cx(c % grid), cy(Math.floor(c / grid)), cell * 0.96);
     for (const [c, born] of statues) if (settled(born)) drawStatue(b, cx(c % grid), cy(Math.floor(c / grid)), cell * 0.96);
     if (layer !== null) {
       const active = layer;
@@ -1653,6 +1687,7 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
 
   function label(text: string, x: number, y: number, px: number, color: string) {
     if (!ctx) return;
+    if (ctx !== screen) return pixelText(ctx, text, x, y, px, color);
     ctx.font = `800 ${px}px ui-rounded, system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1675,14 +1710,15 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
     const fade = s.dead ? (moving ? Math.min(1, since / 450) : 1) * 0.3 : 0;
     let colors = snakeColors(theme, s.ai ? 0 : which, fade);
     // The rival wears the player's look, tinted red so it is never mistaken for you.
-    if (s.ai) colors = { body: mix(colors.body, RIVAL_HUE, 0.6), edge: theme.style === "hand-drawn" ? colors.edge : mix(colors.edge, RIVAL_HUE, 0.4), mark: mix(colors.mark, RIVAL_HUE, 0.5) };
+    const tint = isPainted(theme.style) && !colors.tones ? 0.92 : 0.6;
+    if (s.ai) colors = { body: mix(colors.body, RIVAL_HUE, tint), edge: theme.style === "hand-drawn" ? colors.edge : mix(colors.edge, RIVAL_HUE, 0.4), mark: mix(colors.mark, mix(RIVAL_HUE, INK, tint - 0.6), tint - 0.1), tones: colors.tones?.map((tone) => mix(tone, RIVAL_HUE, 0.5)), faded: colors.faded };
     const board = theme.ground.board;
     const ghostOn = s.ghostLeft > 0 && s.ghost.size > 0;
     // Ghost segments turn pale and dashed; they flicker during the last moments of the effect.
     const flicker = ghostOn && s.ghostLeft < 1500 && (moving ? Math.floor(now / 140) % 2 === 0 : false);
     // A dead snake goes gray segment by segment, from the tail up to the head.
     const ghostColors = s.dead
-      ? { body: mix(colors.body, "#9a968e", 0.62), edge: mix(colors.edge, "#57534e", 0.5), mark: mix(colors.mark, "#9a968e", 0.66) }
+      ? { body: mix(colors.body, "#9a968e", 0.62), edge: mix(colors.edge, "#57534e", 0.5), mark: mix(colors.mark, "#9a968e", 0.66), tones: colors.tones, faded: 0.6 }
       : { body: mix(colors.body, board, 0.62), edge: mix(colors.edge, board, 0.45), mark: mix(colors.mark, board, 0.62) };
     const greyFrom = s.dead ? total * (1 - (moving ? easeOut(since / 750) : 1)) : Infinity;
     const width = cell * 0.72;
@@ -1722,7 +1758,8 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       if (cellDist[i] >= neck || isGap(s.cells[i], i)) continue;
       marks.push({ d: cellDist[i], id: s.cells[i].id, angle: ANGLES[s.cells[i].d] });
     }
-    paintSnakeBody(ctx, { path, px, cell, sections, neck, blobs, swallows, gaps, marks, colors, ghost: ghostColors, theme, now, moving, solidGhost: s.dead });
+    const clip = wrap && boardPad(theme) ? { x: ox, y: oy, w: cell * grid, h: cell * grid } : undefined;
+    paintSnakeBody(ctx, { path, px, cell, sections, neck, blobs, swallows, gaps, marks, colors, ghost: ghostColors, theme, now, moving, solidGhost: s.dead, clip });
 
     // Head.
     const headAt = px(path.segs[0].pts[0]);
@@ -1759,6 +1796,9 @@ export function createSnake(canvas: HTMLCanvasElement, initial: SnakeSetup, hook
       worried,
       now,
       moving,
+      prey: fruits.filter((f) => f.lock === null && (layer === null || f.layer === layer)).map(px),
+      since,
+      clip,
     });
     return headAt;
   }

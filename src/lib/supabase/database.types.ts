@@ -747,6 +747,12 @@ isOneToOne: false
 "purchase_cosmetic":
 { Args: { "p_item": string,"p_expected_price": number }; Returns: Json
                            },
+"purchase_cosmetic_set":
+{ Args: { "p_set": string,"p_expected_price": number }; Returns: Json
+                           },
+"equip_cosmetic_set":
+{ Args: { "p_set": string }; Returns: Json
+                           },
 "loot_state":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

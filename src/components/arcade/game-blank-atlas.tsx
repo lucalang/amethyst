@@ -32,6 +32,7 @@ import { DescentWorld, DIVE_COLOR, PLUNGE_MS, type Plunge } from "./blank-atlas/
 import { descentLook } from "./blank-atlas/look";
 import { RareBurst } from "./blank-atlas/rare-burst";
 import "./blank-atlas/cosmetics.css";
+import "./blank-atlas/styles.css";
 import { GameShell, useArcade, useGameAchievementTracking, useRecord } from "./game-shell";
 import { QuestionIndexLink, discoverQuestion } from "./question-index";
 import type { SoundName } from "./sound";

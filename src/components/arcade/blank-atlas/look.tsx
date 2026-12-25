@@ -1,6 +1,7 @@
 "use client";
 
 import type { GameLook } from "@/lib/game-cosmetics";
+import { Drawn, type Pen } from "../ink-plate";
 
 /**
  * The Descent's cosmetics (see GAME_SHOPS["blank-atlas"]). Fog styles, dive trails and art styles are CSS keyed on
@@ -454,7 +455,7 @@ function MarkerArt({ kind }: { kind: string }) {
 }
 
 /** The numbered badge where an answer landed: the default ring, or the equipped marker's artwork around the number. */
-export function MarkBadge({ kind, number }: { kind?: string; number: number }) {
+export function MarkBadge({ kind, number, pen, rev }: { kind?: string; number: number; pen?: Pen; rev?: string }) {
   if (!kind) {
     return (
       <span aria-hidden className="dw-mark-dot">
@@ -465,7 +466,9 @@ export function MarkBadge({ kind, number }: { kind?: string; number: number }) {
   return (
     <span aria-hidden className="dw-mark-dot" data-art={kind}>
       <svg viewBox="-20 -20 40 40" className="dw-mark-art">
-        <MarkerArt kind={kind} />
+        <Drawn pen={pen} prop rev={`${kind}:${rev}`}>
+          <MarkerArt kind={kind} />
+        </Drawn>
       </svg>
       <b>{number}</b>
     </span>

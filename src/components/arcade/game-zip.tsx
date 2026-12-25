@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { keyDirection, useArcade, useGameKeys } from "./game-shell";
 import { PuzzleFrame, usePuzzleSession, type PuzzleSession, type PuzzleSpec } from "./puzzle-shell";
 import { CELEBRATIONS, ZipMarker, zipTrail } from "./puzzle-looks";
+import { ZipArtGround, ZipArtSeat, ZipArtTrail, ZipArtWall, zipHasArt } from "./puzzle-styles/zip-art";
 
 function ZipPlay({ session }: { session: PuzzleSession<ZipPuzzle> }) {
   const { play, effects, look } = useArcade();
@@ -174,6 +175,7 @@ function ZipPlay({ session }: { session: PuzzleSession<ZipPuzzle> }) {
   const solved = session.phase === "solved";
   const fx = effects !== "off";
   const head = point(path[path.length - 1]);
+  const art = zipHasArt(look.style) ? look.style : null;
 
   return (
     <PuzzleFrame
@@ -210,6 +212,7 @@ function ZipPlay({ session }: { session: PuzzleSession<ZipPuzzle> }) {
         onPointerUp={() => (drag.current = null)}
         onPointerCancel={() => (drag.current = null)}
       >
+        {art ? <ZipArtGround style={art} /> : null}
         <div aria-hidden className="grid size-full" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${n}, minmax(0, 1fr))` }}>
           {Array.from({ length: total }, (_, cell) => {
             const index = order.get(cell);
@@ -224,7 +227,10 @@ function ZipPlay({ session }: { session: PuzzleSession<ZipPuzzle> }) {
           })}
         </div>
         <svg aria-hidden viewBox={`0 0 ${n} ${n}`} className="pointer-events-none absolute inset-0 size-full">
-          {path.length > 1 ? (
+          {art ? puzzle.numbers.map((number, cell) => (number ? <ZipArtSeat key={cell} style={art} {...point(cell)} /> : null)) : null}
+          {art ? (
+            <ZipArtTrail style={art} points={path.map(point)} color={(index) => trailColor(index / (total - 1))} />
+          ) : path.length > 1 ? (
             <>
               <polyline points={path.map((cell) => `${point(cell).x},${point(cell).y}`).join(" ")} className="zip-path-glow" />
               <polyline points={path.map((cell) => `${point(cell).x},${point(cell).y}`).join(" ")} className="zip-path-flow" />
@@ -242,7 +248,9 @@ function ZipPlay({ session }: { session: PuzzleSession<ZipPuzzle> }) {
             const [a, b] = key.split("-").map(Number);
             const r = Math.floor(a / n);
             const c = a % n;
-            return b === a + 1 ? <line key={key} x1={c + 1} y1={r} x2={c + 1} y2={r + 1} className="zip-wall" /> : <line key={key} x1={c} y1={r + 1} x2={c + 1} y2={r + 1} className="zip-wall" />;
+            const upright = b === a + 1;
+            if (art) return <ZipArtWall key={key} style={art} x={c + (upright ? 1 : 0.5)} y={r + (upright ? 0.5 : 1)} upright={upright} />;
+            return upright ? <line key={key} x1={c + 1} y1={r} x2={c + 1} y2={r + 1} className="zip-wall" /> : <line key={key} x1={c} y1={r + 1} x2={c + 1} y2={r + 1} className="zip-wall" />;
           })}
           {puzzle.numbers.map((number, cell) =>
             number ? (

@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameLook } from "@/lib/game-cosmetics";
 import type { MotionLevel } from "@/lib/preferences";
 import type { Dive } from "@/lib/minigames/blank-atlas";
+import { drawn, useSheets } from "../ink-plate";
 import { DIVE_COLOR } from "./descent-world";
 import { Lantern, MarkBadge, descentLook, worldAttributes } from "./look";
+import { DESCENT_PENS, DESCENT_SHADES, DESCENT_SHEETS } from "./pens";
 import { SCENERY } from "./world-art";
 import "./descent.css";
 import "./cosmetics.css";
+import "./styles.css";
 
 /**
  * The Descent's shop preview: a slice of the deep built from the game's own pieces and styles. Three answers
@@ -72,6 +75,9 @@ export function DescentPreview({
   effects: MotionLevel;
 }) {
   const look = descentLook(equipped);
+  const box = useRef<HTMLDivElement>(null);
+  const pen = look.style ? DESCENT_PENS[look.style] : undefined;
+  useSheets(box, look.style, look.style ? DESCENT_SHEETS[look.style] : undefined);
   const still = effects === "off";
   const [beat, setBeat] = useState(0);
   const [plunging, setPlunging] = useState(false);
@@ -108,6 +114,7 @@ export function DescentPreview({
         aria-label="Preview of The Descent with the selected look"
       >
         <div
+          ref={box}
           className="dw"
           data-plunge={plunging ? "rare" : undefined}
           style={style}
@@ -118,8 +125,9 @@ export function DescentPreview({
             className="dw-world"
             style={{
               ...LAYER,
-              background:
-                "linear-gradient(180deg, #2a2333, #1f2236 55%, #0f2a2e)",
+              backgroundImage: pen
+                ? `var(--ink-ground, none), linear-gradient(180deg, ${DESCENT_SHADES[pen.id].filter(([m]) => m >= 800 && m <= 2500).map(([, color]) => color).join(", ")})`
+                : "linear-gradient(180deg, #2a2333, #1f2236 55%, #0f2a2e)",
             }}
           >
             <span
@@ -145,7 +153,7 @@ export function DescentPreview({
                   translate: "0 -50%",
                 }}
               >
-                {TAROT.art}
+                {drawn(TAROT.art, pen, { zone: 1 })}
               </div>
             ) : null}
             {BANKS.map((bank, k) => (
@@ -189,7 +197,7 @@ export function DescentPreview({
                   } as CSSProperties
                 }
               >
-                <MarkBadge kind={look.marker} number={i + 1} />
+                <MarkBadge kind={look.marker} number={i + 1} pen={pen} rev={stop.dive} />
                 <span className="dw-mark-text">
                   <strong>{stop.answer}</strong>
                   <span>
@@ -200,7 +208,7 @@ export function DescentPreview({
             ))}
             <div className="dw-lantern" style={{ transition: "none" }}>
               <span key={beat} className="dw-lantern-trail" />
-              <Lantern kind={look.lantern} />
+              {drawn(<Lantern kind={look.lantern} />, pen, { prop: true, live: ".dw-flame", rev: look.lantern })}
             </div>
           </div>
           <div aria-hidden className="dw-fore" style={LAYER}>
