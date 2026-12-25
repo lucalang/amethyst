@@ -18,7 +18,7 @@ export type Technique = {
   motion: (c: Ctx, theme: FruitTheme, w: number, h: number, now: number) => void;
   fruit: (c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number) => void;
   /** The half whose cut runs along y = 0, seen from above. */
-  half: (c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number) => void;
+  half: (c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number, /** How far the cut has turned to the player, for styles with depth. */ tilt?: number, upper?: boolean) => void;
   bomb: (c: Ctx, theme: FruitTheme, now: number, animate: boolean, scale: number) => void;
   blade: (c: Ctx, points: TrailPoint[], now: number, ms: number, theme: FruitTheme) => void;
   juice: (c: Ctx, particles: JuiceParticle[], theme: FruitTheme, scale: number) => void;
@@ -78,16 +78,63 @@ const star = (x: number, y: number, r: number, points: number, inner: number) =>
     p.closePath();
   });
 
-type Sort = "plum" | "orange" | "lime" | "peach" | "melon" | "lemon";
-const SORTS: Record<string, Sort> = { "#7b3fa0": "plum", "#ff8a1f": "orange", "#5fb83b": "lime", "#ff6f7d": "peach", "#2f9e57": "melon", "#f5c51e": "lemon" };
+type Sort = "plum" | "orange" | "lime" | "peach" | "melon" | "lemon" | "golden" | "ice" | "pomegranate";
+const SORTS: Record<string, Sort> = { "#7b3fa0": "plum", "#ff8a1f": "orange", "#5fb83b": "lime", "#ff6f7d": "peach", "#2f9e57": "melon", "#f5c51e": "lemon", "#f7b92c": "golden", "#8fd3f4": "ice", "#c4243f": "pomegranate" };
 export const sortOf = (kind: FruitKind) => SORTS[kind.skin] ?? "plum";
+
+/** Fruit with a job of their own. They ignore the equipped fruit skin, so they are always told apart at a glance. */
+export const SPECIAL = {
+  golden: { skin: "#f7b92c", flesh: "#ffe58a", radius: 33, leaf: false },
+  ice: { skin: "#8fd3f4", flesh: "#e2f6ff", radius: 34, leaf: false },
+  pomegranate: { skin: "#c4243f", flesh: "#ff4d68", radius: 86, leaf: false },
+} satisfies Record<string, FruitKind>;
+export const isSpecial = (kind: FruitKind) => kind === SPECIAL.golden || kind === SPECIAL.ice || kind === SPECIAL.pomegranate;
+
+/** What stands out past the round body of a special fruit, drawn before it: shine, ice crystals, a crown. */
+export function outerMarks(kind: FruitKind): Mark[] {
+  if (!isSpecial(kind)) return [];
+  const spikes = (count: number, from: number, long: (i: number) => number, wide: number, skip: (i: number) => boolean = () => false) =>
+    shape((p) => {
+      for (let i = 0; i < count; i += 1) {
+        if (skip(i)) continue;
+        const a = (i / count) * TAU - Math.PI / 2;
+        p.moveTo(Math.cos(a - wide) * from, Math.sin(a - wide) * from);
+        p.lineTo(Math.cos(a) * long(i), Math.sin(a) * long(i));
+        p.lineTo(Math.cos(a + wide) * from, Math.sin(a + wide) * from);
+        p.closePath();
+      }
+    });
+  if (kind === SPECIAL.golden)
+    return [
+      // Rays stand clear of the fruit; the leaf takes the place of two.
+      { path: spikes(10, 1.12, (i) => (i % 2 ? 1.27 : 1.37), 0.17, (i) => i === 1), fill: "#ffd84a" },
+      { path: forms().leaf, fill: "#4caf50" },
+    ];
+  if (kind === SPECIAL.ice) return [{ path: spikes(7, 0.8, (i) => 1.16 + rnd(i, 4) * 0.18, 0.4), fill: "#c9eeff" }];
+  return [
+    {
+      path: shape((p) => {
+        p.moveTo(-0.2, -0.9);
+        p.quadraticCurveTo(-0.2, -1.08, -0.36, -1.28);
+        p.lineTo(-0.13, -1.17);
+        p.lineTo(0, -1.34);
+        p.lineTo(0.13, -1.17);
+        p.lineTo(0.36, -1.28);
+        p.quadraticCurveTo(0.2, -1.08, 0.2, -0.9);
+        p.closePath();
+      }),
+      fill: "#a01c36",
+    },
+  ];
+}
 
 /** The color of a fruit under its skin. */
 export function skinColor(kind: FruitKind, skin: string) {
   if (skin === "frosted") return mix(kind.skin, "#ffffff", 0.2);
-  if (skin === "golden") return mix("#eab52f", kind.skin, 0.24);
+  if (skin === "golden") return mix("#f6bd2e", kind.skin, 0.13);
   if (skin === "cosmic") return mix(kind.skin, "#1c1040", 0.55);
-  if (skin === "disco") return mix(kind.skin, "#c9cdd8", 0.4);
+  if (skin === "disco") return mix(kind.skin, "#dfe3f0", 0.3);
+  if (skin === "polka") return mix(kind.skin, "#fdf9f0", 0.93);
   return kind.skin;
 }
 
@@ -97,13 +144,19 @@ export function skinMarks(kind: FruitKind, skin: string): Mark[] {
   const base = skinColor(kind, skin);
   const out: Mark[] = [];
   switch (skin) {
-    case "polka":
-      for (let row = -2; row <= 2; row += 1)
-        for (let col = -2; col <= 2; col += 1) {
-          const [x, y] = [col * 0.5 + (row % 2 ? 0.25 : 0), row * 0.43];
-          if (Math.hypot(x, y) < 1) out.push({ path: dot(x, y, 0.135), fill: mix(kind.flesh, "#ffffff", 0.5) });
-        }
+    case "polka": {
+      // Porcelain: white glaze, painted by hand in the fruit's own color.
+      const [ink, wash] = [mix(kind.skin, "#1c1a5a", 0.3), mix(kind.skin, "#ffffff", 0.45)];
+      for (const [r, width] of [[0.93, 0.05], [0.8, 0.025]]) out.push({ path: dot(0, 0, r), line: ink, width });
+      for (let i = 0; i < 10; i += 1) out.push({ path: dot(Math.cos((i / 10) * TAU) * 0.865, Math.sin((i / 10) * TAU) * 0.865, 0.035), fill: ink });
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * TAU;
+        out.push({ path: shape((p) => { p.moveTo(0, 0); p.quadraticCurveTo(Math.cos(a - 0.5) * 0.36, Math.sin(a - 0.5) * 0.36, Math.cos(a) * 0.5, Math.sin(a) * 0.5); p.quadraticCurveTo(Math.cos(a + 0.5) * 0.36, Math.sin(a + 0.5) * 0.36, 0, 0); }), fill: wash, line: ink, width: 0.03 });
+        out.push({ path: shape((p) => { const b = a + Math.PI / 6; for (let n = 0; n <= 14; n += 1) p.lineTo(Math.cos(b) * 0.6 + Math.cos(b + n * 0.5) * n * 0.0105, Math.sin(b) * 0.6 + Math.sin(b + n * 0.5) * n * 0.0105); }), line: ink, width: 0.035 });
+      }
+      out.push({ path: dot(0, 0, 0.12), fill: "#f0b93a", line: ink, width: 0.03 });
       break;
+    }
     case "glossy":
       out.push({ path: dot(0, 0.86, 0.95, 0.42), fill: mix(base, "#3a0a4a", 0.28) }, { path: dot(0, -0.5, 0.62, 0.23), fill: mix(base, "#ffffff", 0.72) });
       for (let i = 0; i < 20; i += 1) out.push({ path: dot(Math.cos((i / 20) * TAU) * 0.87, Math.sin((i / 20) * TAU) * 0.87, 0.05), fill: "#ffffff" });
@@ -188,6 +241,26 @@ export function skinMarks(kind: FruitKind, skin: string): Mark[] {
       break;
     default:
       switch (sortOf(kind)) {
+        case "golden":
+          out.push({ path: dot(0, 0, 1.05), fill: mix(base, "#b8640a", 0.42) }, { path: dot(-0.14, -0.16, 0.9), fill: base }, { path: dot(-0.26, -0.3, 0.6), fill: mix(base, "#fff3b0", 0.45) });
+          out.push({ path: star(0.34, 0.3, 0.34, 4, 0.24), fill: "#ffffff" }, { path: star(-0.36, 0.42, 0.17, 4, 0.26), fill: "#ffffff" });
+          break;
+        case "ice": {
+          // An orange frozen in the middle of a cut block.
+          const corner = (i: number, d: number) => [Math.cos((i / 7) * TAU + 0.3) * d, Math.sin((i / 7) * TAU + 0.3) * d] as const;
+          for (let i = 0; i < 7; i += 1)
+            out.push({ path: shape((p) => { p.moveTo(...corner(i, 0.62)); p.lineTo(...corner(i, 1.2)); p.lineTo(...corner(i + 1, 1.2)); p.lineTo(...corner(i + 1, 0.62)); p.closePath(); }), fill: mix(base, i % 2 ? "#ffffff" : "#3f8fd0", [0.62, 0.3, 0.3, 0.16, 0.12, 0.34, 0.44][i]) });
+          out.push({ path: dot(0, 0.05, 0.44), fill: "#f08a2c" }, { path: dot(-0.12, -0.08, 0.17), fill: "#ffc07a" }, { path: dot(0.13, -0.42, 0.17, 0.08, -0.5), fill: "#4fae58" });
+          out.push({ path: shape((p) => { for (let i = 0; i <= 7; i += 1) p.lineTo(...corner(i, 0.62)); p.closePath(); }), line: "#ffffff", width: 0.07 });
+          out.push({ path: shape((p) => { p.moveTo(0.95, -0.2); p.lineTo(0.6, -0.05); p.lineTo(0.66, 0.2); p.lineTo(0.42, 0.42); }), line: "#ffffff", width: 0.05 });
+          break;
+        }
+        case "pomegranate":
+          out.push({ path: dot(0, 0, 1.05), fill: mix(base, "#5a0a2a", 0.4) }, { path: dot(-0.1, -0.12, 0.93), fill: base }, { path: dot(-0.3, -0.3, 0.56, 0.5), fill: mix(base, "#ff9a5a", 0.32) });
+          // Soft edges between the chambers, and a freckled peel.
+          for (const x of [-0.62, 0.05, 0.66]) out.push({ path: shape((p) => { p.moveTo(x * 0.25, -0.94); p.bezierCurveTo(x * 1.1, -0.5, x * 1.1, 0.4, x * 0.3, 0.94); }), line: mix(base, "#5a0a2a", 0.34), width: 0.035 });
+          for (let i = 0; i < 16; i += 1) out.push({ path: dot(Math.cos(i * 2.4) * Math.sqrt(i / 16) * 0.88, Math.sin(i * 2.4) * Math.sqrt(i / 16) * 0.88, 0.016 + rnd(i, 3) * 0.014), fill: mix(base, "#ffc98a", 0.5), faint: true });
+          break;
         case "melon":
           for (let i = -2; i <= 2; i += 1)
             out.push({
@@ -244,7 +317,26 @@ export function fleshMarks(kind: FruitKind, skin: string): Mark[] {
   const sort = sortOf(kind);
   const bowl = (r: number) => shape((p) => { p.arc(0, 0, r, 0, Math.PI); p.closePath(); });
   const out: Mark[] = [];
-  if (sort === "orange" || sort === "lime" || sort === "lemon") {
+  if (sort === "golden") {
+    out.push({ path: bowl(0.87), fill: mix(flesh, "#ffffff", 0.35) }, { path: bowl(0.7), fill: flesh });
+    for (const a of [0.45, 1.2, 1.94, 2.7]) out.push({ path: dot(Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0.13, 0.065, a), fill: "#a8620f" });
+  } else if (sort === "ice") {
+    out.push({ path: bowl(0.9), fill: mix(flesh, "#ffffff", 0.4) }, { path: bowl(0.68), fill: mix(flesh, kind.skin, 0.55) });
+    out.push({ path: bowl(0.46), fill: "#f08a2c" }, { path: bowl(0.34), fill: "#ffc98a" });
+    out.push({ path: shape((p) => { p.moveTo(-0.8, 0.2); p.lineTo(-0.58, 0.3); p.lineTo(-0.56, 0.5); }), line: "#ffffff", width: 0.05 });
+  } else if (sort === "pomegranate") {
+    out.push({ path: bowl(0.92), fill: "#ffe2bd" }, { path: bowl(0.84), fill: "#f7c9a0" });
+    // Three chambers packed with seeds, pale skin between them.
+    for (let row = 0; row < 5; row += 1)
+      for (let col = -5; col <= 5; col += 1) {
+        const [x, y] = [col * 0.17 + (row % 2 ? 0.085 : 0), 0.1 + row * 0.155];
+        const wall = Math.min(...[1.05, 2.1].map((a) => Math.abs(x * Math.sin(a) - y * Math.cos(a))));
+        if (Math.hypot(x, y) > 0.76 || wall < 0.055) continue;
+        const turn = Math.atan2(y, x);
+        out.push({ path: dot(x, y, 0.09, 0.07, turn), fill: mix("#e0183c", "#8a0a2a", rnd(row * 11 + col, 8) * 0.45) });
+        out.push({ path: dot(x - 0.02, y - 0.022, 0.025), fill: "#ff9aa8", faint: true });
+      }
+  } else if (sort === "orange" || sort === "lime" || sort === "lemon") {
     const juicy = mix(flesh, kind.skin, 0.42);
     out.push({ path: bowl(0.85), fill: mix(flesh, "#ffffff", 0.45) });
     for (let i = 0; i < 5; i += 1) {

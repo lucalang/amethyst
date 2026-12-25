@@ -51,6 +51,33 @@ export const CHANGE_KINDS: readonly ChangeKind[] = ["new", "improved", "fixed"];
 
 const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-25-fruit-slice-redrawn",
+    date: "2026-12-25",
+    title: "Fruit Slice, redrawn from the board up",
+    intro: "Everything in the game has a new look, cuts feel heavier, and every cosmetic was reworked.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "improved", feature: "A new look", text: "Ripe, lit fruit on a real board. Halves tumble open so you see the cut, juice flies the way you swiped, and stains run before they fade." },
+      { kind: "improved", feature: "Bombs you can feel", text: "A bomb goes off with a blast and a short shake. Slip past one and a red ring shows how close it was." },
+      { kind: "improved", feature: "Every cosmetic", text: "All blades, fruit skins, backgrounds and juice are redrawn. Several became something new, such as Porcelain, Constellation, Ribbon Candy, Paper Umbrellas and Bee Swarm. What you own stays yours." },
+      { kind: "new", feature: "Cut Paper and seven sets", text: "A new art style snipped from colored card, and seven matching sets that cost 20% less than their pieces." },
+    ],
+    details: {},
+  },
+  {
+    id: "2026-12-25-fruit-slice-bonus-fruit",
+    date: "2026-12-25",
+    title: "Three special fruit in Fruit Slice",
+    intro: "Watch for new fruit between the ordinary ones, and keep some strength for the end of an Arcade round.",
+    icon: "gamepad",
+    highlights: [
+      { kind: "new", feature: "Golden fruit", text: "Rare, fast and worth 10 points. It crosses the board in every mode except Zen, and missing it costs nothing." },
+      { kind: "new", feature: "Ice fruit", text: "In Arcade and the Daily run. Slice it and everything slows for three seconds, clock included, with a fan of fruit ready for a big combo." },
+      { kind: "new", feature: "Pomegranate", text: "When the time is up in Arcade and the Daily run, one huge fruit comes up. Every slash is a point until it bursts." },
+    ],
+    details: {},
+  },
+  {
     id: "2026-12-25-sudoku-papers",
     date: "2026-12-25",
     title: "New papers for Sudoku",

@@ -1,5 +1,5 @@
 import { mix } from "./engine";
-import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, clipRound, css, fleshColor, fleshMarks, forms, leafColor, light, livePen, paintMarks, pictures, rnd, skinColor, skinMarks, SPARK, steps, TAU, type Ctx, type Ink, type Rgb, type Technique } from "./fruit-kit";
+import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, clipRound, css, fleshColor, fleshMarks, forms, leafColor, light, livePen, outerMarks, paintMarks, pictures, rnd, skinColor, skinMarks, SPARK, steps, TAU, type Ctx, type Ink, type Rgb, type Technique } from "./fruit-kit";
 import { drawBackdropMotion, drawBlade, drawJuice, drawSplats, paintBackdrop, type FruitKind, type FruitTheme, type JuiceParticle } from "./fruit-look";
 
 /**
@@ -102,6 +102,10 @@ function fruit(c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number) {
   const half = r * 1.4;
   const flat = cel(`f|${kind.skin}|${theme.skin}`, half, scale, (g) => {
     if (kind.leaf) leaf(g, r, theme.skin);
+    g.save();
+    g.scale(r, r);
+    for (const mark of outerMarks(kind)) paintMarks(g, [{ path: mark.path, line: INK, width: 5.2 / r }, mark]);
+    g.restore();
     g.fillStyle = skinColor(kind, theme.skin);
     g.beginPath();
     g.arc(0, 0, r, 0, TAU);

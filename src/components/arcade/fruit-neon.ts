@@ -1,5 +1,5 @@
 import { mix, withAlpha } from "./engine";
-import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, clipRound, css, fleshColor, fleshMarks, forms, leafColor, light, livePen, pictures, rnd, skinColor, skinMarks, sortOf, SPARK, steps, TAU, type Ctx, type Ink, type Rgb, type Technique } from "./fruit-kit";
+import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, clipRound, css, fleshColor, fleshMarks, forms, leafColor, light, livePen, outerMarks, pictures, rnd, skinColor, skinMarks, sortOf, SPARK, steps, TAU, type Ctx, type Ink, type Rgb, type Technique } from "./fruit-kit";
 import { drawBackdropMotion, drawBlade, drawJuice, drawSplats, paintBackdrop, type FruitKind, type FruitTheme } from "./fruit-look";
 
 /**
@@ -43,7 +43,7 @@ const put = (c: Ctx, canvas: HTMLCanvasElement, half: number) => c.drawImage(can
 /** The gas in a fruit: its own hue; pink ones lean away from the red that means danger. */
 const gasOf = (kind: FruitKind, skin: string) => {
   const hue = sortOf(kind) === "peach" ? "#ff6fc4" : kind.skin;
-  return skin === "default" ? hue : skin === "cosmic" ? mix(hue, "#9a7bff", 0.22) : sortOf(kind) === "peach" && skin !== "golden" ? hue : skinColor(kind, skin);
+  return skin === "default" || skin === "polka" ? hue : skin === "cosmic" ? mix(hue, "#9a7bff", 0.22) : sortOf(kind) === "peach" && skin !== "golden" ? hue : skinColor(kind, skin);
 };
 
 /** One lit glass tube along a path. `k` is canvas px per unit, for the glow. */
@@ -137,10 +137,9 @@ function skinTubes(c: Ctx, k: number, kind: FruitKind, skin: string) {
   };
   switch (skin) {
     case "polka":
-      for (let i = 0; i < 7; i += 1) {
-        const [x, y] = i ? [Math.cos((i / 6) * TAU) * 0.5, Math.sin((i / 6) * TAU) * 0.5] : [0, 0];
-        line((p) => p.arc(x, y, 0.12, 0, TAU), mix(kind.flesh, "#ffffff", 0.3), 0.08);
-      }
+      // The painted flower of the porcelain, bent from white tube.
+      for (let i = 0; i < 6; i += 1) line((p) => { const a = (i / 6) * TAU; p.moveTo(0, 0); p.quadraticCurveTo(Math.cos(a - 0.5) * 0.36, Math.sin(a - 0.5) * 0.36, Math.cos(a) * 0.52, Math.sin(a) * 0.52); p.quadraticCurveTo(Math.cos(a + 0.5) * 0.36, Math.sin(a + 0.5) * 0.36, 0, 0); }, "#ffffff", 0.06);
+      line((p) => p.arc(0, 0, 0.72, 0, TAU), mix(kind.skin, "#ffffff", 0.3), 0.06);
       return;
     case "glossy":
       line((p) => p.ellipse(0, -0.42, 0.46, 0.17, 0, 0, TAU), "#ffffff");
@@ -202,7 +201,16 @@ function skinTubes(c: Ctx, k: number, kind: FruitKind, skin: string) {
       return;
   }
   const sort = sortOf(kind);
-  if (sort === "melon") for (const x of [-0.42, 0, 0.42]) line((p) => { p.moveTo(x * 0.6, -0.64); p.bezierCurveTo(x * 1.5 - 0.1, -0.3, x * 1.5 + 0.1, 0.3, x * 0.6, 0.64); }, mix(base, "#c6ff8a", 0.45), 0.1);
+  if (sort === "golden") {
+    for (const [x, y, d] of [[0.22, 0.2, 0.34], [-0.36, 0.34, 0.16]])
+      line((p) => { for (let i = 0; i < 8; i += 1) p.lineTo(x + Math.sin((i / 8) * TAU) * d * (i % 2 ? 0.3 : 1), y - Math.cos((i / 8) * TAU) * d * (i % 2 ? 0.3 : 1)); p.closePath(); }, "#fff6c8", 0.07);
+  } else if (sort === "ice") {
+    line((p) => { for (let i = 0; i < 7; i += 1) p.lineTo(Math.cos((i / 7) * TAU + 0.3) * 0.58, Math.sin((i / 7) * TAU + 0.3) * 0.58); p.closePath(); }, "#eafaff", 0.07);
+    line((p) => { for (let i = 0; i < 7; i += 1) { const a = (i / 7) * TAU + 0.3; p.moveTo(Math.cos(a) * 0.58, Math.sin(a) * 0.58); p.lineTo(Math.cos(a) * 0.8, Math.sin(a) * 0.8); } }, "#bfeaff", 0.05);
+    line((p) => p.arc(0, 0, 0.29, 0, TAU), "#ff9a3a", 0.1);
+  } else if (sort === "pomegranate") {
+    for (const x of [-0.5, 0, 0.5]) line((p) => { p.moveTo(x * 0.4, -0.72); p.bezierCurveTo(x * 1.35, -0.4, x * 1.35, 0.4, x * 0.4, 0.72); }, "#ff6a8a", 0.045);
+  } else if (sort === "melon") for (const x of [-0.42, 0, 0.42]) line((p) => { p.moveTo(x * 0.6, -0.64); p.bezierCurveTo(x * 1.5 - 0.1, -0.3, x * 1.5 + 0.1, 0.3, x * 0.6, 0.64); }, mix(base, "#c6ff8a", 0.45), 0.1);
   else if (sort === "plum" || sort === "peach") line((p) => { p.moveTo(0.02, -0.66); p.bezierCurveTo(0.36, -0.4, 0.36, 0.1, 0.1, 0.42); }, mix(base, "#ffffff", 0.25), 0.09);
   else for (let i = 0; i < 3; i += 1) line((p) => { const a = i * 2.1 + 0.6; p.arc(0, 0, 0.42, a, a + 0.5); }, mix(base, "#ffffff", 0.3), 0.08);
   line((p) => p.arc(0, 0, 0.66, Math.PI * 1.1, Math.PI * 1.36), "#ffffff", 0.08);
@@ -257,6 +265,11 @@ function fruit(c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number) {
         tube(g, u, leaf, leafColor(theme.skin), 0.095, 0.8);
         tube(g, u, vein, leafColor(theme.skin), 0.05, 0);
       }
+      for (const mark of outerMarks(kind)) {
+        g.fillStyle = "rgba(11,7,20,.8)";
+        g.fill(mark.path);
+        tube(g, u, mark.path, mark.fill!, 0.05, 0.8);
+      }
       tube(g, u, ring, base, w);
       for (const side of [-1, 1]) cap(g, side * Math.sin(gap) * 0.92, -Math.cos(gap) * 0.92, side > 0 ? Math.PI + gap : -gap, w * 0.82);
       for (const a of [0.5, Math.PI - 0.5, Math.PI / 2 + 0.1]) clip(g, Math.cos(a) * 0.92, Math.sin(a) * 0.92, a, w * 0.75);
@@ -288,9 +301,10 @@ function half(c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number) {
       const marks = fleshMarks(kind, theme.skin);
       if (sort === "orange" || sort === "lime" || sort === "lemon") for (const mark of marks.slice(1, 6)) tube(g, u, mark.path, mix(kind.skin, flesh, 0.35), 0.07, 0.6);
       else for (const mark of marks.slice(2)) {
+        if (mark.faint) continue;
         g.fillStyle = "#0d0a12";
         if (mark.fill) g.fill(mark.path);
-        tube(g, u, mark.path, mark.fill && sort === "melon" ? mix(flesh, "#ffffff", 0.4) : mix(flesh, "#ff9a5a", 0.4), 0.045, 0.6);
+        tube(g, u, mark.path, mark.fill && sort === "melon" ? mix(flesh, "#ffffff", 0.4) : sort === "ice" ? "#ff9a3a" : sort === "pomegranate" ? "#ff4d68" : mix(flesh, "#ff9a5a", 0.4), 0.045, 0.6);
       }
       tube(g, u, bowl(0.78, 0.055), flesh, 0.085, 0.8);
       // The rind is an open tube with a cap at each end of the cut.

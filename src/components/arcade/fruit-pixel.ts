@@ -1,5 +1,5 @@
 import { toRgb } from "./engine";
-import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, css, fleshMarks, forms, leafColor, light, livePen, paintMarks, pictures, rnd, skinColor, skinMarks, SPARK, TAU, type Ctx, type Rgb, type Technique } from "./fruit-kit";
+import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, css, fleshMarks, forms, leafColor, light, livePen, outerMarks, paintMarks, pictures, rnd, skinColor, skinMarks, SPARK, TAU, type Ctx, type Rgb, type Technique } from "./fruit-kit";
 import { drawBackdropMotion, drawBlade, drawJuice, drawSplats, paintBackdrop, PIXEL_UNIT as PX, type FruitKind, type FruitTheme } from "./fruit-look";
 
 /**
@@ -112,6 +112,7 @@ function fruit(c: Ctx, kind: FruitKind, theme: FruitTheme) {
             g.fillStyle = leafColor(theme.skin);
             g.fill(leaf);
           }
+          paintMarks(g, outerMarks(kind));
           g.beginPath();
           g.arc(0, 0, 1, 0, TAU);
           g.clip();
@@ -420,7 +421,7 @@ export const pixel: Technique = {
   juice(c, particles, theme) {
     if (!particles.length) return;
     if (theme.juice !== "default" && theme.juice !== "ink") {
-      hard(c, around(particles, 22), (g) => drawJuice(livePen(g, { fill: (p, color) => { p.fillStyle = color.css; p.fill(); }, stroke: (p, color) => { p.strokeStyle = color.css; p.lineWidth = Math.max(PX, p.lineWidth); p.stroke(); } }), particles.map((p) => ({ ...p, size: p.size * 1.35 * Math.min(1, 0.45 + p.life) }))));
+      hard(c, around(particles, 48), (g) => drawJuice(livePen(g, { fill: (p, color) => { p.fillStyle = color.css; p.fill(); }, stroke: (p, color) => { p.strokeStyle = color.css; p.lineWidth = Math.max(PX, p.lineWidth); p.stroke(); } }), particles.map((p) => ({ ...p, size: p.size * 1.35 * Math.min(1, 0.45 + p.life) }))));
       return;
     }
     // Drops are square and get smaller in whole pixels.
@@ -447,7 +448,7 @@ export const pixel: Technique = {
   splats(c, splats, theme) {
     if (!splats.length) return;
     if (theme.juice !== "default" && theme.juice !== "ink") {
-      hard(c, around(splats, 60), (g) => drawSplats(g, splats), { line: false, faint: 3.2 });
+      hard(c, around(splats, 78), (g) => drawSplats(g, splats), { line: false, faint: 3.2 });
       return;
     }
     for (const splat of splats) {

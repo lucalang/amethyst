@@ -433,7 +433,7 @@ const FRUIT_W = 800;
 const FRUIT_H = 600;
 const FRUIT_GRAVITY = 900;
 const FRUIT_CYCLE = 2800;
-const BLADE_MS = 160;
+const BLADE_MS = 190;
 const SWIPE_MS = 150;
 const PREVIEW_KINDS: FruitKind[] = [
   { skin: "#2f9e57", flesh: "#ff5d6c", radius: 38, leaf: false },
@@ -443,7 +443,7 @@ const PREVIEW_KINDS: FruitKind[] = [
 ];
 
 type Body = { kind: FruitKind | null; x: number; y: number; vx: number; vy: number; angle: number; spin: number };
-type Piece = Body & { kind: FruitKind; side: 1 | -1 };
+type Piece = Body & { kind: FruitKind; side: 1 | -1; tilt: number };
 type Swipe = { from: Point; to: Point; start: number; target: Body; cut: boolean };
 
 function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
@@ -466,9 +466,9 @@ function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
     const kind = f.kind;
     flyers = flyers.filter((other) => other !== f);
     for (const side of [1, -1] as const) {
-      halves.push({ kind, side, x: f.x + side * 4, y: f.y, vx: f.vx + side * 110, vy: f.vy * 0.6 - 60, angle: f.angle, spin: side * 2.2 });
+      halves.push({ kind, side, x: f.x - side * 2, y: f.y + side * 4, vx: f.vx - side * 56, vy: f.vy * 0.6 - 60 + side * 112, angle: 0.46, spin: side * 1.6, tilt: 0.5 });
     }
-    if (animate) particles.push(...juiceBurst(theme, f.x, f.y, kind, full ? 10 : 5, 260));
+    if (animate) particles.push(...juiceBurst(theme, f.x, f.y, kind, full ? 14 : 6, 290));
     splats.push(makeSplat(theme, f.x, f.y, kind));
     if (splats.length > 6) splats.shift();
   }
@@ -528,6 +528,7 @@ function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
     }
     flyers = flyers.filter((f) => f.vy < 0 || f.y < FRUIT_H + 80);
     for (const h of halves) {
+      h.tilt += dt * 2;
       h.vy += FRUIT_GRAVITY * dt;
       h.x += h.vx * dt;
       h.y += h.vy * dt;
@@ -542,7 +543,7 @@ function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
       pt.life -= dt / pt.span;
     }
     particles = particles.filter((pt) => pt.life > 0);
-    for (const s of splats) s.life -= dt / 1.4;
+    for (const s of splats) s.life -= dt / 2.6;
     splats = splats.filter((s) => s.life > 0);
     trail = trail.filter((pt) => now - pt.t < BLADE_MS);
   }
@@ -580,7 +581,7 @@ function createFruitScene(theme: FruitTheme, effects: MotionLevel): Painter {
       ctx.save();
       ctx.translate(h.x, h.y);
       ctx.rotate(h.angle);
-      drawHalf(ctx, h.kind, h.side, theme, scale);
+      drawHalf(ctx, h.kind, h.side, theme, scale, h.tilt);
       ctx.restore();
     }
     drawJuice(ctx, particles, theme, scale);

@@ -69,7 +69,7 @@ export const GAME_SETTINGS: Record<CompetitiveGame, SettingsSpec> = {
       return second ? { size: first, difficulty: second } : { size: "normal", difficulty: first };
     },
   },
-  "fruit-slice": boardPicker("fruit-slice", "mode", "Mode", { "": "Three lives; a bomb ends the run", arcade: "A timed rush with bonus fruit", zen: "A calm timed run without bombs" }),
+  "fruit-slice": boardPicker("fruit-slice", "mode", "Mode", { "": "Three lives; a bomb ends the run", arcade: "A timed rush with ice fruit and a pomegranate to finish", zen: "A calm timed run without bombs" }),
   stacker: boardPicker("stacker", "rules", "Rules", { "": "The original, forgiving rules", classic: "Strict: every miss trims the block" }),
   "gem-chase": NO_SETTINGS,
   "space-blaster": NO_SETTINGS,

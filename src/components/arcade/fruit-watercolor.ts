@@ -1,5 +1,5 @@
 import { mix, toRgb } from "./engine";
-import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, clipRound, css, fleshMarks, forms, leafColor, light, livePen, paintMarks, pictures, rnd, skinColor, skinMarks, SPARK, steps, TAU, type Ctx, type Rgb, type Technique } from "./fruit-kit";
+import { BOMB_RADIUS, blank, blend, blotOf, boardGrain, clipRound, css, fleshMarks, forms, leafColor, light, livePen, outerMarks, paintMarks, pictures, rnd, skinColor, skinMarks, SPARK, steps, TAU, type Ctx, type Rgb, type Technique } from "./fruit-kit";
 import { drawBackdropMotion, drawBlade, drawJuice, drawSplats, paintBackdrop, type FruitKind, type FruitTheme } from "./fruit-look";
 
 /**
@@ -246,6 +246,10 @@ function fruit(c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number) {
           g.restore();
         }
         g.save();
+        g.scale(r, r);
+        paintMarks(g, outerMarks(kind));
+        g.restore();
+        g.save();
         clipRound(g, r);
         g.fillStyle = skinColor(kind, theme.skin);
         g.fillRect(-r, -r, r * 2, r * 2);
@@ -256,9 +260,10 @@ function fruit(c: Ctx, kind: FruitKind, theme: FruitTheme, scale: number) {
       { load: 0.82, reserve: 3.4, seed, layers: roundLayers(r, seed, theme.skin !== "glossy") },
       (g) => {
         sketchRound(g, r, seed);
-        if (!kind.leaf) return;
         g.scale(r, r);
         g.lineWidth = 0.9 / r;
+        for (const mark of outerMarks(kind)) g.stroke(mark.path);
+        if (!kind.leaf) return;
         g.stroke(leaf);
         g.stroke(vein);
       },
